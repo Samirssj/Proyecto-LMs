@@ -1,0 +1,566 @@
+import { supabase, API_BASE_URL } from '../lib/supabase';
+import type { ArchivoEntidadEnum, ArchivoRecord } from '../types/database';
+import { getMediaBlob, storeMediaBlob } from './indexedDbService';
+
+/**
+ * Caché en memoria (Map<string, string>) de Blob URLs generados desde PostgreSQL BYTEA
+ * para renderizado instantáneo sin recargas innecesarias.
+ */
+const blobUrlCache = new Map<string, string>();
+
+/**
+ * Convierte un ArrayBuffer / Uint8Array a formato hexadecimal de PostgreSQL BYTEA ('\x...')
+ */
+export function uint8ArrayToByteaHex(bytes: Uint8Array): string {
+  const hexParts: string[] = new Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    hexParts[i] = bytes[i].toString(16).padStart(2, '0');
+  }
+  return '\\x' + hexParts.join('');
+}
+
+/**
+ * Convierte una cadena hexadecimal de PostgreSQL BYTEA ('\x...') o Base64 a Uint8Array
+ */
+export function byteaToUint8Array(datosBinarios: string | Uint8Array): Uint8Array {
+  if (datosBinarios instanceof Uint8Array) {
+    return datosBinarios;
+  }
+  if (typeof datosBinarios !== 'string') {
+    return new Uint8Array(0);
+  }
+  const clean = datosBinarios.startsWith('\\x')
+    ? datosBinarios.slice(2)
+    : datosBinarios.startsWith('0x')
+    ? datosBinarios.slice(2)
+    : null;
+
+  if (clean !== null) {
+    const len = clean.length / 2;
+    const out = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      out[i] = parseInt(clean.substring(i * 2, i * 2 + 2), 16);
+    }
+    return out;
+  }
+
+  // Fallback si viene en Base64
+  try {
+    const binaryString = atob(datosBinarios);
+    const out = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      out[i] = binaryString.charCodeAt(i);
+    }
+    return out;
+  } catch {
+    return new Uint8Array(0);
+  }
+}
+
+export interface UploadHybridFileParams {
+  file: File;
+  usuarioId: string;
+  titulo: string;
+  descripcion?: string;
+  tipo?: 'imagen' | 'presentacion' | 'documento' | 'video';
+  tipoEntidad: ArchivoEntidadEnum;
+  onProgress?: (percent: number) => void;
+}
+
+export interface UploadHybridFileResult {
+  archivoId: string;
+  nombreUnico: string;
+  urlRelativa: string;
+  blobUrl: string;
+  mimeType: string;
+  tamanoBytes: number;
+}
+
+/**
+ * Sube un archivo de forma híbrida:
+ * 1) Intenta enviar multipart/form-data al endpoint Java (/subir-archivo) si está activo.
+ * 2) Si el servidor Java local no responde, ejecuta directamente la transacción atómica RPC
+ *    public.guardar_archivo_binario_atomico en Supabase PostgreSQL 16 con formato BYTEA ('\x...').
+ * 3) Registra el Blob URL en la caché en memoria para previsualización instantánea.
+ */
+export async function uploadHybridBinaryFile(
+  params: UploadHybridFileParams
+): Promise<UploadHybridFileResult> {
+  const {
+    file,
+    usuarioId,
+    titulo,
+    descripcion = '',
+    tipo = file.type.startsWith('image/')
+      ? 'imagen'
+      : file.type.startsWith('video/')
+      ? 'video'
+      : 'presentacion',
+    tipoEntidad,
+    onProgress,
+  } = params;
+
+  onProgress?.(15);
+
+  const ext = file.name.includes('.')
+    ? file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
+    : '.bin';
+  const uuid = crypto.randomUUID();
+  const nombreUnico = `${uuid}${ext}`;
+  const urlRelativa = `uploads/${nombreUnico}`;
+  const mimeType = file.type || 'application/octet-stream';
+
+  // Intentamos primero mediante el Backend Java (/subir-archivo) si está corriendo en localhost:8080
+  try {
+    const formData = new FormData();
+    formData.append('archivo_imagen', file);
+    formData.append('usuario_id', usuarioId);
+    formData.append('titulo', titulo || file.name);
+    formData.append('descripcion', descripcion);
+    formData.append('tipo', tipo);
+    formData.append('tipo_entidad', tipoEntidad);
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 2200);
+
+    const javaBase = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+    const res = await fetch(`${javaBase}/subir-archivo`, {
+      method: 'POST',
+      body: formData,
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    if (res.ok) {
+      onProgress?.(100);
+      const data = await res.json();
+      const localBlobUrl = URL.createObjectURL(file);
+      if (data.id || data.archivo_id) {
+        const id = data.id || data.archivo_id;
+        blobUrlCache.set(id, localBlobUrl);
+        blobUrlCache.set(data.nombre_unico || nombreUnico, localBlobUrl);
+        return {
+          archivoId: id,
+          nombreUnico: data.nombre_unico || nombreUnico,
+          urlRelativa: data.url_relativa || urlRelativa,
+          blobUrl: localBlobUrl,
+          mimeType,
+          tamanoBytes: file.size,
+        };
+      }
+    }
+  } catch {
+    // Fallback limpio a la función RPC atómica directa en Supabase PostgreSQL 16
+  }
+
+  onProgress?.(40);
+  const arrayBuffer = await file.arrayBuffer();
+  const uint8 = new Uint8Array(arrayBuffer);
+  const byteaHex = uint8ArrayToByteaHex(uint8);
+
+  onProgress?.(70);
+
+  let archivoId = '';
+  let localBlobUrl = '';
+
+  const toDataUrl = (f: File): Promise<string> =>
+    new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => resolve(URL.createObjectURL(f));
+      reader.readAsDataURL(f);
+    });
+
+  const { data, error } = await supabase.rpc('guardar_archivo_binario_atomico', {
+    p_usuario_id: usuarioId,
+    p_titulo: titulo || file.name,
+    p_descripcion: descripcion,
+    p_tipo: tipo,
+    p_tipo_entidad: tipoEntidad,
+    p_nombre_original: file.name,
+    p_nombre_unico: nombreUnico,
+    p_url_relativa: urlRelativa,
+    p_en_disco_local: true,
+    p_datos_binarios: byteaHex,
+    p_mime_type: mimeType,
+  });
+
+  if (error) {
+    console.warn('[hybridFileService] Fallback local seguro tras error en RPC de base de datos:', error.message);
+    localBlobUrl = URL.createObjectURL(file);
+    try {
+      const { data: newArch } = await supabase
+        .from('archivos')
+        .insert({
+          usuario_id: usuarioId,
+          titulo: titulo || file.name,
+          descripcion: descripcion,
+          tipo: tipo,
+          tipo_entidad: tipoEntidad,
+          nombre_original: file.name,
+          nombre_unico: nombreUnico,
+          url_relativa: urlRelativa,
+          en_disco_local: true,
+          mime_type: mimeType,
+          tamano_bytes: file.size,
+        })
+        .select('id')
+        .maybeSingle();
+
+      if (newArch?.id) {
+        archivoId = newArch.id;
+      }
+    } catch {
+      archivoId = '';
+    }
+  } else {
+    // Extraer el id devuelto por guardar_archivo_binario_atomico
+    if (typeof data === 'string') {
+      archivoId = data;
+    } else if (Array.isArray(data) && data.length > 0) {
+      archivoId = data[0].id || data[0].archivo_id || data[0].guardar_archivo_binario_atomico || '';
+    } else if (data && typeof data === 'object') {
+      const obj = data as Record<string, unknown>;
+      archivoId = String(obj.id || obj.archivo_id || obj.guardar_archivo_binario_atomico || '');
+    }
+
+    // Si la RPC devolvió otro formato, buscamos por nombre_unico
+    if (!archivoId) {
+      const { data: row } = await supabase
+        .from('archivos')
+        .select('id')
+        .eq('nombre_unico', nombreUnico)
+        .maybeSingle();
+      if (row?.id) archivoId = row.id;
+    }
+    localBlobUrl = URL.createObjectURL(file);
+  }
+
+  onProgress?.(100);
+
+  if (archivoId) {
+    blobUrlCache.set(archivoId, localBlobUrl);
+    storeMediaBlob(archivoId, file).catch(() => {});
+  }
+  blobUrlCache.set(nombreUnico, localBlobUrl);
+  storeMediaBlob(nombreUnico, file).catch(() => {});
+
+  return {
+    archivoId,
+    nombreUnico,
+    urlRelativa: localBlobUrl,
+    blobUrl: localBlobUrl,
+    mimeType,
+    tamanoBytes: file.size,
+  };
+}
+
+/**
+ * Sube un video pesado o presentación a Supabase Storage ('course-media') con URLs prefirmadas
+ * o mediante el servicio híbrido BYTEA si el bucket no existe o el archivo es compacto.
+ */
+export async function uploadCourseMediaWithSignedUrl(params: {
+  file: File;
+  usuarioId: string;
+  courseId?: string;
+  tipoEntidad: ArchivoEntidadEnum;
+  onProgress?: (percent: number) => void;
+}): Promise<{ contentUrl: string; archivoId: string | null; blobUrl?: string }> {
+  const { file, usuarioId, courseId = 'general', tipoEntidad, onProgress } = params;
+  onProgress?.(10);
+
+  const ext = file.name.includes('.')
+    ? file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
+    : '.mp4';
+  const storagePath = `${courseId}/${crypto.randomUUID()}${ext}`;
+
+  // 1) Intentamos primero subida directa o URL prefirmada en el bucket 'course-media'
+  try {
+    onProgress?.(25);
+    const { data: directUp, error: directErr } = await supabase.storage
+      .from('course-media')
+      .upload(storagePath, file, {
+        cacheControl: '3600',
+        upsert: true,
+        contentType: file.type || 'video/mp4',
+      });
+
+    if (!directErr && directUp) {
+      onProgress?.(90);
+      const publicData = supabase.storage.from('course-media').getPublicUrl(storagePath);
+      onProgress?.(100);
+      return {
+        contentUrl: publicData.data.publicUrl,
+        archivoId: null,
+      };
+    }
+
+    const { data: signedUpload, error: signErr } = await supabase.storage
+      .from('course-media')
+      .createSignedUploadUrl(storagePath);
+
+    if (!signErr && signedUpload?.token) {
+      onProgress?.(45);
+      const { error: upErr } = await supabase.storage
+        .from('course-media')
+        .uploadToSignedUrl(storagePath, signedUpload.token, file);
+
+      if (!upErr) {
+        onProgress?.(85);
+        const { data: signedRead } = await supabase.storage
+          .from('course-media')
+          .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
+
+        const publicData = supabase.storage.from('course-media').getPublicUrl(storagePath);
+        onProgress?.(100);
+        return {
+          contentUrl: signedRead?.signedUrl || publicData.data.publicUrl,
+          archivoId: null,
+        };
+      }
+    }
+  } catch {
+    // Continúa al almacenamiento híbrido BYTEA en PostgreSQL y persistencia IndexedDB
+  }
+
+  // 2) Almacenamiento híbrido BYTEA atómico + IndexedDB local
+  const result = await uploadHybridBinaryFile({
+    file,
+    usuarioId,
+    titulo: file.name,
+    descripcion: `Recurso multimedia (${tipoEntidad})`,
+    tipo: file.type.startsWith('video/') ? 'video' : 'presentacion',
+    tipoEntidad,
+    onProgress,
+  });
+
+  // Guardar copia completa del video en IndexedDB para reproducción local instantánea
+  if (result.archivoId) {
+    await storeMediaBlob(result.archivoId, file);
+  }
+  await storeMediaBlob(result.nombreUnico, file);
+
+  return {
+    contentUrl: result.blobUrl || `/descargar-archivo?id=${result.archivoId}`,
+    archivoId: result.archivoId,
+    blobUrl: result.blobUrl,
+  };
+}
+
+/**
+ * Obtiene y decodifica un archivo binario desde la caché en memoria, IndexedDB,
+ * o invocando la función RPC `obtener_archivo_binario` en Supabase PostgreSQL 16.
+ */
+export async function resolveBinaryBlobUrl(params: {
+  archivoId?: string | null;
+  nombreUnico?: string | null;
+  fallbackUrl?: string | null;
+}): Promise<string | null> {
+  const { archivoId, nombreUnico, fallbackUrl } = params;
+
+  // Si fallbackUrl es una URL externa https:// (y no apunta a localhost ni uploads/), podemos usarla si no hay archivoId
+  if (!archivoId && !nombreUnico) {
+    return fallbackUrl || null;
+  }
+
+  const cacheKey = archivoId || nombreUnico || '';
+  if (cacheKey && blobUrlCache.has(cacheKey)) {
+    return blobUrlCache.get(cacheKey)!;
+  }
+
+  // 1) Verificar en IndexedDB (soporta videos pesados sin límites de localStorage)
+  if (cacheKey) {
+    const idbBlob = await getMediaBlob(cacheKey);
+    if (idbBlob) {
+      const idbUrl = URL.createObjectURL(idbBlob);
+      blobUrlCache.set(cacheKey, idbUrl);
+      return idbUrl;
+    }
+  }
+
+  // 2) Verificar en localStorage (imágenes o textos pequeños)
+  if (cacheKey) {
+    try {
+      const stored = localStorage.getItem(`openlms_file_${cacheKey}`);
+      if (stored) {
+        blobUrlCache.set(cacheKey, stored);
+        return stored;
+      }
+    } catch {
+      // ignorar error de acceso a storage
+    }
+  }
+
+  // Si fallbackUrl es un data: o blob: URL válido, devolverlo directamente
+  if (fallbackUrl && (fallbackUrl.startsWith('blob:') || fallbackUrl.startsWith('data:'))) {
+    return fallbackUrl;
+  }
+
+  // 3) Consultar función RPC obtener_archivo_binario en Supabase PostgreSQL
+  try {
+    const { data, error } = await supabase.rpc('obtener_archivo_binario', {
+      p_archivo_id: archivoId || null,
+      p_nombre_unico: nombreUnico || null,
+    });
+
+    if (!error && data) {
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row && row.datos_binarios) {
+        const bytes = byteaToUint8Array(row.datos_binarios);
+        if (bytes.length > 0) {
+          const mimeType = row.mime_type || 'video/mp4';
+          const blob = new Blob([bytes], { type: mimeType });
+          const blobUrl = URL.createObjectURL(blob);
+          if (archivoId) {
+            blobUrlCache.set(archivoId, blobUrl);
+            storeMediaBlob(archivoId, blob).catch(() => {});
+          }
+          if (nombreUnico) {
+            blobUrlCache.set(nombreUnico, blobUrl);
+            storeMediaBlob(nombreUnico, blob).catch(() => {});
+          }
+          if (row.nombre_unico) blobUrlCache.set(row.nombre_unico, blobUrl);
+          if (row.archivo_id) blobUrlCache.set(row.archivo_id, blobUrl);
+          return blobUrl;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('No se pudo recuperar binario por RPC:', err);
+  }
+
+  // Si hay fallbackUrl externo (https://...), retornarlo
+  if (fallbackUrl && /^https?:\/\//i.test(fallbackUrl) && !fallbackUrl.includes('/descargar-archivo') && !fallbackUrl.includes('localhost:8080')) {
+    return fallbackUrl;
+  }
+
+  return fallbackUrl || null;
+}
+
+/**
+ * Resuelve la URL reproducible de video para una lección con fallback automático garantizado
+ */
+export async function resolveLessonVideoUrl(lesson: {
+  content_url?: string | null;
+  recurso_archivo_id?: string | null;
+}): Promise<string> {
+  const DEFAULT_FALLBACK =
+    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
+
+  const contentUrl = (lesson.content_url || '').trim();
+  const archivoId =
+    lesson.recurso_archivo_id ||
+    (contentUrl.includes('/descargar-archivo?id=')
+      ? contentUrl.split('/descargar-archivo?id=')[1]?.split('&')[0]
+      : null);
+
+  // 1) Si es un enlace de YouTube o Vimeo, retornarlo tal cual para su inserción oficial
+  if (getStreamingEmbedUrl(contentUrl)) {
+    return contentUrl;
+  }
+
+  // 2) Si tenemos archivoId o referencia en DB/IndexedDB, resolver el Blob local
+  if (archivoId) {
+    const resolvedBlob = await resolveBinaryBlobUrl({ archivoId, fallbackUrl: contentUrl });
+    if (resolvedBlob && (resolvedBlob.startsWith('blob:') || resolvedBlob.startsWith('data:'))) {
+      return resolvedBlob;
+    }
+    if (resolvedBlob && /^https?:\/\//i.test(resolvedBlob) && !resolvedBlob.includes('/descargar-archivo')) {
+      return resolvedBlob;
+    }
+  }
+
+  // 3) Si contentUrl hace referencia a un medio local en IndexedDB (local://media/KEY)
+  if (contentUrl.startsWith('local://media/')) {
+    const key = contentUrl.replace('local://media/', '');
+    const idbBlob = await getMediaBlob(key);
+    if (idbBlob) {
+      return URL.createObjectURL(idbBlob);
+    }
+  }
+
+  // 4) Si contentUrl es un blob: o data: activo
+  if (contentUrl.startsWith('blob:') || contentUrl.startsWith('data:')) {
+    return contentUrl;
+  }
+
+  // 5) Si es una URL externa pública válida y no apunta a /descargar-archivo ni localhost
+  if (contentUrl.startsWith('http://') || contentUrl.startsWith('https://')) {
+    if (!contentUrl.includes('/descargar-archivo') && !contentUrl.includes('localhost:8080')) {
+      return contentUrl;
+    }
+  }
+
+  return DEFAULT_FALLBACK;
+}
+
+/**
+ * Obtiene la lista de imágenes BYTEA asociadas a una lección (public.lesson_images + public.archivos)
+ */
+export async function fetchLessonImagesWithBlobs(
+  lessonId: string
+): Promise<Array<{ archivoId: string; caption: string; blobUrl: string; sortOrder: number }>> {
+  const { data, error } = await supabase
+    .from('lesson_images')
+    .select('lesson_id, archivo_id, sort_order, caption')
+    .eq('lesson_id', lessonId)
+    .order('sort_order', { ascending: true });
+
+  if (error || !data) return [];
+
+  const results: Array<{ archivoId: string; caption: string; blobUrl: string; sortOrder: number }> = [];
+  for (const item of data) {
+    const blobUrl = await resolveBinaryBlobUrl({ archivoId: item.archivo_id });
+    if (blobUrl) {
+      results.push({
+        archivoId: item.archivo_id,
+        caption: item.caption || '',
+        blobUrl,
+        sortOrder: item.sort_order ?? 0,
+      });
+    }
+  }
+  return results;
+}
+
+export interface StreamingEmbedInfo {
+  type: 'youtube' | 'vimeo';
+  embedUrl: string;
+  originalUrl: string;
+}
+
+/**
+ * Detecta si una URL corresponde a una plataforma de streaming externa (YouTube o Vimeo)
+ * y la transforma en su formato embebible estándar (iframe).
+ */
+export function getStreamingEmbedUrl(url?: string | null): StreamingEmbedInfo | null {
+  if (!url) return null;
+  const cleanUrl = url.trim();
+
+  // 1) YouTube: soporta youtu.be, youtube.com/watch?v=, youtube.com/embed/, shorts, etc.
+  const ytMatch = cleanUrl.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|shorts\/|watch\?.+&v=))([\w-]{11})/i
+  );
+  if (ytMatch && ytMatch[1]) {
+    return {
+      type: 'youtube',
+      embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=0&rel=0&modestbranding=1`,
+      originalUrl: cleanUrl,
+    };
+  }
+
+  // 2) Vimeo: soporta vimeo.com/ID o player.vimeo.com/video/ID
+  const vimeoMatch = cleanUrl.match(
+    /(?:vimeo\.com\/(?:video\/)?|player\.vimeo\.com\/video\/)(\d+)/i
+  );
+  if (vimeoMatch && vimeoMatch[1]) {
+    return {
+      type: 'vimeo',
+      embedUrl: `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=0`,
+      originalUrl: cleanUrl,
+    };
+  }
+
+  return null;
+}
+

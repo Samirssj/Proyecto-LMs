@@ -1,0 +1,603 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import {
+  BookOpen,
+  ChevronDown,
+  Compass,
+  GraduationCap,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Moon,
+  Search,
+  Sun,
+  User,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
+import { fetchPublishedCourses } from '../../services/openLmsApi';
+import type { CourseRecord } from '../../types/database';
+import { HybridImage } from '../common/HybridImage';
+import { EnableInstructorModal } from '../modals/EnableInstructorModal';
+
+interface AppShellProps {
+  children: React.ReactNode;
+}
+
+export const AppShell: React.FC<AppShellProps> = ({ children }) => {
+  const {
+    user,
+    socialProfile,
+    activeMode,
+    setActiveMode,
+    openTeachingModal,
+    signOut,
+  } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  // Menú móvil / tablet estilo Apple sheet
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Menú desplegable del Perfil de Usuario
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Buscador predictivo Spotlight con autocompletado en tiempo real (RF11)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [allPublishedCourses, setAllPublishedCourses] = useState<CourseRecord[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetchPublishedCourses({ currentUserId: user?.id }).then(setAllPublishedCourses);
+  }, [user?.id, location.pathname]);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setProfileMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(e.target as Node)
+      ) {
+        setShowSuggestions(false);
+      }
+      if (
+        profileDropdownRef.current &&
+        !profileDropdownRef.current.contains(e.target as Node)
+      ) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const suggestions = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    const q = searchQuery.trim().toLowerCase();
+    return (allPublishedCourses || [])
+      .filter(
+        (c) =>
+          c &&
+          c.is_published &&
+          ((c.title && c.title.toLowerCase().includes(q)) ||
+            (c.instructor?.full_name &&
+              c.instructor.full_name.toLowerCase().includes(q)) ||
+            (c.area?.name && c.area.name.toLowerCase().includes(q)))
+      )
+      .slice(0, 6);
+  }, [allPublishedCourses, searchQuery]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setShowSuggestions(false);
+    navigate(`/catalog?q=${encodeURIComponent(searchQuery.trim())}`);
+  };
+
+  const isLight = theme === 'light';
+
+  return (
+    <div
+      className={`min-h-screen relative flex flex-col transition-colors duration-300 ${
+        isLight ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'bg-[#111113] text-[#F5F5F7]'
+      }`}
+    >
+      {/* ATMÓSFERA AMBIENTAL REFRACCIÓN VIDRIO APPLE (MESH GRADIENTS TITANIO Y GRAFITO) */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10 select-none" aria-hidden="true">
+        {isLight ? (
+          <>
+            <div className="absolute -top-32 left-1/4 w-[540px] h-[540px] rounded-full bg-[#E5E5EA] opacity-60 blur-[130px]" />
+            <div className="absolute top-1/3 -right-20 w-[480px] h-[480px] rounded-full bg-[#EFECE6] opacity-50 blur-[130px]" />
+            <div className="absolute -bottom-24 left-1/3 w-[580px] h-[580px] rounded-full bg-[#F1F5F9] opacity-70 blur-[140px]" />
+          </>
+        ) : (
+          <>
+            <div className="absolute -top-32 left-1/4 w-[540px] h-[540px] rounded-full bg-[#9A9AA0] opacity-[0.07] blur-[140px]" />
+            <div className="absolute top-1/3 -right-20 w-[480px] h-[480px] rounded-full bg-[#BFA88F] opacity-[0.06] blur-[140px]" />
+            <div className="absolute -bottom-24 left-1/3 w-[560px] h-[560px] rounded-full bg-[#D4D4D8] opacity-[0.05] blur-[140px]" />
+          </>
+        )}
+      </div>
+
+      {/* HEADER ÚNICO FLOTANTE DE VIDRIO ESMERILADO (FUSIÓN MENÚ LATERAL + HEADER) */}
+      <header className="sticky top-0 z-50 h-16 w-full glass-thick border-b border-black/[0.05] dark:border-white/[0.08] transition-colors">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-4">
+          {/* 1. Izquierda: Marca y Logotipo Oficial */}
+          <div className="flex items-center gap-3 shrink-0">
+            {/* Botón Hamburguesa en Mobile / Tablet */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden touch-target p-2 rounded-full glass-pill text-[var(--text-primary)] hover:glass-hover transition flex items-center justify-center"
+              aria-label="Abrir menú de navegación"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <Link
+              to="/catalog"
+              className="flex items-center gap-2.5 select-none group"
+              aria-label="Ir al Catálogo de OpenLMS"
+            >
+              <img
+                src="/logo.png"
+                alt="OpenLMS Mascota"
+                className="w-8 h-8 sm:w-9 sm:h-9 object-contain animate-mascot-float drop-shadow-sm transition-transform group-hover:scale-105"
+              />
+              <span className="font-semibold text-base sm:text-lg tracking-tight text-[var(--text-primary)]">
+                OpenLMS
+              </span>
+            </Link>
+          </div>
+
+          {/* 2. Centro: Navegación Principal Fusionada (Desktop >= 1024px) */}
+          <nav className="hidden lg:flex items-center gap-1.5 text-sm font-medium">
+            <NavLink
+              to="/catalog"
+              className={({ isActive }) =>
+                `px-3.5 py-1.5 rounded-full transition-all duration-200 ${
+                  isActive
+                    ? 'glass-nav-active'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                }`
+              }
+            >
+              Explorar
+            </NavLink>
+
+            <NavLink
+              to="/my-learning"
+              className={({ isActive }) =>
+                `px-3.5 py-1.5 rounded-full transition-all duration-200 ${
+                  isActive
+                    ? 'glass-nav-active'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                }`
+              }
+            >
+              Mi Aprendizaje
+            </NavLink>
+
+            <NavLink
+              to="/messages"
+              className={({ isActive }) =>
+                `px-3.5 py-1.5 rounded-full transition-all duration-200 ${
+                  isActive
+                    ? 'glass-nav-active'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                }`
+              }
+            >
+              Mensajes
+            </NavLink>
+
+            {user?.is_instructor ? (
+              <NavLink
+                to="/studio"
+                className={({ isActive }) =>
+                  `px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 transition-all duration-200 ${
+                    isActive
+                      ? 'glass-nav-active'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                  }`
+                }
+              >
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                <span>Course Studio</span>
+              </NavLink>
+            ) : (
+              <button
+                type="button"
+                onClick={openTeachingModal}
+                className="px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-all duration-200"
+              >
+                <GraduationCap className="w-3.5 h-3.5 text-[#32D74B]" />
+                <span>Enseñar</span>
+              </button>
+            )}
+          </nav>
+
+          {/* 3. Derecha: Utilidades Compactas (Spotlight Search + Theme Toggle + Perfil) */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Buscador Tipo Spotlight Apple (RF11) */}
+            <div ref={searchContainerRef} className="relative w-44 sm:w-60 md:w-72">
+              <form onSubmit={handleSearchSubmit} className="relative">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-secondary)]" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onFocus={() => setShowSuggestions(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setShowSuggestions(true);
+                  }}
+                  placeholder="Buscar..."
+                  className={`w-full pl-8 pr-3 py-1.5 rounded-full text-xs sm:text-sm glass-pill transition-all focus:outline-none ${
+                    isLight
+                      ? 'text-[#1D1D1F] placeholder-[#86868B] focus:border-black/20 focus:ring-1 focus:ring-black/10'
+                      : 'text-[#F5F5F7] placeholder-[#6E6E73] focus:border-white/20 focus:ring-1 focus:ring-white/10'
+                  }`}
+                />
+              </form>
+
+              {/* Autocompletado Spotlight Flotante con Desenfoque Opaco */}
+              {showSuggestions && searchQuery.trim().length > 0 && (
+                <div className="absolute left-0 right-0 mt-2 rounded-2xl glass-dropdown shadow-2xl overflow-hidden z-50">
+                  <div className="px-3.5 py-1.5 border-b border-black/[0.05] dark:border-white/[0.08] flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)]">
+                    <span>Sugerencias Spotlight</span>
+                    <span>{suggestions.length} resultado(s)</span>
+                  </div>
+                  {suggestions.length === 0 ? (
+                    <div className="p-3 text-xs text-[var(--text-secondary)] text-center">
+                      No se encontraron cursos para "{searchQuery}"
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-black/[0.04] dark:divide-white/[0.05] max-h-72 overflow-y-auto">
+                      {suggestions.map((course) => (
+                        <button
+                          key={course.id}
+                          type="button"
+                          onClick={() => {
+                            setShowSuggestions(false);
+                            navigate(`/courses/${course.slug}`);
+                          }}
+                          className="w-full text-left px-3.5 py-2.5 transition flex items-center gap-3 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                        >
+                          <HybridImage
+                            archivoId={course.thumbnail_archivo_id}
+                            fallbackUrl={course.thumbnail_url}
+                            placeholderText={course.area?.name || 'Curso'}
+                            className="w-10 h-7 rounded-lg object-cover shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold truncate text-[var(--text-primary)]">
+                              {course.title}
+                            </p>
+                            <p className="text-[11px] truncate text-[var(--text-secondary)]">
+                              {course.instructor?.full_name || 'Docente OpenLMS'}
+                            </p>
+                          </div>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#32D74B]/15 text-[#32D74B] shrink-0">
+                            Gratis
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Toggle Dark / Light Mode Apple Minimalista */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="touch-target p-2 rounded-full glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:glass-hover transition flex items-center justify-center shrink-0"
+              title={theme === 'dark' ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'}
+              aria-label="Conmutar tema"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-[#FF9F0A]" />
+              ) : (
+                <Moon className="w-4 h-4 text-[#1D1D1F]" />
+              )}
+            </button>
+
+            {/* Menú de Perfil (Avatar Dropdown) o Botón Acceder */}
+            {user ? (
+              <div ref={profileDropdownRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((prev) => !prev)}
+                  className="touch-target flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full glass-pill hover:glass-hover transition cursor-pointer"
+                  aria-expanded={profileMenuOpen}
+                  aria-haspopup="true"
+                >
+                  <HybridImage
+                    archivoId={socialProfile?.avatar_archivo_id}
+                    fallbackUrl={socialProfile?.avatar_url}
+                    placeholderText={user.full_name.slice(0, 2)}
+                    className="w-7 h-7 rounded-full object-cover ring-1 ring-black/10 dark:ring-white/20 shadow-sm"
+                  />
+                  <span className="hidden sm:inline text-xs font-medium max-w-[100px] truncate text-[var(--text-primary)]">
+                    {user.full_name.split(' ')[0]}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+                </button>
+
+                {/* Dropdown de Vidrio Esmerilado Opaco (Evita conflicto de transparencia con texto detrás) */}
+                {profileMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-64 rounded-2xl glass-dropdown shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                    {/* Encabezado del usuario */}
+                    <div className="px-3 py-2.5 border-b border-black/[0.05] dark:border-white/[0.08]">
+                      <p className="text-xs font-semibold truncate text-[var(--text-primary)]">
+                        {user.full_name}
+                      </p>
+                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                        {user.email}
+                      </p>
+                      <span className="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[var(--text-secondary)]">
+                        {user.is_instructor ? 'Docente Verificado' : 'Estudiante'}
+                      </span>
+                    </div>
+
+                    {/* Enlaces y Acciones */}
+                    <div className="py-1 space-y-0.5 text-xs">
+                      <Link
+                        to="/profile"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition"
+                      >
+                        <User className="w-4 h-4 text-[var(--text-secondary)]" />
+                        <span>Mi Perfil y Seguridad</span>
+                      </Link>
+
+                      {user.is_instructor ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            if (activeMode === 'studio') {
+                              setActiveMode('student');
+                              navigate('/my-learning');
+                            } else {
+                              setActiveMode('studio');
+                              navigate('/studio');
+                            }
+                          }}
+                          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition text-left"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <LayoutDashboard className="w-4 h-4 text-[var(--text-secondary)]" />
+                            <span>
+                              {activeMode === 'studio' ? 'Modo Estudiante' : 'Course Studio'}
+                            </span>
+                          </span>
+                          <span className="text-[10px] text-[var(--text-tertiary)]">Alternar</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            openTeachingModal();
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition text-left"
+                        >
+                          <GraduationCap className="w-4 h-4 text-[#32D74B]" />
+                          <span>Enseñar en la Plataforma</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Cerrar Sesión */}
+                    <div className="pt-1 border-t border-black/[0.05] dark:border-white/[0.08]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          signOut();
+                          navigate('/auth');
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[#FF453A] hover:bg-[#FF453A]/10 transition text-left text-xs font-medium"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>Cerrar Sesión</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link
+                to="/auth"
+                className="touch-target px-4 py-1.5 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold transition flex items-center gap-1.5"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Acceder</span>
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* OVERLAY / SHEET MÓVIL ESTILO APPLE (< 1024px) */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex flex-col">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-md transition-opacity"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div className="relative w-full max-h-[85vh] glass-dropdown border-b border-black/10 dark:border-white/10 rounded-b-3xl p-6 flex flex-col z-10 shadow-2xl overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-black/[0.06] dark:border-white/[0.08]">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/logo.png"
+                  alt="OpenLMS Mascota"
+                  className="w-8 h-8 object-contain animate-mascot-float"
+                />
+                <span className="font-semibold text-lg text-[var(--text-primary)]">OpenLMS</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="touch-target p-2 rounded-full glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                aria-label="Cerrar menú"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <nav className="py-4 space-y-1.5">
+              <NavLink
+                to="/catalog"
+                onClick={() => setMobileMenuOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition ${
+                    isActive
+                      ? 'glass-nav-active'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                  }`
+                }
+              >
+                <Compass className="w-5 h-5" />
+                <span>Explorar Catálogo</span>
+              </NavLink>
+
+              <NavLink
+                to="/my-learning"
+                onClick={() => setMobileMenuOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition ${
+                    isActive
+                      ? 'glass-nav-active'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                  }`
+                }
+              >
+                <BookOpen className="w-5 h-5" />
+                <span>Mi Aprendizaje</span>
+              </NavLink>
+
+              <NavLink
+                to="/messages"
+                onClick={() => setMobileMenuOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition ${
+                    isActive
+                      ? 'glass-nav-active'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                  }`
+                }
+              >
+                <MessageSquare className="w-5 h-5" />
+                <span>Mensajes Directos</span>
+              </NavLink>
+
+              {user?.is_instructor ? (
+                <NavLink
+                  to="/studio"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition ${
+                      isActive
+                        ? 'glass-nav-active'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                    }`
+                  }
+                >
+                  <LayoutDashboard className="w-5 h-5" />
+                  <span>Course Studio (Docente)</span>
+                </NavLink>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openTeachingModal();
+                  }}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition text-left"
+                >
+                  <GraduationCap className="w-5 h-5 text-[#32D74B]" />
+                  <span>Enseñar en la Plataforma</span>
+                </button>
+              )}
+
+              {user && (
+                <NavLink
+                  to="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition ${
+                      isActive
+                        ? 'glass-nav-active'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                    }`
+                  }
+                >
+                  <User className="w-5 h-5" />
+                  <span>Mi Perfil y Seguridad</span>
+                </NavLink>
+              )}
+            </nav>
+
+            {user ? (
+              <div className="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <HybridImage
+                    archivoId={socialProfile?.avatar_archivo_id}
+                    fallbackUrl={socialProfile?.avatar_url}
+                    placeholderText={user.full_name.slice(0, 2)}
+                    className="w-8 h-8 rounded-full object-cover ring-1 ring-black/10 dark:ring-white/20"
+                  />
+                  <span className="text-xs font-medium text-[var(--text-primary)]">
+                    {user.full_name}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    signOut();
+                    navigate('/auth');
+                  }}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#FF453A] hover:bg-[#FF453A]/10 transition"
+                >
+                  Cerrar Sesión
+                </button>
+              </div>
+            ) : (
+              <div className="pt-4 border-t border-black/[0.06] dark:border-white/[0.08]">
+                <Link
+                  to="/auth"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full py-3 rounded-full apple-btn-primary text-center text-sm font-semibold flex items-center justify-center gap-2"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>Acceder al Sistema</span>
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* CONTENIDO PRINCIPAL (APROVECHANDO 100% DEL ANCHO DE PANTALLA) */}
+      <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 py-6 pb-20 lg:pb-12">
+        {children}
+      </main>
+
+      {/* Modal Global de Activación de Rol Docente */}
+      <EnableInstructorModal />
+    </div>
+  );
+};

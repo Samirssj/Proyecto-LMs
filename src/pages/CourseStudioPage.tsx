@@ -1,0 +1,2216 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Download,
+  Edit3,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  FileText,
+  FolderPlus,
+  GraduationCap,
+  Image as ImageIcon,
+  Layers,
+  MonitorPlay,
+  Plus,
+  Presentation,
+  RefreshCw,
+  ShieldAlert,
+  Trash2,
+  UploadCloud,
+  Users,
+  X,
+} from 'lucide-react';
+import { HybridImage } from '../components/common/HybridImage';
+import { AnimatedIcon } from '../components/common/AnimatedIcon';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { logAccessAudit } from '../lib/supabase';
+import { getCachedAreas, getCachedStudioCourses } from '../services/apiCache';
+import {
+  getStreamingEmbedUrl,
+  uploadCourseMediaWithSignedUrl,
+  uploadHybridBinaryFile,
+} from '../services/hybridFileService';
+import {
+  createSectionInStudio,
+  deleteCourseInStudio,
+  deleteLessonInStudio,
+  deleteSectionInStudio,
+  fetchAreas,
+  fetchStudioCourses,
+  publishCourseInStudio,
+  saveCourseInStudio,
+  saveLessonInStudio,
+  toggleLessonFreePreview,
+  unpublishCourseInStudio,
+  updateSectionInStudio,
+} from '../services/openLmsApi';
+import {
+  exportReportToCsv,
+  exportReportToExcel,
+  exportReportToPdf,
+  fetchRp03EnrolledByCourse,
+  fetchRp04InstructorCoursesStatus,
+  fetchRp05AccessAuditLogs,
+} from '../services/reportExportService';
+import type {
+  AreaRecord,
+  CourseRecord,
+  LessonTypeEnum,
+  VwRp03EnrolledByCourse,
+  VwRp04InstructorCoursesStatus,
+  VwRp05AccessAuditLogs,
+} from '../types/database';
+
+function slugifyText(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+}
+
+export const CourseStudioPage: React.FC = () => {
+  const { user, openTeachingModal, loading: authLoading } = useAuth();
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
+  const auditLoggedRef = useRef(false);
+
+  const [activeStudioTab, setActiveStudioTab] = useState<
+    'my_courses' | 'builder' | 'reports'
+  >('my_courses');
+
+  const cachedAreas = useMemo(() => getCachedAreas(), []);
+  const cachedStudio = useMemo(
+    () => (user ? getCachedStudioCourses(user.id) : null),
+    [user?.id]
+  );
+
+  const [areas, setAreas] = useState<AreaRecord[]>(cachedAreas);
+  const [studioCourses, setStudioCourses] = useState<CourseRecord[]>(
+    cachedStudio ?? []
+  );
+  // SWR: Solo loading si no hay datos en caché
+  const [loading, setLoading] = useState<boolean>(!cachedStudio);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  // Estado del Constructor de Curso (RF08, RN03, RN07)
+  const [editingCourseId, setEditingCourseId] = useState<string | undefined>(
+    undefined
+  );
+  const [courseTitle, setCourseTitle] = useState('');
+  const [courseSlug, setCourseSlug] = useState('');
+  const [courseAreaId, setCourseAreaId] = useState('');
+  const [courseDescription, setCourseDescription] = useState('');
+  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
+  const [thumbnailArchivoId, setThumbnailArchivoId] = useState<string | null>(null);
+  const [uploadingThumb, setUploadingThumb] = useState(false);
+  const [thumbProgress, setThumbProgress] = useState(0);
+  const [savingCourse, setSavingCourse] = useState(false);
+
+  // Estado de Secciones y Lecciones Polimórficas
+  const [newSectionTitle, setNewSectionTitle] = useState('');
+  const [selectedSectionId, setSelectedSectionId] = useState('');
+  const [lessonTitle, setLessonTitle] = useState('');
+  const [lessonType, setLessonType] = useState<LessonTypeEnum>('video');
+  const [lessonDurationSec, setLessonDurationSec] = useState(600);
+  const [lessonIsFreePreview, setLessonIsFreePreview] = useState(true);
+  const [lessonContentUrl, setLessonContentUrl] = useState('');
+  const [lessonRecursoArchivoId, setLessonRecursoArchivoId] = useState<
+    string | null
+  >(null);
+  const [lessonMarkdown, setLessonMarkdown] = useState('');
+  const [lessonBinaryImages, setLessonBinaryImages] = useState<
+    Array<{ archivoId: string; caption: string; blobUrl: string }>
+  >([]);
+
+  // Subida multimedia con barra de progreso y botón "Reintentar subida" (RF08 CA3)
+  const [pendingMediaFile, setPendingMediaFile] = useState<File | null>(null);
+  const [mediaUploadProgress, setMediaUploadProgress] = useState(0);
+  const [mediaUploadError, setMediaUploadError] = useState<string | null>(null);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [savingLesson, setSavingLesson] = useState(false);
+
+  // Estado de Reportes Docentes (RP03, RP04, RP05)
+  const [rp03CourseId, setRp03CourseId] = useState('all');
+  const [rp03FromDate, setRp03FromDate] = useState('');
+  const [rp03ToDate, setRp03ToDate] = useState('');
+  const [rp03Rows, setRp03Rows] = useState<VwRp03EnrolledByCourse[]>([]);
+
+  const [rp04Status, setRp04Status] = useState<'all' | 'published' | 'draft'>('all');
+  const [rp04Area, setRp04Area] = useState('all');
+  const [rp04Rows, setRp04Rows] = useState<VwRp04InstructorCoursesStatus[]>([]);
+
+  const [rp05HttpStatus, setRp05HttpStatus] = useState<'all' | '401' | '403'>('all');
+  const [rp05EndpointQuery, setRp05EndpointQuery] = useState('');
+  const [rp05FromDate, setRp05FromDate] = useState('');
+  const [rp05ToDate, setRp05ToDate] = useState('');
+  const [rp05Rows, setRp05Rows] = useState<VwRp05AccessAuditLogs[]>([]);
+
+  /**
+   * GUARDIA RBAC ESTRICTO (< 30 ms — EAC-02, RF08 CA1):
+   * Si un usuario no autenticado o con is_instructor = false intenta entrar a /studio,
+   * bloquea el acceso con estado 403 Forbidden e inserta el registro en public.access_audit_logs.
+   */
+  useEffect(() => {
+    if (authLoading) return;
+    if ((!user || !user.is_instructor) && !auditLoggedRef.current) {
+      auditLoggedRef.current = true;
+      logAccessAudit({
+        userId: user?.id || null,
+        endpoint: '/studio',
+        httpMethod: 'GET',
+        httpStatus: 403,
+        reason:
+          'EAC-02 / RF08 CA1: Acceso denegado 403 Forbidden a Course Studio (is_instructor = false)',
+      });
+    }
+  }, [user, authLoading]);
+
+  const reloadStudioData = async () => {
+    if (!user || !user.is_instructor) {
+      setLoading(false);
+      return;
+    }
+    if (studioCourses.length === 0) {
+      setLoading(true);
+    }
+    try {
+      const [areasList, myCourses] = await Promise.all([
+        fetchAreas(),
+        fetchStudioCourses(user.id),
+      ]);
+      setAreas(areasList);
+      setStudioCourses(myCourses);
+      if (!courseAreaId && areasList.length > 0) {
+        setCourseAreaId(areasList[0].id);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user?.id && user?.is_instructor) {
+      reloadStudioData();
+    }
+  }, [user?.id, user?.is_instructor]);
+
+  // Cargar reportes RP03, RP04 y RP05 cuando cambian sus filtros
+  useEffect(() => {
+    if (!user || !user.is_instructor) return;
+    fetchRp03EnrolledByCourse({
+      instructorId: user.id,
+      courseId: rp03CourseId,
+      fromDate: rp03FromDate || undefined,
+      toDate: rp03ToDate || undefined,
+    }).then(setRp03Rows).catch((err) => console.warn('RP03 error:', err));
+  }, [user?.id, rp03CourseId, rp03FromDate, rp03ToDate, studioCourses?.length]);
+
+  useEffect(() => {
+    if (!user || !user.is_instructor) return;
+    fetchRp04InstructorCoursesStatus({
+      instructorId: user.id,
+      statusFilter: rp04Status,
+      areaName: rp04Area,
+    }).then(setRp04Rows).catch((err) => console.warn('RP04 error:', err));
+  }, [user?.id, rp04Status, rp04Area, studioCourses?.length]);
+
+  useEffect(() => {
+    if (!user || !user.is_instructor) return;
+    fetchRp05AccessAuditLogs({
+      httpStatus: rp05HttpStatus,
+      endpointQuery: rp05EndpointQuery,
+      fromDate: rp05FromDate || undefined,
+      toDate: rp05ToDate || undefined,
+    }).then(setRp05Rows).catch((err) => console.warn('RP05 error:', err));
+  }, [user?.id, rp05HttpStatus, rp05EndpointQuery, rp05FromDate, rp05ToDate, activeStudioTab]);
+
+  // Estado de carga inicial de autenticación
+  if (authLoading && !user) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-pulse space-y-6">
+        <div className="h-10 w-72 rounded-2xl bg-white/10" />
+        <div className="h-96 rounded-3xl bg-white/[0.04]" />
+      </div>
+    );
+  }
+
+  // Si el usuario no está autenticado o no tiene rol docente, mostrar pantalla informativa con acciones precisas
+  if (!user || !user.is_instructor) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-14">
+        <div className="openlms-card rounded-3xl p-8 border-2 border-[#EF4444] space-y-6">
+          <div className="flex items-center gap-3.5">
+            <div className="w-14 h-14 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/40 flex items-center justify-center shrink-0 p-2">
+              <AnimatedIcon name="acceso" className="w-10 h-10 shrink-0" />
+            </div>
+            <div>
+              <span className="text-xs font-mono font-bold text-[#EF4444] uppercase">
+                ACCESO RESTRINGIDO · PANEL DE DOCENTES
+              </span>
+              <h1 className="text-2xl font-extrabold text-white mt-0.5">
+                Acceso Restringido a Course Studio
+              </h1>
+            </div>
+          </div>
+
+          <p className="text-sm text-[#94A3B8] leading-relaxed">
+            {!user
+              ? 'No has iniciado sesión en la plataforma. Inicia sesión con tu cuenta para acceder a tu panel de Course Studio.'
+              : 'Tu cuenta actual no tiene habilitado el rol docente. Para acceder al panel de creación y gestión de cursos, activa tus áreas de enseñanza haciendo clic en el botón inferior.'}
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            {!user ? (
+              <Link
+                to="/auth"
+                className="touch-target px-6 py-3 rounded-xl openlms-btn-primary text-xs sm:text-sm font-bold text-white flex items-center gap-2 shadow-lg"
+              >
+                <GraduationCap className="w-4 h-4" />
+                <span>Iniciar Sesión Ahora</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={openTeachingModal}
+                className="touch-target px-6 py-3 rounded-xl openlms-btn-primary text-xs sm:text-sm font-bold text-white flex items-center gap-2 shadow-lg"
+              >
+                <GraduationCap className="w-4 h-4" />
+                <span>Activar Rol Docente Ahora ("Enseñar en la Plataforma")</span>
+              </button>
+            )}
+            <Link
+              to="/catalog"
+              className={`touch-target px-5 py-3 rounded-xl border text-xs sm:text-sm font-semibold transition ${
+                isLight
+                  ? 'border-slate-300 text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+                  : 'border-white/10 text-[#94A3B8] hover:text-white hover:bg-white/10'
+              }`}
+            >
+              Volver al Catálogo Público
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const activeEditingCourse = studioCourses.find((c) => c.id === editingCourseId);
+
+  const handleStartCreateNewCourse = () => {
+    setEditingCourseId(undefined);
+    setCourseTitle('');
+    setCourseSlug('');
+    setCourseDescription('');
+    setThumbnailUrl(null);
+    setThumbnailArchivoId(null);
+    setSelectedSectionId('');
+    setActiveStudioTab('builder');
+  };
+
+  const handleStartEditCourse = (course: CourseRecord) => {
+    setEditingCourseId(course.id);
+    setCourseTitle(course.title);
+    setCourseSlug(course.slug);
+    setCourseAreaId(course.area_id);
+    setCourseDescription(course.description || '');
+    setThumbnailUrl(course.thumbnail_url);
+    setThumbnailArchivoId(course.thumbnail_archivo_id);
+    setSelectedSectionId(course.sections?.[0]?.id || '');
+    setActiveStudioTab('builder');
+  };
+
+  const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingThumb(true);
+    setThumbProgress(10);
+    setFeedback(null);
+    try {
+      const res = await uploadHybridBinaryFile({
+        file,
+        usuarioId: user.id,
+        titulo: `Portada: ${courseTitle || file.name}`,
+        descripcion: 'Imagen de portada de curso persistida en BYTEA',
+        tipo: 'imagen',
+        tipoEntidad: 'course_thumbnail',
+        onProgress: setThumbProgress,
+      });
+      setThumbnailArchivoId(res.archivoId);
+      setThumbnailUrl(res.blobUrl);
+      setFeedback({
+        type: 'success',
+        text: 'Imagen de portada cargada exitosamente.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error al subir portada',
+      });
+    } finally {
+      setUploadingThumb(false);
+    }
+  };
+
+  const handleSaveCourseMetadata = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!courseTitle.trim() || !courseAreaId) return;
+
+    setSavingCourse(true);
+    setFeedback(null);
+    try {
+      const finalSlug =
+        courseSlug.trim() ||
+        `${slugifyText(courseTitle)}-${Math.floor(100 + Math.random() * 900)}`;
+
+      const saved = await saveCourseInStudio({
+        courseId: editingCourseId,
+        instructorId: user.id,
+        areaId: courseAreaId,
+        title: courseTitle.trim(),
+        slug: finalSlug,
+        description: courseDescription.trim(),
+        thumbnailUrl,
+        thumbnailArchivoId,
+      });
+
+      setEditingCourseId(saved.id);
+      setCourseSlug(saved.slug);
+      await reloadStudioData();
+      setFeedback({
+        type: 'success',
+        text: editingCourseId
+          ? 'Metadatos del curso actualizados correctamente.'
+          : 'Curso creado en estado Borrador. Ahora agrega secciones y lecciones.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error al guardar curso',
+      });
+    } finally {
+      setSavingCourse(false);
+    }
+  };
+
+  const handleAddSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCourseId || !newSectionTitle.trim()) return;
+    const nextOrder = (activeEditingCourse?.sections?.length || 0) + 1;
+    try {
+      const created = await createSectionInStudio({
+        courseId: editingCourseId,
+        title: newSectionTitle.trim(),
+        sortOrder: nextOrder,
+      });
+      setNewSectionTitle('');
+      setSelectedSectionId(created.id);
+      await reloadStudioData();
+      setFeedback({
+        type: 'success',
+        text: `Sección "${created.title}" agregada al curso.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error al crear sección',
+      });
+    }
+  };
+
+  // Estado para edición en línea de secciones
+  const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
+  const [editingSectionTitle, setEditingSectionTitle] = useState('');
+  const [savingSection, setSavingSection] = useState(false);
+
+  const handleStartEditSection = (sec: { id: string; title: string }) => {
+    setEditingSectionId(sec.id);
+    setEditingSectionTitle(sec.title);
+  };
+
+  const handleUpdateSection = async (sectionId: string) => {
+    if (!editingSectionTitle.trim()) return;
+    setSavingSection(true);
+    setFeedback(null);
+    try {
+      await updateSectionInStudio({
+        sectionId,
+        title: editingSectionTitle.trim(),
+      });
+      setEditingSectionId(null);
+      setEditingSectionTitle('');
+      await reloadStudioData();
+      setFeedback({
+        type: 'success',
+        text: 'Sección actualizada correctamente.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error al actualizar sección',
+      });
+    } finally {
+      setSavingSection(false);
+    }
+  };
+
+  const handleDeleteSection = async (sec: { id: string; title: string }) => {
+    const confirmed = window.confirm(
+      `¿Estás seguro de que deseas eliminar la sección "${sec.title}" y todas sus lecciones?\n\nEsta acción no se puede deshacer.`
+    );
+    if (!confirmed) return;
+
+    setFeedback(null);
+    try {
+      await deleteSectionInStudio(sec.id);
+      if (selectedSectionId === sec.id) {
+        setSelectedSectionId('');
+      }
+      if (editingSectionId === sec.id) {
+        setEditingSectionId(null);
+      }
+      await reloadStudioData();
+      setFeedback({
+        type: 'success',
+        text: `La sección "${sec.title}" fue eliminada.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error al eliminar sección',
+      });
+    }
+  };
+
+  const handleDeleteLesson = async (lessonId: string, title: string) => {
+    const confirmed = window.confirm(
+      `¿Estás seguro de que deseas eliminar la lección "${title}"?\n\nEsta acción no se puede deshacer.`
+    );
+    if (!confirmed) return;
+
+    setFeedback(null);
+    try {
+      await deleteLessonInStudio(lessonId);
+      await reloadStudioData();
+      setFeedback({
+        type: 'success',
+        text: `La lección "${title}" fue eliminada correctamente.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error al eliminar lección',
+      });
+    }
+  };
+
+  /**
+   * RF08 CA3 — Subida de video / presentación con barra de progreso y soporte para "Reintentar subida"
+   */
+  const executeLessonMediaUpload = async (fileToUpload: File) => {
+    setPendingMediaFile(fileToUpload);
+    setUploadingMedia(true);
+    setMediaUploadError(null);
+    setMediaUploadProgress(10);
+
+    try {
+      const result = await uploadCourseMediaWithSignedUrl({
+        file: fileToUpload,
+        usuarioId: user.id,
+        courseId: editingCourseId || 'studio',
+        tipoEntidad:
+          lessonType === 'video' ? 'lesson_video' : 'lesson_presentation',
+        onProgress: setMediaUploadProgress,
+      });
+
+      // Si el contentUrl resultante es una cadena data: Base64 pesada, se limpia
+      let cleanUrl = result.contentUrl;
+      if (cleanUrl.startsWith('data:') && cleanUrl.length > 500) {
+        cleanUrl = result.blobUrl || `local://media/${result.archivoId || crypto.randomUUID()}`;
+      }
+
+      setLessonContentUrl(cleanUrl);
+      setLessonRecursoArchivoId(result.archivoId);
+      setFeedback({
+        type: 'success',
+        text: 'Archivo multimedia subido y verificado correctamente.',
+      });
+    } catch (err) {
+      setMediaUploadError(
+        err instanceof Error
+          ? err.message
+          : 'La conexión se interrumpió durante la subida multimedia.'
+      );
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
+  const handleUploadArticleBinaryImage = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const uploaded = await uploadHybridBinaryFile({
+        file,
+        usuarioId: user.id,
+        titulo: file.name,
+        descripcion: 'Imagen técnica de artículo guardada en BYTEA',
+        tipo: 'imagen',
+        tipoEntidad: 'lesson_image',
+      });
+      setLessonBinaryImages((prev) => [
+        ...prev,
+        {
+          archivoId: uploaded.archivoId,
+          caption: file.name,
+          blobUrl: uploaded.blobUrl,
+        },
+      ]);
+      setFeedback({
+        type: 'success',
+        text: `Imagen adjuntada correctamente (${file.name}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error al subir imagen',
+      });
+    }
+  };
+
+  const handleSaveLesson = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSectionId || !lessonTitle.trim()) {
+      setFeedback({
+        type: 'error',
+        text: 'Selecciona una sección e ingresa el título de la lección.',
+      });
+      return;
+    }
+
+    const sec = activeEditingCourse?.sections?.find(
+      (s) => s.id === selectedSectionId
+    );
+    const nextOrder = (sec?.lessons?.length || 0) + 1;
+
+    setSavingLesson(true);
+    setFeedback(null);
+    try {
+      await saveLessonInStudio({
+        sectionId: selectedSectionId,
+        title: lessonTitle.trim(),
+        lessonType,
+        contentUrl: lessonContentUrl || null,
+        recursoArchivoId: lessonRecursoArchivoId,
+        contentMarkdown: lessonMarkdown || null,
+        imageUrls: lessonBinaryImages.map((img) => img.blobUrl),
+        durationSeconds: Number(lessonDurationSec) || 600,
+        isFreePreview: lessonIsFreePreview,
+        sortOrder: nextOrder,
+        binaryImageArchivoIds: lessonBinaryImages.map((img) => ({
+          archivoId: img.archivoId,
+          caption: img.caption,
+        })),
+      });
+
+      setLessonTitle('');
+      setLessonContentUrl('');
+      setLessonRecursoArchivoId(null);
+      setLessonMarkdown('');
+      setLessonBinaryImages([]);
+      setPendingMediaFile(null);
+      await reloadStudioData();
+      setFeedback({
+        type: 'success',
+        text: 'Lección guardada exitosamente en la sección.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error al guardar lección',
+      });
+    } finally {
+      setSavingLesson(false);
+    }
+  };
+
+  const handlePublishCourse = async (course: CourseRecord) => {
+    try {
+      await publishCourseInStudio(course.id);
+      await reloadStudioData();
+      setFeedback({
+        type: 'success',
+        text: `Curso "${course.title}" publicado exitosamente en el catálogo.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error al publicar curso',
+      });
+    }
+  };
+
+  const handleUnpublishCourse = async (course: CourseRecord) => {
+    try {
+      await unpublishCourseInStudio(course.id);
+      await reloadStudioData();
+      setFeedback({
+        type: 'success',
+        text: `Curso "${course.title}" cambiado a estado Borrador.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error al despublicar curso',
+      });
+    }
+  };
+
+  const [deletingCourse, setDeletingCourse] = useState(false);
+
+  const handleDeleteCourse = async (course: CourseRecord) => {
+    const confirmed = window.confirm(
+      `¿Estás seguro de que deseas eliminar permanentemente el curso "${course.title}"?\n\nEsta acción borrará todas sus secciones y lecciones, y no se podrá deshacer.`
+    );
+    if (!confirmed) return;
+
+    setDeletingCourse(true);
+    setFeedback(null);
+    try {
+      await deleteCourseInStudio(course.id);
+      if (editingCourseId === course.id) {
+        handleStartCreateNewCourse();
+      }
+      await reloadStudioData();
+      setFeedback({
+        type: 'success',
+        text: `El curso "${course.title}" fue eliminado exitosamente.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error al eliminar el curso',
+      });
+    } finally {
+      setDeletingCourse(false);
+    }
+  };
+
+  const handleTogglePreviewSwitch = async (
+    lessonId: string,
+    currentVal: boolean
+  ) => {
+    try {
+      await toggleLessonFreePreview(lessonId, !currentVal);
+      await reloadStudioData();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Error al cambiar estado de Preview Libre',
+      });
+    }
+  };
+
+  return (
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      {/* Cabecera de Course Studio */}
+      <div className="glass-card rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 border border-black/5 dark:border-white/10 shadow-xl">
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
+            <span>Course Studio · Panel Docente</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)]">
+            Course Studio — Panel de Creación y Auditoría Docente
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+            Crea cursos en Borrador, sube contenido multimedia, activa{' '}
+            <strong className="text-[#32D74B]">Preview Libre</strong> por lección y
+            exporta tus reportes de gestión y rendimiento.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={handleStartCreateNewCourse}
+            className="touch-target px-5 py-2.5 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Crear Nuevo Curso (Borrador)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Control Segmentado de Pestañas de Course Studio */}
+      <div className="flex items-center overflow-x-auto pb-1">
+        <div className="segmented-control">
+          <button
+            type="button"
+            onClick={() => setActiveStudioTab('my_courses')}
+            className={`segmented-pill ${
+              activeStudioTab === 'my_courses'
+                ? 'segmented-pill-active'
+                : 'segmented-pill-inactive'
+            }`}
+          >
+            <Layers className="w-4 h-4" />
+            <span>1. Mis Cursos ({studioCourses.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveStudioTab('builder')}
+            className={`segmented-pill ${
+              activeStudioTab === 'builder'
+                ? 'segmented-pill-active'
+                : 'segmented-pill-inactive'
+            }`}
+          >
+            <Edit3 className="w-4 h-4" />
+            <span>2. Constructor de Curso y Lecciones Polimórficas</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveStudioTab('reports')}
+            className={`segmented-pill ${
+              activeStudioTab === 'reports'
+                ? 'segmented-pill-active'
+                : 'segmented-pill-inactive'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span>3. Reportes Docentes y Auditoría</span>
+          </button>
+        </div>
+      </div>
+
+      {feedback && (
+        <div
+          className={`p-4 rounded-2xl border text-xs sm:text-sm flex items-center justify-between gap-3 ${
+            feedback.type === 'success'
+              ? 'bg-[#10B981]/15 border-[#10B981] text-[#10B981]'
+              : 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]'
+          }`}
+        >
+          <span className="flex items-center gap-2.5">
+            {feedback.type === 'success' ? (
+              feedback.text.toLowerCase().includes('archivo') ||
+              feedback.text.toLowerCase().includes('imagen') ||
+              feedback.text.toLowerCase().includes('portada') ||
+              feedback.text.toLowerCase().includes('multimedia') ? (
+                <AnimatedIcon name="exito-subida-archivo" className="w-6 h-6 shrink-0" />
+              ) : (
+                <AnimatedIcon name="exito-curso" className="w-6 h-6 shrink-0" />
+              )
+            ) : feedback.text.toLowerCase().includes('interrump') ||
+              feedback.text.toLowerCase().includes('conexión') ||
+              feedback.text.toLowerCase().includes('reintent') ? (
+              <AnimatedIcon name="fallo" className="w-6 h-6 shrink-0" />
+            ) : (
+              <AnimatedIcon name="error" className="w-6 h-6 shrink-0" />
+            )}
+            <span>{feedback.text}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-xs underline"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
+      {/* PESTAÑA 1: MIS CURSOS (RF14) */}
+      {activeStudioTab === 'my_courses' && (
+        <div className="space-y-6">
+          {loading && (studioCourses || []).length === 0 ? (
+            <div className="h-64 rounded-3xl bg-white/[0.04] animate-pulse" />
+          ) : (studioCourses || []).length === 0 ? (
+            <div className="openlms-card rounded-3xl p-12 text-center space-y-4">
+              <AnimatedIcon name="exito-curso" className="w-16 h-16 mx-auto mb-1 drop-shadow-md" />
+              <p className="text-base font-bold">
+                Aún no has creado cursos en tu cuenta docente.
+              </p>
+              <p className="text-xs text-[#94A3B8] max-w-md mx-auto">
+                Todo curso nuevo se crea en estado Borrador (`is_published = false`) para
+                que puedas estructurar sus secciones y lecciones antes de publicarlo.
+              </p>
+              <button
+                type="button"
+                onClick={handleStartCreateNewCourse}
+                className="touch-target px-6 py-3 rounded-xl openlms-btn-primary text-xs font-bold text-white inline-flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Crear Mi Primer Curso Ahora</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              {(studioCourses || []).map((course) => (
+                <div
+                  key={course.id}
+                  className="openlms-card rounded-2xl overflow-hidden flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="relative h-44 bg-white/[0.05]">
+                      <HybridImage
+                        archivoId={course.thumbnail_archivo_id}
+                        fallbackUrl={course.thumbnail_url}
+                        placeholderText={course.title}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/30" />
+
+                      {/* Badge Estado: Publicado (#10B981) vs Borrador (#F59E0B) */}
+                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                        <span className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[11px] font-semibold text-white">
+                          {course.area?.name || 'Área Única'}
+                        </span>
+                        <span
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold ${
+                            course.is_published
+                              ? 'bg-[#10B981] text-white'
+                              : 'bg-[#F59E0B] text-black'
+                          }`}
+                        >
+                          {course.is_published ? 'PUBLICADO' : 'BORRADOR'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-5 space-y-3">
+                      <h3 className="text-base font-bold line-clamp-2 text-[var(--text-primary)]">
+                        {course.title}
+                      </h3>
+                      <div className="grid grid-cols-2 gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                        <div className="p-2.5 rounded-2xl glass-pill flex items-center gap-2 shadow-sm">
+                          <Users className="w-4 h-4 text-[#0071E3] dark:text-[#0A84FF]" />
+                          <span>{course.enrolled_count ?? 0} inscritos</span>
+                        </div>
+                        <div className="p-2.5 rounded-2xl glass-pill flex items-center gap-2 shadow-sm">
+                          <Eye className="w-4 h-4 text-[#30D158]" />
+                          <span>{course.free_preview_count ?? 0} en Preview</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Barra de Acciones de Vidrio Minimalista y Uniforme (Apple Clean Style) */}
+                  <div className="px-5 pb-5 pt-3 border-t border-black/5 dark:border-white/10 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleStartEditCourse(course)}
+                      className="touch-target flex-1 py-2 px-3 rounded-full glass-action-btn text-xs font-medium flex items-center justify-center gap-1.5"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#0A84FF]" />
+                      <span>Editar</span>
+                    </button>
+
+                    {course.is_published ? (
+                      <button
+                        type="button"
+                        onClick={() => handleUnpublishCourse(course)}
+                        className="touch-target flex-1 py-2 px-3 rounded-full glass-action-btn hover:border-[#FF9F0A]/40 text-xs font-medium transition flex items-center justify-center gap-1.5"
+                      >
+                        <EyeOff className="w-3.5 h-3.5 text-[#FF9F0A]" />
+                        <span>Despublicar</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handlePublishCourse(course)}
+                        className="touch-target flex-1 py-2 px-3 rounded-full apple-btn-primary text-xs font-semibold text-white flex items-center justify-center gap-1.5 shadow-sm"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Publicar</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={deletingCourse}
+                      onClick={() => handleDeleteCourse(course)}
+                      className="touch-target py-2 px-3.5 rounded-full glass-action-btn text-xs font-medium text-[var(--text-secondary)] hover:text-[#FF453A] hover:border-[#FF453A]/40 transition flex items-center justify-center gap-1.5"
+                      title="Eliminar curso permanentemente"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-[#FF453A]" />
+                      <span className="hidden sm:inline">Borrar</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* PESTAÑA 2: CONSTRUCTOR DE CURSO Y EDITOR POLIMÓRFICO DE LECCIONES (RF08, RF09) */}
+      {activeStudioTab === 'builder' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Columna Izquierda: Metadatos del Curso + Portada (5 cols) */}
+          <div className="lg:col-span-5 openlms-card rounded-3xl p-6 space-y-5">
+            <div className={`flex items-center justify-between border-b pb-3 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
+              <div>
+                <span className="text-[11px] font-mono text-[#00BCFF] uppercase font-semibold">
+                  1. Información del Curso
+                </span>
+                <h2 className="text-lg font-bold">
+                  {editingCourseId ? 'Editar Curso' : 'Nuevo Curso (Borrador)'}
+                </h2>
+              </div>
+              {editingCourseId && (
+                <button
+                  type="button"
+                  onClick={handleStartCreateNewCourse}
+                  className="text-xs font-semibold text-[#00BCFF] hover:underline"
+                >
+                  + Crear Nuevo
+                </button>
+              )}
+            </div>
+
+            <form onSubmit={handleSaveCourseMetadata} className="space-y-4">
+              <div>
+                <label className={`block text-xs font-semibold uppercase mb-1.5 ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
+                  Título del Curso
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={courseTitle}
+                  onChange={(e) => {
+                    setCourseTitle(e.target.value);
+                    if (!editingCourseId) {
+                      setCourseSlug(slugifyText(e.target.value));
+                    }
+                  }}
+                  placeholder="Ej. Programación en Python y Hacking Ético"
+                  className={`w-full px-4 py-2.5 rounded-xl border text-sm transition ${
+                    isLight
+                      ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#00BCFF]'
+                      : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-[#00BCFF]'
+                  }`}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={`block text-xs font-semibold uppercase mb-1.5 ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
+                    Enlace Permanente (Slug)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={courseSlug}
+                    onChange={(e) => setCourseSlug(slugifyText(e.target.value))}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono transition ${
+                      isLight
+                        ? 'bg-white border-slate-300 text-[#008dbf]'
+                        : 'bg-white/[0.05] border-white/10 text-[#00BCFF]'
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-xs font-semibold uppercase mb-1.5 ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
+                    Área Temática
+                  </label>
+                  <select
+                    required
+                    value={courseAreaId}
+                    onChange={(e) => setCourseAreaId(e.target.value)}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs transition ${
+                      isLight
+                        ? 'bg-white border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
+                        : 'bg-[#242526] border-white/10 text-white [color-scheme:dark]'
+                    }`}
+                  >
+                    {areas.map((a) => (
+                      <option
+                        key={a.id}
+                        value={a.id}
+                        className={isLight ? 'bg-white text-slate-900 py-1.5' : 'bg-[#1E1F20] text-white py-1.5'}
+                      >
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className={`block text-xs font-semibold uppercase mb-1.5 ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
+                  Descripción del Curso
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={courseDescription}
+                  onChange={(e) => setCourseDescription(e.target.value)}
+                  placeholder="Objetivos de aprendizaje, temario y tecnologías..."
+                  className={`w-full p-3.5 rounded-xl border text-sm transition ${
+                    isLight
+                      ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#00BCFF]'
+                      : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-[#00BCFF]'
+                  }`}
+                />
+              </div>
+
+              {/* Subida de Portada */}
+              <div className={`p-4 rounded-2xl border space-y-3 ${
+                isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.04] border-white/10'
+              }`}>
+                <div className="flex items-center justify-between">
+                  <span className={`text-xs font-semibold ${isLight ? 'text-slate-800' : 'text-white'}`}>
+                    Portada del Curso
+                  </span>
+                  {thumbnailUrl && (
+                    <span className="text-[11px] font-medium text-[#10B981] flex items-center gap-1.5">
+                      <AnimatedIcon name="exito-subida-archivo" className="w-4 h-4 shrink-0" />
+                      <span>Imagen lista</span>
+                    </span>
+                  )}
+                </div>
+
+                {thumbnailUrl && (
+                  <HybridImage
+                    archivoId={thumbnailArchivoId}
+                    fallbackUrl={thumbnailUrl}
+                    placeholderText={courseTitle || 'Portada'}
+                    className="w-full h-36 rounded-xl object-cover border border-white/10 shadow-sm"
+                  />
+                )}
+
+                <label className={`touch-target w-full py-2.5 px-4 rounded-xl border text-xs font-semibold cursor-pointer flex items-center justify-center gap-2 transition ${
+                  isLight
+                    ? 'bg-[#00BCFF] hover:bg-[#009bd2] text-white border-[#00BCFF] shadow-sm'
+                    : 'bg-[#00BCFF]/20 hover:bg-[#00BCFF] border-white/10 text-white'
+                }`}>
+                  <UploadCloud className="w-4 h-4" />
+                  <span>
+                    {uploadingThumb
+                      ? `Subiendo imagen (${thumbProgress}%)...`
+                      : 'Subir Imagen de Portada'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleThumbnailUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={savingCourse}
+                  className="touch-target w-full py-3 px-6 rounded-xl openlms-btn-primary text-xs sm:text-sm font-bold text-white shadow-lg"
+                >
+                  {savingCourse
+                    ? 'Guardando curso...'
+                    : editingCourseId
+                    ? 'Actualizar Curso'
+                    : 'Crear Curso en Estado Borrador'}
+                </button>
+
+                {editingCourseId && activeEditingCourse && (
+                  <div className="flex items-center gap-2 pt-1">
+                    {activeEditingCourse.is_published ? (
+                      <button
+                        type="button"
+                        onClick={() => handleUnpublishCourse(activeEditingCourse)}
+                        className="touch-target flex-1 py-2.5 px-3 rounded-full glass-action-btn hover:border-[#FF9F0A]/40 text-xs font-medium transition flex items-center justify-center gap-1.5"
+                      >
+                        <EyeOff className="w-3.5 h-3.5 text-[#FF9F0A]" />
+                        <span>Despublicar</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handlePublishCourse(activeEditingCourse)}
+                        className="touch-target flex-1 py-2.5 px-3 rounded-full apple-btn-primary text-xs font-semibold text-white transition flex items-center justify-center gap-1.5 shadow-sm"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Publicar</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={deletingCourse}
+                      onClick={() => handleDeleteCourse(activeEditingCourse)}
+                      className="touch-target flex-1 py-2.5 px-3 rounded-full glass-action-btn text-xs font-medium text-[var(--text-secondary)] hover:text-[#FF453A] hover:border-[#FF453A]/40 transition flex items-center justify-center gap-1.5"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-[#FF453A]" />
+                      <span>{deletingCourse ? 'Eliminando...' : 'Eliminar Curso'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </form>
+          </div>
+
+          {/* Columna Derecha: Creador de Secciones, Lecciones Polimórficas y Switch Preview Libre (7 cols) */}
+          <div className="lg:col-span-7 space-y-6">
+            {!editingCourseId ? (
+              <div className="openlms-card rounded-3xl p-10 text-center space-y-3">
+                <FolderPlus className="w-10 h-10 text-[#00BCFF] mx-auto" />
+                <h3 className="text-lg font-bold">
+                  Guarda primero los datos básicos del curso
+                </h3>
+                <p className={`text-xs max-w-md mx-auto ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
+                  Una vez creado el curso en estado Borrador, podrás estructurar sus secciones,
+                  subir lecciones en video, diapositivas o artículos y activar la vista previa libre.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Creador de Secciones */}
+                <div className="openlms-card rounded-3xl p-6 space-y-4">
+                  <h3 className="text-base font-bold">
+                    Paso 2: Estructura de Secciones
+                  </h3>
+                  <form onSubmit={handleAddSection} className="flex gap-3">
+                    <input
+                      type="text"
+                      required
+                      value={newSectionTitle}
+                      onChange={(e) => setNewSectionTitle(e.target.value)}
+                      placeholder="Ej. Módulo 1: Fundamentos y Arquitectura"
+                      className={`flex-1 px-4 py-2.5 rounded-xl border text-sm transition ${
+                        isLight
+                          ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#00BCFF]'
+                          : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-[#00BCFF]'
+                      }`}
+                    />
+                    <button
+                      type="submit"
+                      className="touch-target px-5 py-2.5 rounded-xl openlms-btn-primary text-xs font-bold text-white flex items-center gap-1.5 shrink-0"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Agregar Sección</span>
+                    </button>
+                  </form>
+
+                  {/* Lista de Secciones y Lecciones existentes con Switch Preview Libre en Tiempo Real (RF09) */}
+                  {activeEditingCourse?.sections &&
+                    activeEditingCourse.sections.length > 0 && (
+                      <div className="space-y-3 pt-2">
+                        {activeEditingCourse.sections.map((sec, idx) => {
+                          if (!sec) return null;
+                          const isEditingThisSection = editingSectionId === sec.id;
+                          const isSelected = selectedSectionId === sec.id;
+                          return (
+                            <div
+                              key={sec.id}
+                              className={`rounded-2xl border overflow-hidden transition ${
+                                isSelected
+                                  ? 'border-[#00BCFF]/60 ring-1 ring-[#00BCFF]/40'
+                                  : isLight
+                                  ? 'border-slate-200 bg-white'
+                                  : 'border-white/10 bg-white/[0.04]'
+                              }`}
+                            >
+                              <div
+                                className={`px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 ${
+                                  isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.05] border-white/10'
+                                }`}
+                              >
+                                {isEditingThisSection ? (
+                                  <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                                    <input
+                                      type="text"
+                                      autoFocus
+                                      value={editingSectionTitle}
+                                      onChange={(e) => setEditingSectionTitle(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault();
+                                          handleUpdateSection(sec.id);
+                                        } else if (e.key === 'Escape') {
+                                          setEditingSectionId(null);
+                                        }
+                                      }}
+                                      className={`flex-1 px-3 py-1.5 rounded-lg border text-xs font-semibold ${
+                                        isLight
+                                          ? 'bg-white border-slate-300 text-slate-900'
+                                          : 'bg-[#1E1F20] border-white/20 text-white'
+                                      }`}
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={savingSection}
+                                      onClick={() => handleUpdateSection(sec.id)}
+                                      className="p-1.5 rounded-lg bg-[#10B981] hover:bg-[#0ea572] text-white text-xs font-bold transition flex items-center justify-center"
+                                      title="Guardar nombre"
+                                    >
+                                      <Check className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingSectionId(null)}
+                                      className="p-1.5 rounded-lg bg-slate-500/20 hover:bg-slate-500/40 text-slate-400 hover:text-white text-xs font-bold transition flex items-center justify-center"
+                                      title="Cancelar"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                                    <span className="text-xs font-bold text-[#00BCFF] shrink-0">
+                                      Sección {idx + 1}:
+                                    </span>
+                                    <span
+                                      className={`text-xs font-semibold truncate ${
+                                        isLight ? 'text-slate-800' : 'text-white'
+                                      }`}
+                                    >
+                                      {sec.title}
+                                    </span>
+                                    {isSelected && (
+                                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#00BCFF]/15 text-[#00BCFF] shrink-0 font-bold border border-[#00BCFF]/30">
+                                        Activa
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+
+                                {!isEditingThisSection && (
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span className="text-[11px] font-mono text-[#94A3B8] mr-1">
+                                      {sec.lessons?.length || 0} lecc.
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedSectionId(sec.id)}
+                                      className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+                                        isSelected
+                                          ? 'bg-[#00BCFF] text-white font-bold'
+                                          : isLight
+                                          ? 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                                          : 'bg-white/10 hover:bg-white/20 text-white'
+                                      }`}
+                                      title="Seleccionar para agregar lecciones"
+                                    >
+                                      {isSelected ? 'Activa' : 'Elegir'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartEditSection(sec)}
+                                      className={`p-1.5 rounded-lg transition ${
+                                        isLight
+                                          ? 'hover:bg-slate-200 text-slate-600'
+                                          : 'hover:bg-white/10 text-slate-400 hover:text-white'
+                                      }`}
+                                      title="Editar título de la sección"
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteSection(sec)}
+                                      className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/20 hover:text-red-300 transition"
+                                      title="Eliminar sección"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="divide-y divide-white/5">
+                                {(sec.lessons || []).map((les) => {
+                                  if (!les) return null;
+                                  return (
+                                    <div
+                                      key={les.id}
+                                      className="px-4 py-3 flex items-center justify-between gap-3"
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="text-xs sm:text-sm font-semibold truncate">
+                                          {les.title}
+                                        </p>
+                                        <span className="text-[11px] font-mono text-[#94A3B8]">
+                                          Tipo: {les.lesson_type} · {les.duration_seconds}s
+                                        </span>
+                                      </div>
+
+                                      {/* Interruptor Preview Libre y Eliminar Lección */}
+                                      <div className="flex items-center gap-2 shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleTogglePreviewSwitch(
+                                              les.id,
+                                              les.is_free_preview
+                                            )
+                                          }
+                                          className={`touch-target px-3 py-1.5 rounded-xl border text-xs font-mono font-bold transition flex items-center gap-1.5 ${
+                                            les.is_free_preview
+                                              ? 'bg-[#10B981]/20 border-[#10B981] text-[#10B981]'
+                                              : 'bg-black/40 border-white/10 text-[#94A3B8]'
+                                          }`}
+                                          title="Conmutar Preview Libre"
+                                        >
+                                          <Eye className="w-3.5 h-3.5" />
+                                          <span>
+                                            {les.is_free_preview
+                                              ? 'Preview Libre: SÍ'
+                                              : 'Preview Libre: NO'}
+                                          </span>
+                                        </button>
+
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeleteLesson(les.id, les.title)}
+                                          className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/20 hover:text-red-300 transition"
+                                          title="Eliminar lección"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                </div>
+
+                {/* Creador de Lecciones Polimórficas */}
+                <div className="openlms-card rounded-3xl p-6 space-y-5">
+                  <div>
+                    <span className="text-[11px] font-mono text-[#00BCFF] uppercase font-semibold">
+                      3. Editor de Lecciones
+                    </span>
+                    <h3 className="text-base font-bold">
+                      Agregar Lección (Video, Presentación o Artículo Markdown)
+                    </h3>
+                  </div>
+
+                  <form onSubmit={handleSaveLesson} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className={`block text-xs font-semibold uppercase mb-1.5 ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
+                          Sección Destino
+                        </label>
+                        <select
+                          required
+                          value={selectedSectionId}
+                          onChange={(e) => setSelectedSectionId(e.target.value)}
+                          className={`w-full px-3.5 py-2.5 rounded-xl border text-xs transition ${
+                            isLight
+                              ? 'bg-white border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
+                              : 'bg-[#242526] border-white/10 text-white [color-scheme:dark]'
+                          }`}
+                        >
+                          <option value="" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
+                            Seleccionar sección...
+                          </option>
+                          {(activeEditingCourse?.sections || []).map((s) => (
+                            <option
+                              key={s.id}
+                              value={s.id}
+                              className={isLight ? 'bg-white text-slate-900 py-1.5' : 'bg-[#1E1F20] text-white py-1.5'}
+                            >
+                              {s.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold uppercase text-[#94A3B8] mb-1.5">
+                          Título de la Lección
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={lessonTitle}
+                          onChange={(e) => setLessonTitle(e.target.value)}
+                          placeholder="Ej. 1.1 Configuración de Firewall Zero Trust"
+                          className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition ${
+                            isLight
+                              ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#00BCFF]'
+                              : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-[#00BCFF]'
+                          }`}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Selector de Formato Polimórfico */}
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setLessonType('video')}
+                        className={`touch-target p-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition ${
+                          lessonType === 'video'
+                            ? 'bg-[#00BCFF] border-[#00BCFF] text-white'
+                            : 'bg-white/[0.05] border-white/10 text-[#94A3B8]'
+                        }`}
+                      >
+                        <MonitorPlay className="w-4 h-4" />
+                        <span>Video</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setLessonType('presentation')}
+                        className={`touch-target p-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition ${
+                          lessonType === 'presentation'
+                            ? 'bg-[#00BCFF] border-[#00BCFF] text-white'
+                            : 'bg-white/[0.05] border-white/10 text-[#94A3B8]'
+                        }`}
+                      >
+                        <Presentation className="w-4 h-4" />
+                        <span>Presentación</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setLessonType('article')}
+                        className={`touch-target p-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition ${
+                          lessonType === 'article'
+                            ? 'bg-[#00BCFF] border-[#00BCFF] text-white'
+                            : 'bg-white/[0.05] border-white/10 text-[#94A3B8]'
+                        }`}
+                      >
+                        <FileText className="w-4 h-4" />
+                        <span>Artículo MD</span>
+                      </button>
+                    </div>
+
+                    {/* Campos condicionales según lesson_type */}
+                    {(lessonType === 'video' || lessonType === 'presentation') && (
+                      <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                          <label className="block text-xs font-semibold uppercase text-[#94A3B8]">
+                            URL del Recurso o Subida de Archivo Multimedia
+                          </label>
+                          {lessonType === 'video' && (
+                            <span className="text-[11px] font-mono text-[#00BCFF]">
+                              Soporta YouTube, Vimeo, Supabase Storage o BYTEA
+                            </span>
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          value={lessonContentUrl}
+                          onChange={(e) => setLessonContentUrl(e.target.value)}
+                          placeholder={
+                            lessonType === 'video'
+                              ? 'Pega enlace de YouTube (watch/shorts/youtu.be), Vimeo o sube un archivo'
+                              : 'https://... o sube un archivo desde tu equipo'
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/10 text-xs text-white"
+                        />
+
+                        {/* Indicador inteligente de tipo de streaming */}
+                        {lessonType === 'video' && lessonContentUrl && (() => {
+                          const embed = getStreamingEmbedUrl(lessonContentUrl);
+                          if (embed?.type === 'youtube') {
+                            return (
+                              <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/25 flex items-center gap-2 text-xs text-red-400 font-medium">
+                                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                                <span>Enlace de YouTube verificado: se reproducirá mediante el reproductor embebido oficial.</span>
+                              </div>
+                            );
+                          }
+                          if (embed?.type === 'vimeo') {
+                            return (
+                              <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/25 flex items-center gap-2 text-xs text-sky-400 font-medium">
+                                <span className="w-2 h-2 rounded-full bg-sky-500 animate-pulse" />
+                                <span>Enlace de Vimeo verificado: se reproducirá mediante el reproductor embebido oficial.</span>
+                              </div>
+                            );
+                          }
+                          if (
+                            lessonContentUrl.startsWith('blob:') ||
+                            lessonContentUrl.startsWith('data:') ||
+                            lessonContentUrl.startsWith('local://media/') ||
+                            lessonContentUrl.includes('/descargar-archivo')
+                          ) {
+                            return (
+                              <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2 text-xs text-emerald-400 font-medium">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                                <span>Archivo multimedia verificado (almacenamiento local BYTEA / IndexedDB).</span>
+                              </div>
+                            );
+                          }
+                          if (lessonContentUrl.includes('supabase.co/storage')) {
+                            return (
+                              <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/25 flex items-center gap-2 text-xs text-purple-400 font-medium">
+                                <span className="w-2 h-2 rounded-full bg-purple-500" />
+                                <span>Video alojado en Supabase Storage (streaming directo por HTTP).</span>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })()}
+
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="touch-target px-4 py-2 rounded-xl bg-[#00BCFF]/30 hover:bg-[#00BCFF] border border-white/10 text-xs font-semibold text-white cursor-pointer inline-flex items-center gap-2 transition">
+                            <UploadCloud className="w-4 h-4" />
+                            <span>
+                              {uploadingMedia
+                                ? `Subiendo (${mediaUploadProgress}%)...`
+                                : 'Subir Archivo Multimedia'}
+                            </span>
+                            <input
+                              type="file"
+                              accept={
+                                lessonType === 'video'
+                                  ? 'video/*'
+                                  : '.pdf,image/*,.ppt,.pptx'
+                              }
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) executeLessonMediaUpload(f);
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+
+                          {/* Botón "Reintentar subida" (RF08 CA3) */}
+                          {(mediaUploadError || pendingMediaFile) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                pendingMediaFile &&
+                                executeLessonMediaUpload(pendingMediaFile)
+                              }
+                              className="touch-target px-3.5 py-2 rounded-xl bg-[#F59E0B]/20 border border-[#F59E0B] text-xs font-bold text-[#F59E0B] flex items-center gap-1.5"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              <span>Reintentar subida</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {uploadingMedia && (
+                          <div className="h-2 w-full rounded-full bg-black overflow-hidden">
+                            <div
+                              className="h-full bg-[#00BCFF] transition-all"
+                              style={{ width: `${mediaUploadProgress}%` }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Editor Markdown + Imágenes Binarias BYTEA */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold uppercase text-[#94A3B8]">
+                          Contenido Editorial en Markdown (`content_markdown`)
+                        </label>
+                        <label className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition ${
+                          isLight
+                            ? 'bg-white border-slate-300 text-[#008dbf] hover:text-[#005a7d] hover:bg-slate-50'
+                            : 'bg-white/[0.05] border border-white/10 text-[#00BCFF] hover:text-white hover:bg-white/10'
+                        }`}>
+                          <ImageIcon className="w-3.5 h-3.5" />
+                          <span>+ Adjuntar Imagen</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleUploadArticleBinaryImage}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+
+                      <textarea
+                        rows={5}
+                        value={lessonMarkdown}
+                        onChange={(e) => setLessonMarkdown(e.target.value)}
+                        placeholder="# Título de la lección&#10;Escribe explicaciones detalladas, bloques de código ```python ... ``` y notas técnicas..."
+                        className={`w-full p-3.5 rounded-xl border text-xs sm:text-sm font-mono transition ${
+                          isLight
+                            ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#00BCFF]'
+                            : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-[#00BCFF]'
+                        }`}
+                      />
+
+                      {lessonBinaryImages.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {lessonBinaryImages.map((img, i) => (
+                            <span
+                              key={i}
+                              className="px-2.5 py-1 rounded-lg bg-[#10B981]/15 border border-[#10B981]/40 text-[11px] font-mono text-[#10B981]"
+                            >
+                              Imagen #{i + 1}: {img.caption}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-2">
+                      <div>
+                        <label className="block text-xs font-semibold uppercase text-[#94A3B8] mb-1">
+                          Duración Estimada (Segundos)
+                        </label>
+                        <input
+                          type="number"
+                          min={60}
+                          value={lessonDurationSec}
+                          onChange={(e) =>
+                            setLessonDurationSec(Number(e.target.value))
+                          }
+                          className={`w-full px-3.5 py-2 rounded-xl border text-sm font-mono transition ${
+                            isLight ? 'bg-white border-slate-300 text-slate-900' : 'bg-white/[0.05] border-white/10 text-white'
+                          }`}
+                        />
+                      </div>
+
+                      {/* Switch Preview Libre al crear lección (RF09) */}
+                      <div className="pt-4">
+                        <button
+                          type="button"
+                          onClick={() => setLessonIsFreePreview((p) => !p)}
+                          className={`touch-target w-full py-2.5 px-4 rounded-xl border text-xs font-bold flex items-center justify-between transition ${
+                            lessonIsFreePreview
+                              ? 'bg-[#10B981]/20 border-[#10B981] text-[#10B981]'
+                              : isLight
+                              ? 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
+                              : 'bg-white/[0.05] border-white/10 text-[#94A3B8] hover:text-white'
+                          }`}
+                        >
+                          <span>Habilitar Preview Libre (Demo Público)</span>
+                          <span>{lessonIsFreePreview ? 'ACTIVO' : 'INACTIVO'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {feedback && (
+                      <div
+                        className={`p-3.5 rounded-2xl border text-xs sm:text-sm flex items-center justify-between gap-3 ${
+                          feedback.type === 'success'
+                            ? 'bg-[#10B981]/15 border-[#10B981] text-[#10B981]'
+                            : 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]'
+                        }`}
+                      >
+                        <span className="font-semibold">{feedback.text}</span>
+                        <button
+                          type="button"
+                          onClick={() => setFeedback(null)}
+                          className="text-xs font-bold hover:underline shrink-0"
+                        >
+                          Cerrar
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={savingLesson}
+                      className="touch-target w-full py-3.5 px-6 rounded-xl openlms-btn-primary text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
+                    >
+                      {savingLesson && <RefreshCw className="w-4 h-4 animate-spin" />}
+                      <span>{savingLesson ? 'Guardando Lección en la Sección...' : 'Guardar Lección en la Sección'}</span>
+                    </button>
+                  </form>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* PESTAÑA 3: REPORTES DOCENTES Y AUDITORÍA (RP03, RP04 y RP05 — TABLA 19 ERS) */}
+      {activeStudioTab === 'reports' && (
+        <div className="space-y-8">
+          {/* REPORTE RP03 — INSCRITOS POR CURSO (vw_rp03_enrolled_by_course) */}
+          <div className="openlms-card rounded-3xl p-6 sm:p-8 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
+              <div>
+                <span className="text-xs font-mono text-[#00BCFF] uppercase">
+                  REPORTE DE ESTUDIANTES
+                </span>
+                <h2 className="text-xl font-bold mt-0.5">
+                  Estudiantes Inscritos por Curso
+                </h2>
+                <p className="text-xs text-[#94A3B8]">
+                  Filtra por curso y rango de fechas de matrícula. Exportable en Excel
+                  (.xlsx), CSV y PDF.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  value={rp03CourseId}
+                  onChange={(e) => setRp03CourseId(e.target.value)}
+                  className={`px-3 py-2 rounded-xl text-xs transition ${
+                    isLight
+                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
+                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
+                  }`}
+                >
+                  <option value="all" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
+                    Todos mis cursos
+                  </option>
+                  {(studioCourses || []).map((c) => (
+                    <option
+                      key={c.id}
+                      value={c.id}
+                      className={isLight ? 'bg-white text-slate-900 py-1' : 'bg-[#1E1F20] text-white py-1'}
+                    >
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+
+                <input
+                  type="date"
+                  value={rp03FromDate}
+                  onChange={(e) => setRp03FromDate(e.target.value)}
+                  className={`px-3 py-2 rounded-xl text-xs transition ${
+                    isLight
+                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
+                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
+                  }`}
+                  title="Fecha desde"
+                />
+                <input
+                  type="date"
+                  value={rp03ToDate}
+                  onChange={(e) => setRp03ToDate(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white"
+                  title="Fecha hasta"
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportReportToExcel({
+                      sheetName: 'RP03_Inscritos',
+                      headers: [
+                        'Curso',
+                        'Estudiante',
+                        'Correo',
+                        'Fecha Inscripción',
+                        '% Avance',
+                      ],
+                      rows: rp03Rows.map((r) => [
+                        r.course_title,
+                        r.student_name,
+                        r.student_email,
+                        new Date(r.enrolled_at).toLocaleString('es-ES'),
+                        `${Math.round(r.progress_percent)}%`,
+                      ]),
+                      fileName: 'OpenLMS_RP03_Inscritos_Por_Curso.xlsx',
+                    })
+                  }
+                  className="touch-target px-3.5 py-2 rounded-xl bg-[#10B981] text-white text-xs font-bold flex items-center gap-1.5"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Excel (.xlsx)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportReportToPdf({
+                      reportCode: 'RP03',
+                      title: 'Reporte de Estudiantes Inscritos por Curso',
+                      subtitle: `Docente: ${user.full_name}`,
+                      headers: [
+                        'Curso',
+                        'Estudiante',
+                        'Correo Electrónico',
+                        'Fecha de Inscripción',
+                        '% Avance',
+                      ],
+                      rows: rp03Rows.map((r) => [
+                        r.course_title,
+                        r.student_name,
+                        r.student_email,
+                        new Date(r.enrolled_at).toLocaleString('es-ES'),
+                        `${Math.round(r.progress_percent)}%`,
+                      ]),
+                      fileName: 'OpenLMS_RP03_Inscritos_Por_Curso.pdf',
+                    })
+                  }
+                  className="touch-target px-3.5 py-2 rounded-xl openlms-btn-primary text-xs font-bold text-white flex items-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>PDF</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 text-[#94A3B8] font-mono text-xs uppercase">
+                    <th className="py-3 px-4">Curso</th>
+                    <th className="py-3 px-4">Estudiante</th>
+                    <th className="py-3 px-4">Correo</th>
+                    <th className="py-3 px-4">Fecha Inscripción</th>
+                    <th className="py-3 px-4">% Avance</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {rp03Rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-6 text-center text-[#94A3B8]">
+                        Sin registros para este filtro.
+                      </td>
+                    </tr>
+                  ) : (
+                    rp03Rows.map((r, i) => (
+                      <tr key={i} className="hover:bg-white/[0.02]">
+                        <td className="py-3 px-4 font-semibold">{r.course_title}</td>
+                        <td className="py-3 px-4">{r.student_name}</td>
+                        <td className="py-3 px-4 font-mono text-xs text-[#00BCFF]">
+                          {r.student_email}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-xs text-[#94A3B8]">
+                          {new Date(r.enrolled_at).toLocaleString('es-ES')}
+                        </td>
+                        <td className="py-3 px-4 font-mono font-bold">
+                          {Math.round(r.progress_percent)}%
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* REPORTE RP04 — ESTADO DE MIS CURSOS (vw_rp04_instructor_courses_status) */}
+          <div className="openlms-card rounded-3xl p-6 sm:p-8 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
+              <div>
+                <span className="text-xs font-mono text-[#00BCFF] uppercase">
+                  ESTADO DE CURSOS
+                </span>
+                <h2 className="text-xl font-bold mt-0.5">
+                  Estado de Mis Cursos
+                </h2>
+                <p className="text-xs text-[#94A3B8]">
+                  Filtra por estado (Borrador / Publicado) y Área Temática. Exportable en
+                  Excel y PDF.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  value={rp04Status}
+                  onChange={(e) =>
+                    setRp04Status(e.target.value as 'all' | 'published' | 'draft')
+                  }
+                  className={`px-3 py-2 rounded-xl text-xs transition ${
+                    isLight
+                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
+                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
+                  }`}
+                >
+                  <option value="all" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
+                    Todos los estados
+                  </option>
+                  <option value="published" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
+                    Publicados
+                  </option>
+                  <option value="draft" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
+                    En Borrador
+                  </option>
+                </select>
+
+                <select
+                  value={rp04Area}
+                  onChange={(e) => setRp04Area(e.target.value)}
+                  className={`px-3 py-2 rounded-xl text-xs transition ${
+                    isLight
+                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
+                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
+                  }`}
+                >
+                  <option value="all" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
+                    Todas las áreas
+                  </option>
+                  {areas.map((a) => (
+                    <option
+                      key={a.id}
+                      value={a.name}
+                      className={isLight ? 'bg-white text-slate-900 py-1' : 'bg-[#1E1F20] text-white py-1'}
+                    >
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportReportToExcel({
+                      sheetName: 'RP04_Estado_Cursos',
+                      headers: [
+                        'Título del Curso',
+                        'Área Temática',
+                        'Estado',
+                        'Total Inscritos',
+                        'Lecciones en Preview Libre',
+                        'Fecha Creación',
+                      ],
+                      rows: rp04Rows.map((r) => [
+                        r.course_title,
+                        r.area_name,
+                        r.is_published ? 'Publicado' : 'Borrador',
+                        r.enrolled_count,
+                        r.free_preview_lessons_count,
+                        new Date(r.created_at).toLocaleDateString('es-ES'),
+                      ]),
+                      fileName: 'OpenLMS_RP04_Estado_Mis_Cursos.xlsx',
+                    })
+                  }
+                  className="touch-target px-3.5 py-2 rounded-xl bg-[#10B981] text-white text-xs font-bold flex items-center gap-1.5"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Excel (.xlsx)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportReportToPdf({
+                      reportCode: 'RP04',
+                      title: 'Reporte de Estado de Mis Cursos en Course Studio',
+                      subtitle: `Docente: ${user.full_name}`,
+                      headers: [
+                        'Curso',
+                        'Área Temática',
+                        'Estado',
+                        'Inscritos',
+                        'Lecciones Preview Libre',
+                        'Creación',
+                      ],
+                      rows: rp04Rows.map((r) => [
+                        r.course_title,
+                        r.area_name,
+                        r.is_published ? 'Publicado' : 'Borrador',
+                        String(r.enrolled_count),
+                        String(r.free_preview_lessons_count),
+                        new Date(r.created_at).toLocaleDateString('es-ES'),
+                      ]),
+                      fileName: 'OpenLMS_RP04_Estado_Mis_Cursos.pdf',
+                    })
+                  }
+                  className="touch-target px-3.5 py-2 rounded-xl openlms-btn-primary text-xs font-bold text-white flex items-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>PDF</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 text-[#94A3B8] font-mono text-xs uppercase">
+                    <th className="py-3 px-4">Curso</th>
+                    <th className="py-3 px-4">Área Única</th>
+                    <th className="py-3 px-4">Estado</th>
+                    <th className="py-3 px-4">Inscritos</th>
+                    <th className="py-3 px-4">Lecciones Preview</th>
+                    <th className="py-3 px-4">Creado</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {rp04Rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-[#94A3B8]">
+                        Sin registros para el filtro seleccionado.
+                      </td>
+                    </tr>
+                  ) : (
+                    rp04Rows.map((r, i) => (
+                      <tr key={i} className="hover:bg-white/[0.02]">
+                        <td className="py-3 px-4 font-semibold">{r.course_title}</td>
+                        <td className="py-3 px-4 text-[#00BCFF]">{r.area_name}</td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                              r.is_published
+                                ? 'bg-[#10B981]/20 text-[#10B981]'
+                                : 'bg-[#F59E0B]/20 text-[#F59E0B]'
+                            }`}
+                          >
+                            {r.is_published ? 'Publicado' : 'Borrador'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-mono">{r.enrolled_count}</td>
+                        <td className="py-3 px-4 font-mono">
+                          {r.free_preview_lessons_count}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-xs text-[#94A3B8]">
+                          {new Date(r.created_at).toLocaleDateString('es-ES')}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* REPORTE RP05 — AUDITORÍA DE ACCESOS DENEGADOS 401/403 (vw_rp05_access_audit_logs) */}
+          <div className="openlms-card rounded-3xl p-6 sm:p-8 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
+              <div>
+                <span className="text-xs font-mono text-[#EF4444] uppercase">
+                  AUDITORÍA DE ACCESOS
+                </span>
+                <h2 className="text-xl font-bold mt-0.5">
+                  Auditoría de Accesos Denegados (HTTP 401 y 403)
+                </h2>
+                <p className="text-xs text-[#94A3B8]">
+                  Filtra por código HTTP (401/403), endpoint y fecha. Exportable en CSV.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  value={rp05HttpStatus}
+                  onChange={(e) =>
+                    setRp05HttpStatus(e.target.value as 'all' | '401' | '403')
+                  }
+                  className={`px-3 py-2 rounded-xl text-xs transition ${
+                    isLight
+                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
+                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
+                  }`}
+                >
+                  <option value="all" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
+                    401 y 403 (Todos)
+                  </option>
+                  <option value="401" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
+                    HTTP 401 Unauthorized
+                  </option>
+                  <option value="403" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
+                    HTTP 403 Forbidden
+                  </option>
+                </select>
+
+                <input
+                  type="text"
+                  value={rp05EndpointQuery}
+                  onChange={(e) => setRp05EndpointQuery(e.target.value)}
+                  placeholder="Filtrar endpoint (/studio, /auth)..."
+                  className="px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white"
+                />
+
+                <input
+                  type="date"
+                  value={rp05FromDate}
+                  onChange={(e) => setRp05FromDate(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white"
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportReportToCsv({
+                      headers: [
+                        'Fecha y Hora',
+                        'Código HTTP',
+                        'Método',
+                        'Endpoint',
+                        'Usuario ID / IP',
+                        'Motivo de Rechazo',
+                      ],
+                      rows: rp05Rows.map((r) => [
+                        new Date(r.occurred_at).toLocaleString('es-ES'),
+                        r.http_status,
+                        r.http_method,
+                        r.endpoint,
+                        r.user_id || r.ip_address || 'Anónimo',
+                        r.reason,
+                      ]),
+                      fileName: 'OpenLMS_RP05_Auditoria_Accesos_401_403.csv',
+                    })
+                  }
+                  className="touch-target px-4 py-2 rounded-xl openlms-btn-primary text-xs font-bold text-white flex items-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Exportar CSV</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 text-[#94A3B8] font-mono text-xs uppercase">
+                    <th className="py-3 px-4">Fecha / Hora</th>
+                    <th className="py-3 px-4">HTTP</th>
+                    <th className="py-3 px-4">Endpoint</th>
+                    <th className="py-3 px-4">Usuario / IP</th>
+                    <th className="py-3 px-4">Motivo Registrado</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {rp05Rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-6 text-center text-[#94A3B8]">
+                        No hay incidentes registrados para el filtro seleccionado.
+                      </td>
+                    </tr>
+                  ) : (
+                    rp05Rows.map((r, i) => (
+                      <tr key={i} className="hover:bg-white/[0.02]">
+                        <td className="py-3 px-4 font-mono text-xs text-[#94A3B8]">
+                          {new Date(r.occurred_at).toLocaleString('es-ES')}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`px-2 py-0.5 rounded font-mono text-xs font-bold ${
+                              r.http_status === 401
+                                ? 'bg-[#F59E0B]/20 text-[#F59E0B]'
+                                : 'bg-[#EF4444]/20 text-[#EF4444]'
+                            }`}
+                          >
+                            {r.http_status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-xs text-[#00BCFF]">
+                          {r.http_method} {r.endpoint}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-xs">
+                          {r.user_id ? r.user_id.slice(0, 12) + '...' : r.ip_address}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-200">{r.reason}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+

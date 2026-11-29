@@ -1,0 +1,962 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Clock,
+  FileText,
+  Lock,
+  Maximize2,
+  MessageSquare,
+  MonitorPlay,
+  Presentation,
+  Send,
+  UserMinus,
+} from 'lucide-react';
+import { HybridImage } from '../components/common/HybridImage';
+import { AnimatedIcon } from '../components/common/AnimatedIcon';
+import { useAuth } from '../context/AuthContext';
+import {
+  fetchLessonImagesWithBlobs,
+  getStreamingEmbedUrl,
+  resolveLessonVideoUrl,
+} from '../services/hybridFileService';
+import {
+  enrollInCourseFree,
+  fetchCourseBySlugOrId,
+  fetchLessonProgressMap,
+  fetchStudentLearningState,
+  saveLessonProgress,
+  sendCourseDirectMessage,
+  unenrollFromCourse,
+} from '../services/openLmsApi';
+import { getCachedCourse } from '../services/apiCache';
+import type {
+  CourseRecord,
+  EnrollmentRecord,
+  LessonProgressRecord,
+  LessonRecord,
+} from '../types/database';
+
+export const CoursePlayerPage: React.FC = () => {
+  const { courseSlug = '' } = useParams<{ courseSlug: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const cachedCourse = useMemo(() => getCachedCourse(courseSlug, user?.id), [courseSlug, user?.id]);
+
+  const [course, setCourse] = useState<CourseRecord | null>(cachedCourse);
+  const [enrollment, setEnrollment] = useState<EnrollmentRecord | null>(null);
+  const [progressMap, setProgressMap] = useState<Record<string, LessonProgressRecord>>({});
+  const [activeLesson, setActiveLesson] = useState<LessonRecord | null>(() => {
+    if (!cachedCourse?.sections?.[0]?.lessons?.[0]) return null;
+    const requestedId = searchParams.get('lesson');
+    if (requestedId) {
+      for (const s of cachedCourse.sections) {
+        for (const l of s.lessons || []) {
+          if (l.id === requestedId) return l;
+        }
+      }
+    }
+    return cachedCourse.sections[0].lessons[0];
+  });
+  const [lessonBinaryImages, setLessonBinaryImages] = useState<
+    Array<{ archivoId: string; caption: string; blobUrl: string }>
+  >([]);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [mobileTab, setMobileTab] = useState<'syllabus' | 'notes' | 'chat'>('syllabus');
+
+  // Mensajería rápida al docente desde el Aula Virtual
+  const [quickMessage, setQuickMessage] = useState('');
+  const [sendingMsg, setSendingMsg] = useState(false);
+  const [msgFeedback, setMsgFeedback] = useState<string | null>(null);
+
+  // SWR: Si el curso ya está en caché, no mostramos skeleton
+  const [loading, setLoading] = useState<boolean>(!cachedCourse);
+  const [savingProgress, setSavingProgress] = useState(false);
+  const [resumedSecondNotice, setResumedSecondNotice] = useState<number | null>(null);
+
+  // Resolución reactiva de videos (soporta IndexedDB local, BYTEA y URLs públicas)
+  const [resolvedVideoUrl, setResolvedVideoUrl] = useState<string | null>(null);
+  const [resolvingVideo, setResolvingVideo] = useState(false);
+  const [unenrolling, setUnenrolling] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const presentationRef = useRef<HTMLDivElement | null>(null);
+  const lastSavedSecRef = useRef<number>(0);
+
+  // Detección de enlaces externos embebibles (YouTube, Vimeo)
+  const streamingEmbed = useMemo(
+    () => getStreamingEmbedUrl(activeLesson?.content_url || resolvedVideoUrl),
+    [activeLesson?.content_url, resolvedVideoUrl]
+  );
+
+  // Lista plana de todas las lecciones del curso
+  const allLessons = useMemo(() => {
+    if (!course?.sections) return [];
+    const list: LessonRecord[] = [];
+    for (const s of course.sections) {
+      for (const l of s.lessons || []) {
+        list.push(l);
+      }
+    }
+    return list;
+  }, [course]);
+
+  // Resolver automáticamente la URL de video cada vez que cambia la lección
+  useEffect(() => {
+    if (!activeLesson || activeLesson.lesson_type !== 'video') {
+      setResolvedVideoUrl(null);
+      return;
+    }
+
+    let isMounted = true;
+    setResolvingVideo(true);
+
+    resolveLessonVideoUrl({
+      content_url: activeLesson.content_url,
+      recurso_archivo_id: activeLesson.recurso_archivo_id,
+    })
+      .then((url) => {
+        if (isMounted) {
+          setResolvedVideoUrl(url);
+          setResolvingVideo(false);
+        }
+      })
+      .catch((err) => {
+        console.warn('Error resolviendo video:', err);
+        if (isMounted) {
+          setResolvedVideoUrl(
+            'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+          );
+          setResolvingVideo(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [activeLesson?.id, activeLesson?.content_url, activeLesson?.recurso_archivo_id]);
+
+  const handleUnenrollCourse = async () => {
+    if (!course || !user) return;
+    const confirmed = window.confirm(
+      `¿Estás seguro de que deseas desmatricularte del curso "${course.title}"?\n\nSe eliminará tu inscripción activa y el registro de tu progreso en este curso.`
+    );
+    if (!confirmed) return;
+
+    setUnenrolling(true);
+    try {
+      await unenrollFromCourse({
+        courseId: course.id,
+        studentId: user.id,
+      });
+      navigate('/my-learning');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Error al desmatricularse');
+    } finally {
+      setUnenrolling(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    if (!cachedCourse) {
+      setLoading(true);
+    }
+
+    fetchCourseBySlugOrId(courseSlug, user?.id)
+      .then(async (courseData) => {
+        if (!active || !courseData) return;
+        setCourse(courseData);
+
+        const flat: LessonRecord[] = [];
+        for (const s of courseData.sections || []) {
+          for (const l of s.lessons || []) flat.push(l);
+        }
+
+        let currentEnrollment: EnrollmentRecord | null = null;
+        let progMap: Record<string, LessonProgressRecord> = {};
+
+        if (user) {
+          const state = await fetchStudentLearningState(user.id);
+          currentEnrollment =
+            state.enrollments.find((e) => e.course_id === courseData.id) || null;
+
+          // Si el usuario autenticado entra al aula virtual, aseguramos su matrícula gratuita (RN01)
+          if (!currentEnrollment) {
+            const enrolledRes = await enrollInCourseFree({
+              courseId: courseData.id,
+              studentId: user.id,
+            });
+            currentEnrollment = enrolledRes.enrollment;
+          }
+
+          if (currentEnrollment) {
+            progMap = await fetchLessonProgressMap(currentEnrollment.id);
+          }
+        }
+
+        if (!active) return;
+        setEnrollment(currentEnrollment);
+        setProgressMap(progMap);
+
+        const requestedLessonId = searchParams.get('lesson');
+        const resumeLessonId = currentEnrollment?.last_lesson_id;
+
+        const chosen =
+          flat.find((l) => l.id === requestedLessonId) ||
+          flat.find((l) => l.id === resumeLessonId) ||
+          flat[0] ||
+          null;
+
+        setActiveLesson(chosen);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [courseSlug, user]);
+
+  // Cargar imágenes binarias BYTEA cuando cambia la lección activa
+  useEffect(() => {
+    if (!activeLesson) return;
+    setSlideIndex(0);
+    setResumedSecondNotice(null);
+
+    fetchLessonImagesWithBlobs(activeLesson.id).then((imgs) => {
+      setLessonBinaryImages(imgs);
+    });
+
+    const saved = progressMap[activeLesson.id]?.last_position_seconds || 0;
+    lastSavedSecRef.current = saved;
+    if (saved > 3 && activeLesson.lesson_type === 'video') {
+      setResumedSecondNotice(saved);
+    }
+  }, [activeLesson?.id]);
+
+  const handleVideoLoadedMetadata = () => {
+    if (!videoRef.current || !activeLesson) return;
+    const savedSec = progressMap[activeLesson.id]?.last_position_seconds || 0;
+    if (savedSec > 2 && savedSec < (videoRef.current.duration || 99999) - 3) {
+      videoRef.current.currentTime = savedSec;
+    }
+  };
+
+  /**
+   * RF06 CA2 — Sincroniza periódicamente el segundo exacto del video en public.lesson_progress
+   */
+  const handleVideoTimeUpdate = async () => {
+    if (!videoRef.current || !activeLesson || !enrollment || !course) return;
+    const currentSec = Math.floor(videoRef.current.currentTime);
+    if (Math.abs(currentSec - lastSavedSecRef.current) >= 5) {
+      lastSavedSecRef.current = currentSec;
+      const res = await saveLessonProgress({
+        enrollmentId: enrollment.id,
+        courseId: course.id,
+        lessonId: activeLesson.id,
+        lastPositionSeconds: currentSec,
+        totalCourseLessonsCount: allLessons.length,
+      });
+      setProgressMap((prev) => ({
+        ...prev,
+        [activeLesson.id]: res.lessonProgress,
+      }));
+    }
+  };
+
+  /**
+   * RF06 CA1 & CA3 — Marca o desmarca la lección como completada y recalcula progress_percent (0..100%)
+   */
+  const handleToggleComplete = async () => {
+    if (!activeLesson || !enrollment || !course) {
+      navigate('/auth');
+      return;
+    }
+    setSavingProgress(true);
+    try {
+      const currentlyCompleted = Boolean(progressMap[activeLesson.id]?.is_completed);
+      const currentSec = videoRef.current
+        ? Math.floor(videoRef.current.currentTime)
+        : progressMap[activeLesson.id]?.last_position_seconds || 0;
+
+      const res = await saveLessonProgress({
+        enrollmentId: enrollment.id,
+        courseId: course.id,
+        lessonId: activeLesson.id,
+        isCompleted: !currentlyCompleted,
+        lastPositionSeconds: currentSec,
+        totalCourseLessonsCount: allLessons.length,
+      });
+
+      setProgressMap((prev) => ({
+        ...prev,
+        [activeLesson.id]: res.lessonProgress,
+      }));
+      setEnrollment((prev) =>
+        prev ? { ...prev, progress_percent: res.updatedProgressPercent } : prev
+      );
+    } finally {
+      setSavingProgress(false);
+    }
+  };
+
+  const handleSelectLesson = (lesson: LessonRecord) => {
+    if (!enrollment && !lesson.is_free_preview) {
+      navigate('/auth');
+      return;
+    }
+    setActiveLesson(lesson);
+    setSearchParams({ lesson: lesson.id });
+  };
+
+  const handleSendQuickMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !course || !quickMessage.trim()) return;
+    setSendingMsg(true);
+    setMsgFeedback(null);
+    try {
+      await sendCourseDirectMessage({
+        courseId: course.id,
+        senderId: user.id,
+        receiverId: course.instructor_id,
+        messageText: quickMessage,
+      });
+      setQuickMessage('');
+      setMsgFeedback('Mensaje enviado al docente titular. Puedes ver el hilo en /messages.');
+    } catch (err) {
+      setMsgFeedback(
+        err instanceof Error ? err.message : 'Error al enviar mensaje'
+      );
+    } finally {
+      setSendingMsg(false);
+    }
+  };
+
+  const formatTime = (sec: number) => {
+    const m = Math.floor((sec || 0) / 60);
+    const s = Math.floor((sec || 0) % 60);
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  };
+
+  // Renderizador de Markdown técnico con soporte de bloques de código
+  const renderMarkdownContent = (md: string | null) => {
+    if (!md) return null;
+    const parts = md.split(/(```[\s\S]*?```)/g);
+    return parts.map((part, idx) => {
+      if (part.startsWith('```') && part.endsWith('```')) {
+        const lines = part.slice(3, -3).trim().split('\n');
+        const firstLine = lines[0]?.trim() || '';
+        const hasLang = /^[a-zA-Z0-9_-]+$/.test(firstLine);
+        const code = hasLang ? lines.slice(1).join('\n') : lines.join('\n');
+        return (
+          <div
+            key={idx}
+            className="my-4 rounded-2xl overflow-hidden border border-white/10 bg-[#000514]"
+          >
+            {hasLang && (
+              <div className="px-4 py-1.5 bg-white/[0.05] border-b border-white/10 text-[11px] font-mono uppercase text-[#00BCFF]">
+                {firstLine}
+              </div>
+            )}
+            <pre className="p-4 text-xs sm:text-sm font-mono text-emerald-300 overflow-x-auto leading-relaxed">
+              <code>{code}</code>
+            </pre>
+          </div>
+        );
+      }
+
+      return (
+        <div key={idx} className="space-y-3">
+          {part.split('\n\n').map((para, pIdx) => {
+            const trimmed = para.trim();
+            if (!trimmed) return null;
+            if (trimmed.startsWith('# ')) {
+              return (
+                <h2 key={pIdx} className="text-xl sm:text-2xl font-bold text-white pt-2">
+                  {trimmed.slice(2)}
+                </h2>
+              );
+            }
+            if (trimmed.startsWith('## ')) {
+              return (
+                <h3 key={pIdx} className="text-lg font-bold text-[#00BCFF] pt-2">
+                  {trimmed.slice(3)}
+                </h3>
+              );
+            }
+            if (trimmed.startsWith('### ')) {
+              return (
+                <h4 key={pIdx} className="text-base font-semibold text-white pt-1">
+                  {trimmed.slice(4)}
+                </h4>
+              );
+            }
+            return (
+              <p
+                key={pIdx}
+                className="text-sm sm:text-base text-slate-200 leading-relaxed whitespace-pre-line"
+              >
+                {trimmed}
+              </p>
+            );
+          })}
+        </div>
+      );
+    });
+  };
+
+  if (loading && !course) {
+    return (
+      <div className="max-w-[1440px] mx-auto p-6 space-y-6">
+        <div className="h-96 rounded-3xl bg-white/[0.04] animate-pulse" />
+      </div>
+    );
+  }
+
+  if (!course || !activeLesson) {
+    return (
+      <div className="max-w-4xl mx-auto p-12 text-center space-y-4">
+        <h1 className="text-2xl font-bold">Aula Virtual no disponible</h1>
+        <Link
+          to="/catalog"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl openlms-btn-primary text-sm font-semibold text-white"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Volver al Catálogo</span>
+        </Link>
+      </div>
+    );
+  }
+
+  const isCurrentCompleted = Boolean(progressMap[activeLesson.id]?.is_completed);
+  const currentIndex = allLessons.findIndex((l) => l.id === activeLesson.id);
+  const prevLesson = currentIndex > 0 ? allLessons[currentIndex - 1] : null;
+  const nextLesson =
+    currentIndex >= 0 && currentIndex < allLessons.length - 1
+      ? allLessons[currentIndex + 1]
+      : null;
+
+  // Combinar imágenes BYTEA y URLs para presentaciones / artículos
+  const combinedImages = [
+    ...lessonBinaryImages.map((b) => ({ url: b.blobUrl, caption: b.caption })),
+    ...(activeLesson.image_urls || []).map((u) => ({
+      url: u,
+      caption: activeLesson.title,
+    })),
+  ];
+
+  return (
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-6">
+      {/* Barra superior del Aula Virtual */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/[0.08]">
+        <div className="space-y-1 min-w-0">
+          <Link
+            to={`/courses/${course.slug}`}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0071E3] dark:text-[#0A84FF] hover:underline"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Detalle del Curso: {course.title}</span>
+          </Link>
+          <h1 className="text-lg sm:text-xl font-bold truncate text-[var(--text-primary)]">
+            {activeLesson.title}
+          </h1>
+        </div>
+
+        {/* Barra de Progreso y Acciones del Estudiante */}
+        <div className="flex items-center gap-3 shrink-0">
+          {enrollment && (
+            <div className="flex items-center gap-4 glass-pill px-4 py-2.5 rounded-full shadow-sm">
+              <div className="w-32 sm:w-40">
+                <div className="flex items-center justify-between text-[11px] font-medium mb-1">
+                  <span className="text-[var(--text-secondary)]">Progreso</span>
+                  <span className="text-[var(--text-primary)] font-bold">
+                    {Math.round(enrollment.progress_percent)}%
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-[#0071E3] dark:bg-[#0A84FF] transition-all duration-300 rounded-full"
+                    style={{ width: `${enrollment.progress_percent}%` }}
+                  />
+                </div>
+              </div>
+              {enrollment.progress_percent >= 100 && (
+                <span className="px-2.5 py-0.5 rounded-full bg-[#30D158]/20 border border-[#30D158]/40 text-xs font-bold text-[#30D158]">
+                  ¡100%!
+                </span>
+              )}
+            </div>
+          )}
+
+          {user && (
+            <button
+              type="button"
+              disabled={unenrolling}
+              onClick={handleUnenrollCourse}
+              className="touch-target px-4 py-2 rounded-full glass-action-btn text-xs font-medium text-[var(--text-secondary)] hover:text-[#FF453A] hover:border-[#FF453A]/30 transition flex items-center gap-1.5 shadow-sm"
+              title="Cancelar mi matrícula en este curso"
+            >
+              <UserMinus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {unenrolling ? 'Desmatriculando...' : 'Desmatricularme'}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* VISTA DIVIDIDA (72% Reproductor Polimórfico / 28% Temario Lateral en Desktop) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* COLUMNA CENTRAL: REPRODUCTOR POLIMÓRFICO (8 o 9 columnas) */}
+        <div className="xl:col-span-8 space-y-5">
+          {/* 1) MODO VIDEO */}
+          {activeLesson.lesson_type === 'video' && (
+            <div className="space-y-3">
+              {resumedSecondNotice !== null && (
+                <div className="px-4 py-2 rounded-full glass-ultra-thin border border-white/[0.1] flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-2 text-[#2997FF] font-medium">
+                    <Clock className="w-4 h-4" />
+                    <span>
+                      Reanudado en el segundo (
+                      <strong className="font-mono text-white">
+                        {formatTime(resumedSecondNotice)}
+                      </strong>
+                      )
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (videoRef.current) videoRef.current.currentTime = 0;
+                      setResumedSecondNotice(null);
+                    }}
+                    className="text-white hover:underline font-mono text-[11px]"
+                  >
+                    Reiniciar a 0:00
+                  </button>
+                </div>
+              )}
+
+              {/* Badge indicador si el video es de plataforma externa */}
+              {streamingEmbed && (
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-semibold tracking-wide border flex items-center gap-1.5 shadow-sm ${
+                      streamingEmbed.type === 'youtube'
+                        ? 'bg-red-500/15 border-red-500/30 text-red-400'
+                        : 'bg-sky-500/15 border-sky-500/30 text-sky-400'
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full animate-pulse bg-current" />
+                    <span>
+                      {streamingEmbed.type === 'youtube'
+                        ? 'Video de YouTube (Streaming Oficial)'
+                        : 'Video de Vimeo (Streaming Oficial)'}
+                    </span>
+                  </span>
+                </div>
+              )}
+
+              <div className="rounded-3xl overflow-hidden bg-[#090A0F] border border-white/[0.15] shadow-2xl aspect-video relative flex items-center justify-center">
+                {resolvingVideo ? (
+                  <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
+                    <AnimatedIcon name="exito-subida-archivo" className="w-12 h-12" />
+                    <span className="text-xs font-mono text-[#00BCFF]">
+                      Sincronizando y cargando video...
+                    </span>
+                  </div>
+                ) : streamingEmbed ? (
+                  <iframe
+                    key={`${activeLesson.id}-${streamingEmbed.embedUrl}`}
+                    src={streamingEmbed.embedUrl}
+                    title={activeLesson.title}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                ) : (
+                  <video
+                    key={`${activeLesson.id}-${resolvedVideoUrl}`}
+                    ref={videoRef}
+                    src={
+                      resolvedVideoUrl ||
+                      activeLesson.content_url ||
+                      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+                    }
+                    controls
+                    playsInline
+                    preload="auto"
+                    onLoadedMetadata={handleVideoLoadedMetadata}
+                    onTimeUpdate={handleVideoTimeUpdate}
+                    onPause={handleVideoTimeUpdate}
+                    onError={() => {
+                      console.warn('Fallo al reproducir archivo de video, activando fallback estándar.');
+                      setResolvedVideoUrl(
+                        'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+                      );
+                    }}
+                    className="w-full h-full object-contain bg-[#000000]"
+                  />
+                )}
+              </div>
+
+              {activeLesson.content_markdown && (
+                <div className="openlms-card rounded-2xl p-6 space-y-3">
+                  <h3 className="text-sm font-mono uppercase text-[#00BCFF]">
+                    Notas Técnicas de la Videoclase
+                  </h3>
+                  {renderMarkdownContent(activeLesson.content_markdown)}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 2) MODO PRESENTACIÓN (SLIDES / PDF EMBEBIDO CON PANTALLA COMPLETA) */}
+          {activeLesson.lesson_type === 'presentation' && (
+            <div
+              ref={presentationRef}
+              className="openlms-card rounded-3xl overflow-hidden border border-white/10 bg-[#1E1F20]"
+            >
+              <div className="px-5 py-3.5 bg-white/[0.05] border-b border-white/10 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-mono text-[#F59E0B]">
+                  <Presentation className="w-4 h-4" />
+                  <span>VISOR INTERACTIVO DE PRESENTACIÓN</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {combinedImages.length > 1 && (
+                    <span className="text-xs font-mono text-[#94A3B8]">
+                      Diapositiva {slideIndex + 1} de {combinedImages.length}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (presentationRef.current?.requestFullscreen) {
+                        presentationRef.current.requestFullscreen();
+                      }
+                    }}
+                    className="touch-target px-3 py-1.5 rounded-lg bg-[#00BCFF]/20 border border-white/10 text-xs font-semibold text-white hover:bg-[#00BCFF] flex items-center gap-1.5"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                    <span>Pantalla Completa</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-6 space-y-5 bg-[#1E1F20]">
+                {combinedImages.length > 0 ? (
+                  <div className="space-y-4">
+                    <div className="rounded-2xl overflow-hidden border border-white/10 bg-white/[0.05] flex items-center justify-center min-h-[360px] max-h-[520px]">
+                      <HybridImage
+                        fallbackUrl={combinedImages[slideIndex]?.url}
+                        placeholderText={`Diapositiva ${slideIndex + 1}`}
+                        className="w-full h-[420px] object-contain"
+                      />
+                    </div>
+                    {combinedImages.length > 1 && (
+                      <div className="flex items-center justify-between">
+                        <button
+                          type="button"
+                          disabled={slideIndex === 0}
+                          onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
+                          className="touch-target px-4 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs font-semibold text-white disabled:opacity-40 flex items-center gap-1.5"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                          <span>Diapositiva Anterior</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={slideIndex >= combinedImages.length - 1}
+                          onClick={() =>
+                            setSlideIndex((i) =>
+                              Math.min(combinedImages.length - 1, i + 1)
+                            )
+                          }
+                          className="touch-target px-4 py-2 rounded-xl bg-[#00BCFF] text-xs font-semibold text-white disabled:opacity-40 flex items-center gap-1.5"
+                        >
+                          <span>Siguiente Diapositiva</span>
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : activeLesson.content_url ? (
+                  <iframe
+                    src={activeLesson.content_url}
+                    title={activeLesson.title}
+                    className="w-full h-[480px] rounded-2xl border border-white/10 bg-white"
+                  />
+                ) : null}
+
+                {activeLesson.content_markdown && (
+                  <div className="p-5 rounded-2xl bg-white/[0.05] border border-white/10">
+                    {renderMarkdownContent(activeLesson.content_markdown)}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 3) MODO ARTÍCULO EDITORIAL MARKDOWN + IMÁGENES BINARIAS BYTEA */}
+          {activeLesson.lesson_type === 'article' && (
+            <div className="openlms-card rounded-3xl p-6 sm:p-8 space-y-6">
+              <div className="flex items-center gap-2 text-xs font-mono text-[#10B981]">
+                <FileText className="w-4 h-4" />
+                <span>LECTOR EDITORIAL MARKDOWN + GALERÍA BINARIA BYTEA</span>
+              </div>
+
+              <div className="space-y-4">
+                {renderMarkdownContent(activeLesson.content_markdown)}
+              </div>
+
+              {combinedImages.length > 0 && (
+                <div className="pt-4 border-t border-white/10 space-y-3">
+                  <h4 className="text-xs font-mono uppercase text-[#00BCFF]">
+                    Figuras y Diagramas Técnicos de la Lección ({combinedImages.length})
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {combinedImages.map((img, i) => (
+                      <figure
+                        key={i}
+                        className="rounded-2xl overflow-hidden border border-white/10 bg-white/[0.05]"
+                      >
+                        <HybridImage
+                          fallbackUrl={img.url}
+                          placeholderText={img.caption || `Figura ${i + 1}`}
+                          className="w-full h-56 object-cover"
+                        />
+                        {img.caption && (
+                          <figcaption className="px-3.5 py-2 text-xs text-[#94A3B8]">
+                            {img.caption}
+                          </figcaption>
+                        )}
+                      </figure>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* BARRA DE ACCIONES DE PROGRESO Y NAVEGACIÓN ENTRE LECCIONES (RF06 CA1 & CA3) */}
+          <div className="glass-card rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
+              <button
+                type="button"
+                disabled={!prevLesson}
+                onClick={() => prevLesson && handleSelectLesson(prevLesson)}
+                className="touch-target px-4 py-2 rounded-full apple-btn-secondary text-xs disabled:opacity-30 flex items-center gap-1.5 shadow-sm"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Anterior</span>
+              </button>
+              <button
+                type="button"
+                disabled={!nextLesson}
+                onClick={() => nextLesson && handleSelectLesson(nextLesson)}
+                className="touch-target px-4 py-2 rounded-full apple-btn-secondary text-xs disabled:opacity-30 flex items-center gap-1.5 shadow-sm"
+              >
+                <span>Siguiente</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              disabled={savingProgress}
+              onClick={handleToggleComplete}
+              className={`touch-target w-full sm:w-auto px-6 py-2.5 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition shadow-sm ${
+                isCurrentCompleted
+                  ? 'bg-[#32D74B] text-white'
+                  : 'apple-btn-primary'
+              }`}
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>
+                {savingProgress
+                  ? 'Sincronizando...'
+                  : isCurrentCompleted
+                  ? 'Lección Completada ✓ (Desmarcar)'
+                  : 'Marcar lección como completada'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* COLUMNA LATERAL DERECHA: TEMARIO Y MENSAJERÍA CON EL DOCENTE (4 columnas) */}
+        <div className="xl:col-span-4 space-y-4">
+          {/* Selector Segmentado Estilo Apple (Temario / Chat Docente) */}
+          <div className="w-full flex justify-center">
+            <div className="segmented-control w-full grid grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setMobileTab('syllabus')}
+                className={`segmented-pill justify-center ${
+                  mobileTab === 'syllabus'
+                    ? 'segmented-pill-active'
+                    : 'segmented-pill-inactive'
+                }`}
+              >
+                Temario ({allLessons.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileTab('chat')}
+                className={`segmented-pill justify-center gap-1.5 ${
+                  mobileTab === 'chat'
+                    ? 'segmented-pill-active'
+                    : 'segmented-pill-inactive'
+                }`}
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Mensaje al Docente</span>
+              </button>
+            </div>
+          </div>
+
+          {mobileTab === 'syllabus' ? (
+            <div className="glass-card rounded-3xl overflow-hidden divide-y divide-black/5 dark:divide-white/[0.06] shadow-xl max-h-[680px] overflow-y-auto">
+              {(course.sections || []).map((section, sIdx) => (
+                <div key={section.id}>
+                  <div className="px-4 py-2.5 bg-black/[0.02] dark:bg-white/[0.03] text-xs font-semibold text-[#0071E3] dark:text-[#0A84FF]">
+                    Sección {sIdx + 1}: {section.title}
+                  </div>
+                  <div className="divide-y divide-black/5 dark:divide-white/[0.04]">
+                    {(section.lessons || []).map((lesson) => {
+                      const isDone = Boolean(progressMap[lesson.id]?.is_completed);
+                      const isCurrent = activeLesson.id === lesson.id;
+                      const isLocked = !enrollment && !lesson.is_free_preview;
+
+                      return (
+                        <button
+                          key={lesson.id}
+                          type="button"
+                          onClick={() => handleSelectLesson(lesson)}
+                          className={`touch-target w-full text-left px-4 py-3.5 transition flex items-start gap-3 ${
+                            isCurrent
+                              ? 'bg-[#0071E3]/15 dark:bg-[#0A84FF]/20 border-l-4 border-[#0071E3] dark:border-[#0A84FF]'
+                              : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.03]'
+                          }`}
+                        >
+                          <div className="mt-0.5 shrink-0">
+                            {isDone ? (
+                              <CheckCircle2 className="w-4 h-4 text-[#30D158]" />
+                            ) : isLocked ? (
+                              <Lock className="w-4 h-4 text-[#FF9F0A]" />
+                            ) : (
+                              <Circle className="w-4 h-4 text-[#0071E3] dark:text-[#0A84FF]" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <p
+                              className={`text-xs sm:text-sm font-semibold leading-snug ${
+                                isCurrent ? 'text-white' : 'text-[#F5F5F7]'
+                              }`}
+                            >
+                              {lesson.title}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#A1A1AA]">
+                              <span className="inline-flex items-center gap-1">
+                                {lesson.lesson_type === 'video' ? (
+                                  <MonitorPlay className="w-3 h-3 text-[#2997FF]" />
+                                ) : lesson.lesson_type === 'presentation' ? (
+                                  <Presentation className="w-3 h-3 text-[#FBBF24]" />
+                                ) : (
+                                  <FileText className="w-3 h-3 text-emerald-400" />
+                                )}
+                                {lesson.lesson_type}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                {formatTime(lesson.duration_seconds)}
+                              </span>
+                              {savedSec > 0 && !isDone && (
+                                <span className="text-[#2997FF]">
+                                  En {formatTime(savedSec)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            /* Pestaña de Mensajería Contextual Privada al Docente (RN05, RF07) */
+            <div className="openlms-card rounded-2xl p-5 space-y-4">
+              <div className="flex items-center gap-3">
+                <HybridImage
+                  archivoId={
+                    course.instructor?.social_profile?.avatar_archivo_id
+                  }
+                  fallbackUrl={course.instructor?.social_profile?.avatar_url}
+                  placeholderText={
+                    course.instructor?.full_name?.slice(0, 2) || 'DO'
+                  }
+                  className="w-10 h-10 rounded-xl object-cover"
+                />
+                <div>
+                  <span className="text-[10px] font-mono uppercase text-[#00BCFF] block">
+                    CONSULTA DIRECTA AL DOCENTE
+                  </span>
+                  <h3 className="text-sm font-bold">
+                    {course.instructor?.full_name || 'Docente Titular'}
+                  </h3>
+                </div>
+              </div>
+
+              <p className="text-xs text-[#94A3B8] leading-relaxed">
+                Envía una duda sobre <strong className="text-white">{activeLesson.title}</strong>.
+                El docente recibirá tu mensaje en tiempo real en su bandeja de mensajería.
+              </p>
+
+              <form onSubmit={handleSendQuickMessage} className="space-y-3">
+                <textarea
+                  rows={4}
+                  required
+                  value={quickMessage}
+                  onChange={(e) => setQuickMessage(e.target.value)}
+                  placeholder="Escribe tu consulta técnica al docente..."
+                  className="w-full p-3 rounded-xl bg-white/[0.05] border border-white/10 text-xs sm:text-sm text-white placeholder-[#94A3B8] focus:outline-none focus:border-[#00BCFF]"
+                />
+                {msgFeedback && (
+                  <p className="text-xs text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/30 p-2.5 rounded-xl">
+                    {msgFeedback}
+                  </p>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    to={`/messages?courseId=${course.id}`}
+                    className="text-xs font-semibold text-[#00BCFF] hover:underline"
+                  >
+                    Abrir chat completo →
+                  </Link>
+                  <button
+                    type="submit"
+                    disabled={sendingMsg}
+                    className="touch-target px-4 py-2 rounded-xl openlms-btn-primary text-xs font-bold text-white flex items-center gap-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{sendingMsg ? 'Enviando...' : 'Enviar'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+

@@ -1,0 +1,552 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: dark light;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Apple Titanium Minimalist Palette (Space Black & Natural Titanium) */
+  --bg-canvas: #111113;
+  --bg-base: #111113;
+  --bg-deep: #0D0D0F;
+  --bg-surface-2: #1D1D1F;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --primary: #F5F5F7;
+  --primary-hover: #FFFFFF;
+  --text-primary: #F5F5F7;
+  --text-secondary: #A1A1A6;
+  --text-tertiary: #6E6E73;
+  --text-accent-blue: #D1D1D6;
+  --status-success: #32D74B;
+  --status-warning: #FF9F0A;
+  --status-error: #FF453A;
+  --status-indigo: #BFA88F;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --scrollbar-track: transparent;
+  accent-color: #F5F5F7;
+}
+
+html.dark {
+  color-scheme: dark;
+  --bg-canvas: #111113;
+  --bg-base: #111113;
+  --bg-deep: #0D0D0F;
+  --bg-surface-2: #1D1D1F;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --primary: #F5F5F7;
+  --primary-hover: #FFFFFF;
+  --text-primary: #F5F5F7;
+  --text-secondary: #A1A1A6;
+  --text-tertiary: #6E6E73;
+  --text-accent-blue: #D1D1D6;
+  --status-success: #32D74B;
+  --status-warning: #FF9F0A;
+  --status-error: #FF453A;
+  --status-indigo: #BFA88F;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --scrollbar-track: transparent;
+}
+
+html.light {
+  color-scheme: light;
+  --bg-canvas: #F5F5F7;
+  --bg-base: #F5F5F7;
+  --bg-deep: #FFFFFF;
+  --bg-surface-2: #E5E5EA;
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --primary: #1D1D1F;
+  --primary-hover: #333336;
+  --text-primary: #1D1D1F;
+  --text-secondary: #6E6E73;
+  --text-tertiary: #86868B;
+  --text-accent-blue: #1D1D1F;
+  --status-success: #248A3D;
+  --status-warning: #FF9F0A;
+  --status-error: #FF453A;
+  --status-indigo: #8E8E93;
+  --scrollbar-thumb: rgba(0, 0, 0, 0.16);
+  --scrollbar-track: transparent;
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  min-height: 100vh;
+  margin: 0;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4 {
+  letter-spacing: -0.025em;
+}
+
+code, pre, .font-mono {
+  font-family: var(--font-mono);
+}
+
+/* ============================================================
+   1. SISTEMA DE MATERIALES DE VIDRIO (APPLE LIQUID GLASS PHYSICS)
+   ============================================================ */
+
+/* Nivel 1: Panel de Lienzo Flotante (Header Flotante y Modales - Apple Dark Materials) */
+.glass-canvas-panel, .glass-thick {
+  background: rgba(29, 29, 31, 0.76);
+  backdrop-filter: blur(36px) saturate(160%);
+  -webkit-backdrop-filter: blur(36px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 20px 48px -12px rgba(0, 0, 0, 0.55);
+}
+
+html.light .glass-canvas-panel, html.light .glass-thick {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(36px) saturate(180%);
+  -webkit-backdrop-filter: blur(36px) saturate(180%);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 1), 0 16px 40px -12px rgba(0, 0, 0, 0.06);
+}
+
+/* Nivel 1.5: Menús Desplegables Flotantes y Popovers (Apple Dense Glass - Evita conflicto de transparencia con texto detrás) */
+.glass-dropdown, .apple-popover {
+  background: rgba(26, 26, 29, 0.94);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+html.light .glass-dropdown, html.light .apple-popover {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(40px) saturate(190%);
+  -webkit-backdrop-filter: blur(40px) saturate(190%);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 20px 48px -10px rgba(0, 0, 0, 0.15), 0 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+
+/* Nivel 2: Tarjetas de Contenido (CourseCard, Secciones, Formularios, Acordeones, Métricas) */
+.glass-card, .glass-regular, .openlms-card {
+  background: rgba(38, 38, 41, 0.62);
+  backdrop-filter: blur(26px) saturate(150%);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 18px 40px -14px rgba(0, 0, 0, 0.5);
+}
+
+html.light .glass-card, html.light .glass-regular, html.light .openlms-card {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.95), 0 12px 32px -10px rgba(0, 0, 0, 0.05);
+}
+
+/* Nivel 3: Píldoras y Chips (Chips, Badges sobre fotos, Search Bar, Segmented Controls) */
+.glass-pill, .glass-ultra-thin {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+html.light .glass-pill, html.light .glass-ultra-thin {
+  background: rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+/* Badges oscurecidos de alta legibilidad sobre portadas de imágenes */
+.glass-badge-overlay {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.20), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* Microinteracción Apple Hover (sin brillos neón) */
+.glass-hover {
+  transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glass-hover:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.22), 0 20px 40px -10px rgba(0, 0, 0, 0.50);
+}
+
+html.light .glass-hover:hover {
+  border-color: rgba(0, 0, 0, 0.10);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 1), 0 16px 36px -8px rgba(0, 0, 0, 0.08);
+}
+
+.openlms-deep-surface {
+  background-color: var(--bg-deep);
+  border: 1px solid var(--border-subtle);
+}
+
+html.light .openlms-deep-surface {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+/* ============================================================
+   2. BOTONES Y CONTROLES SEGMENTADOS ESTILO APPLE PRO MONOCROMÁTICO
+   ============================================================ */
+
+/* Botón Principal Apple Pro Monocromático Invertido (Dark: Blanco Perla / Light: Grafito Carbón) */
+.openlms-btn-primary, .apple-btn-primary {
+  background: #F5F5F7;
+  color: #1D1D1F;
+  font-weight: 600;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.40);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.8), 0 4px 14px rgba(0, 0, 0, 0.25);
+  transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.light .openlms-btn-primary, html.light .apple-btn-primary {
+  background: #1D1D1F;
+  color: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.20), 0 4px 14px rgba(0, 0, 0, 0.15);
+}
+
+.openlms-btn-primary:hover:not(:disabled), .apple-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #FFFFFF;
+  color: #1D1D1F;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 1), 0 6px 18px rgba(0, 0, 0, 0.30);
+}
+
+html.light .openlms-btn-primary:hover:not(:disabled), html.light .apple-btn-primary:hover:not(:disabled) {
+  background: #333336;
+  color: #FFFFFF;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.30), 0 6px 18px rgba(0, 0, 0, 0.20);
+}
+
+.openlms-btn-primary:active:not(:disabled), .apple-btn-primary:active:not(:disabled) {
+  transform: translateY(0px) scale(0.98);
+}
+
+/* Botón Secundario Apple Vidrio Neutro */
+.apple-btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+  font-weight: 500;
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+  transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.light .apple-btn-secondary {
+  background: rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: #1D1D1F;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.7);
+}
+
+.apple-btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.13);
+  transform: translateY(-1px);
+}
+
+.apple-btn-secondary:active:not(:disabled) {
+  transform: translateY(0px) scale(0.98);
+}
+
+html.light .apple-btn-secondary:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+/* Botón de Acción de Vidrio Minimalista Uniforme (Para CourseStudio / Acciones) */
+.glass-action-btn {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: var(--text-primary);
+  font-weight: 500;
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.light .glass-action-btn {
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: #1D1D1F;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.8);
+}
+
+.glass-action-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+  transform: translateY(-1px);
+}
+
+html.light .glass-action-btn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.08);
+  border-color: rgba(0, 0, 0, 0.14);
+}
+
+.glass-action-btn:active:not(:disabled) {
+  transform: translateY(0px) scale(0.98);
+}
+
+/* Cápsula Activa de Navegación (Vidrio Neutro Suave, Cero Glow Neón) */
+.glass-nav-active {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.20), 0 4px 12px rgba(0, 0, 0, 0.20);
+  color: #F5F5F7 !important;
+}
+
+html.light .glass-nav-active {
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.8), 0 2px 8px rgba(0, 0, 0, 0.05);
+  color: #1D1D1F !important;
+}
+
+/* Controles Segmentados estilo macOS / iOS */
+.segmented-control {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+html.light .segmented-control {
+  background: rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+.segmented-pill {
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.segmented-pill-active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #F5F5F7;
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.25), 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+html.light .segmented-pill-active {
+  background: #FFFFFF;
+  color: #1D1D1F;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 1), 0 3px 10px rgba(15, 23, 42, 0.08);
+}
+
+.segmented-pill-inactive {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+}
+
+.segmented-pill-inactive:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+html.light .segmented-pill-inactive:hover {
+  background: rgba(15, 23, 42, 0.03);
+}
+
+.openlms-link {
+  color: var(--text-accent-blue);
+  transition: color 0.15s ease;
+}
+
+.openlms-link:hover {
+  text-decoration: underline;
+}
+
+/* Minimum 44x44px touch target for Tablet & Mobile ergonomics */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+  box-sizing: border-box;
+}
+
+/* ============================================================
+   3. ESTILOS GLOBALES DE INPUTS Y COMBOBOXES VIDRIO APPLE
+   ============================================================ */
+select, input[type="text"], input[type="search"], input[type="email"], input[type="password"], textarea {
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+select {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23A1A1A6' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 1rem;
+  padding-right: 2.5rem !important;
+}
+
+html.dark select {
+  color-scheme: dark;
+  background-color: rgba(54, 54, 58, 0.55);
+  color: #F5F5F7;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+html.dark select option {
+  background-color: #1D1D1F;
+  color: #F5F5F7;
+  padding: 10px 14px;
+}
+
+html.light select {
+  color-scheme: light;
+  background-color: rgba(255, 255, 255, 0.9);
+  color: #1D1D1F;
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+html.light select option {
+  background-color: #FFFFFF;
+  color: #1D1D1F;
+  padding: 10px 14px;
+}
+
+/* Chip de filtro activo monocromático Apple */
+.apple-chip-active {
+  background-color: #F5F5F7 !important;
+  color: #1D1D1F !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+html.light .apple-chip-active {
+  background-color: #1D1D1F !important;
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* Degradado Metálico Apple Titanium para Títulos */
+.apple-titanium-gradient {
+  background: linear-gradient(135deg, #FFFFFF 0%, #D1D1D6 50%, #8E8E93 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+html.light .apple-titanium-gradient {
+  background: linear-gradient(135deg, #1D1D1F 0%, #48484A 50%, #86868B 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Infinite Slow Carousel Marquee for Thematic Areas */
+@keyframes openlms-marquee-slow {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.openlms-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: openlms-marquee-slow 50s linear infinite;
+  will-change: transform;
+}
+
+.openlms-marquee-track.is-paused,
+.openlms-marquee-track:hover {
+  animation-play-state: paused !important;
+}
+
+/* Animación de Movimiento para el Logo Mascota (OpenLMS Mascot Float & Wiggle) */
+@keyframes mascot-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-4px) rotate(-2deg) scale(1.02);
+  }
+  50% {
+    transform: translateY(-7px) rotate(1.5deg);
+  }
+  75% {
+    transform: translateY(-3px) rotate(-1deg);
+  }
+}
+
+@keyframes mascot-wiggle {
+  0%, 100% {
+    transform: scale(1.08) rotate(0deg);
+  }
+  20% {
+    transform: scale(1.15) rotate(-9deg);
+  }
+  40% {
+    transform: scale(1.18) rotate(9deg);
+  }
+  60% {
+    transform: scale(1.12) rotate(-5deg);
+  }
+  80% {
+    transform: scale(1.08) rotate(3deg);
+  }
+}
+
+.animate-mascot-float {
+  animation: mascot-float 3.4s ease-in-out infinite;
+  transform-origin: 50% 85%;
+  will-change: transform;
+}
+
+.animate-mascot-float:hover {
+  animation: mascot-wiggle 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}

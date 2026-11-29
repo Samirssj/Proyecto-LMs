@@ -1,0 +1,187 @@
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { BookOpen, Clock, Gift, Heart, Users } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { toggleCourseFavorite } from '../../services/openLmsApi';
+import type { CourseRecord } from '../../types/database';
+import { HybridImage } from '../common/HybridImage';
+
+interface CourseCardProps {
+  course: CourseRecord;
+  onFavoriteToggled?: (courseId: string, nextFavorite: boolean) => void;
+}
+
+export const CourseCard: React.FC<CourseCardProps> = ({ course, onFavoriteToggled }) => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [isFavorite, setIsFavorite] = useState(Boolean(course.is_favorite));
+  const [toggling, setToggling] = useState(false);
+
+  const handleFavoriteClick = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user) {
+      navigate('/auth');
+      return;
+    }
+    if (toggling) return;
+    setToggling(true);
+    const optimistic = !isFavorite;
+    setIsFavorite(optimistic);
+    try {
+      const nextState = await toggleCourseFavorite({
+        courseId: course.id,
+        userId: user.id,
+      });
+      setIsFavorite(nextState);
+      onFavoriteToggled?.(course.id, nextState);
+    } catch {
+      setIsFavorite(!optimistic);
+    } finally {
+      setToggling(false);
+    }
+  };
+
+  // Calcular duración total a partir de las secciones/lecciones o un estimado realista
+  const formattedDuration = useMemo(() => {
+    let totalSec = 0;
+    if (course.sections && course.sections.length > 0) {
+      course.sections.forEach((s) => {
+        (s.lessons || []).forEach((l) => {
+          totalSec += l.duration_seconds || 0;
+        });
+      });
+    }
+
+    // Si no tiene duración calculada, asignar un promedio realista según lecciones (aprox 20 min por lección o 2h 5m)
+    if (totalSec <= 0) {
+      const count = course.lessons_count || 6;
+      totalSec = count * 1250;
+    }
+
+    const hours = Math.floor(totalSec / 3600);
+    const minutes = Math.floor((totalSec % 3600) / 60);
+
+    if (hours > 0 && minutes > 0) {
+      return `${hours} h ${minutes} min`;
+    } else if (hours > 0) {
+      return `${hours} h`;
+    } else {
+      return `${Math.max(1, minutes)} min`;
+    }
+  }, [course.sections, course.lessons_count]);
+
+  const lessonCount = useMemo(() => {
+    if (typeof course.lessons_count === 'number' && course.lessons_count > 0) {
+      return course.lessons_count;
+    }
+    if (course.sections && course.sections.length > 0) {
+      const sum = course.sections.reduce((acc, s) => acc + (s.lessons?.length || 0), 0);
+      if (sum > 0) return sum;
+    }
+    return 6;
+  }, [course.lessons_count, course.sections]);
+
+  const enrolledCount = course.enrolled_count ?? 1;
+
+  return (
+    <Link
+      to={`/courses/${course.slug}`}
+      className="group block rounded-[24px] overflow-hidden glass-card glass-hover shadow-lg flex flex-col justify-between transition-all"
+    >
+      <div>
+        {/* Portada 16:9 Superior con Zoom Suave en Hover y Badges de Vidrio Oscurecido */}
+        <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-zinc-800/80 via-zinc-900/90 to-zinc-950 flex flex-col justify-between p-3.5">
+          {/* Imagen de fondo nítida y clara */}
+          {(course.thumbnail_archivo_id || course.thumbnail_url) && (
+            <div className="absolute inset-0">
+              <HybridImage
+                archivoId={course.thumbnail_archivo_id}
+                fallbackUrl={course.thumbnail_url}
+                placeholderText={course.area?.name || course.title}
+                alt={course.title}
+                className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/30" />
+            </div>
+          )}
+
+          {/* Fila Superior: Badges en Píldoras de Vidrio Oscurecido */}
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide glass-badge-overlay text-white">
+                {course.area?.name || 'Tecnología'}
+              </span>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide glass-badge-overlay text-[#32D74B]">
+                Preview Libre
+              </span>
+            </div>
+
+            {/* Botón Circular de Favoritos (Wishlist) */}
+            <button
+              type="button"
+              onClick={handleFavoriteClick}
+              className={`touch-target w-8 h-8 rounded-full flex items-center justify-center glass-badge-overlay transition-all duration-200 active:scale-95 ${
+                isFavorite
+                  ? 'bg-rose-500/80 border-rose-400 text-white shadow-sm'
+                  : 'hover:bg-white/20 text-white'
+              }`}
+              title={isFavorite ? 'Quitar de Favoritos' : 'Guardar en Favoritos'}
+              aria-label={isFavorite ? 'Quitar de Favoritos' : 'Guardar en Favoritos'}
+            >
+              <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-current text-white' : 'text-white'}`} />
+            </button>
+          </div>
+
+          {/* Fila Inferior de la Portada: Duración estimada discreta */}
+          <div className="relative z-10 flex items-center justify-between text-[11px] text-white/90 font-medium">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full glass-badge-overlay text-[10px]">
+              <Clock className="w-3 h-3" />
+              <span>{formattedDuration}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full glass-badge-overlay text-[10px]">
+              <Users className="w-3 h-3" />
+              <span>{enrolledCount} alumnos</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Cuerpo de la Tarjeta */}
+        <div className="p-5 space-y-2.5">
+          {/* Título Principal en 2 líneas máximo */}
+          <h3 className="text-base font-semibold leading-snug line-clamp-2 text-[var(--text-primary)] group-hover:text-white dark:group-hover:text-white transition-colors">
+            {course.title}
+          </h3>
+
+          {/* Docente / Instructor con Avatar Circular */}
+          <div className="flex items-center gap-2 pt-0.5">
+            <div className="w-5 h-5 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center text-[10px] font-semibold text-[var(--text-secondary)]">
+              {course.instructor?.full_name?.charAt(0) || 'D'}
+            </div>
+            <p className="text-xs font-medium text-[var(--text-secondary)] truncate">
+              {course.instructor?.full_name || 'Docente OpenLMS'}
+            </p>
+          </div>
+
+          {/* Descripción en 2 líneas */}
+          <p className="text-xs text-[var(--text-tertiary)] line-clamp-2 leading-relaxed">
+            {course.description || 'Domina las habilidades y conceptos fundamentales con lecciones prácticas y recursos multimedia.'}
+          </p>
+        </div>
+      </div>
+
+      {/* Pie de la Tarjeta: Estado Minimalista */}
+      <div className="px-5 py-3 border-t border-black/[0.05] dark:border-white/[0.08] flex items-center justify-between text-xs text-[var(--text-secondary)] font-medium">
+        <span className="inline-flex items-center gap-1.5 text-[var(--text-tertiary)]">
+          <BookOpen className="w-3.5 h-3.5" />
+          <span>{lessonCount} lecciones</span>
+        </span>
+
+        <span className="inline-flex items-center gap-1.5 font-semibold text-[#32D74B]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#32D74B]" />
+          <span>Acceso gratuito</span>
+        </span>
+      </div>
+    </Link>
+  );
+};
