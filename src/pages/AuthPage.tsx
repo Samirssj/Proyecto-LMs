@@ -267,38 +267,36 @@ export const AuthPage: React.FC = () => {
           <div className="lg:col-span-7 p-8 sm:p-10 bg-white/[0.01] flex flex-col justify-center">
             {!showRecoveryModal ? (
               <div className="max-w-md mx-auto w-full space-y-6">
-                {/* Control Segmentado Superior Estilo Apple */}
-                <div className="w-full flex justify-center">
-                  <div className="segmented-control w-full grid grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('login');
-                        setErrorMessage(null);
-                      }}
-                      className={`segmented-pill justify-center py-2.5 ${
-                        activeTab === 'login'
-                          ? 'segmented-pill-active'
-                          : 'segmented-pill-inactive'
-                      }`}
-                    >
-                      Iniciar Sesión
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('register');
-                        setErrorMessage(null);
-                      }}
-                      className={`segmented-pill justify-center py-2.5 ${
-                        activeTab === 'register'
-                          ? 'segmented-pill-active'
-                          : 'segmented-pill-inactive'
-                      }`}
-                    >
-                      Crear Cuenta
-                    </button>
-                  </div>
+                {/* Control Segmentado Superior Estilo Apple macOS / iOS (100% Ancho Simétrico 50/50) */}
+                <div className="w-full p-1 rounded-full bg-black/10 dark:bg-black/40 border border-black/5 dark:border-white/10 grid grid-cols-2 gap-1 backdrop-blur-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('login');
+                      setErrorMessage(null);
+                    }}
+                    className={`w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center justify-center ${
+                      activeTab === 'login'
+                        ? 'bg-white text-[#1D1D1F] dark:bg-white/15 dark:text-white shadow-sm border border-black/5 dark:border-white/20'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    Iniciar Sesión
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('register');
+                      setErrorMessage(null);
+                    }}
+                    className={`w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center justify-center ${
+                      activeTab === 'register'
+                        ? 'bg-white text-[#1D1D1F] dark:bg-white/15 dark:text-white shadow-sm border border-black/5 dark:border-white/20'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    Crear Cuenta
+                  </button>
                 </div>
 
                 {/* Botones OAuth 2.0 Oficiales (Grid de 2 columnas con SVG multicolor) */}

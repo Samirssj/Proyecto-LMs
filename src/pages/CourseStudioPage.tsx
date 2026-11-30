@@ -200,32 +200,37 @@ export const CourseStudioPage: React.FC = () => {
 
   useEffect(() => {
     if (user?.id && user?.is_instructor) {
+      const cached = getCachedStudioCourses(user.id);
+      if (cached && cached.length > 0) {
+        setStudioCourses(cached);
+        setLoading(false);
+      }
       reloadStudioData();
     }
   }, [user?.id, user?.is_instructor]);
 
-  // Cargar reportes RP03, RP04 y RP05 cuando cambian sus filtros
+  // Cargar reportes RP03, RP04 y RP05 bajo demanda (SOLO cuando el docente abre la pestaña 'reports')
   useEffect(() => {
-    if (!user || !user.is_instructor) return;
+    if (!user || !user.is_instructor || activeStudioTab !== 'reports') return;
     fetchRp03EnrolledByCourse({
       instructorId: user.id,
       courseId: rp03CourseId,
       fromDate: rp03FromDate || undefined,
       toDate: rp03ToDate || undefined,
     }).then(setRp03Rows).catch((err) => console.warn('RP03 error:', err));
-  }, [user?.id, rp03CourseId, rp03FromDate, rp03ToDate, studioCourses?.length]);
+  }, [user?.id, rp03CourseId, rp03FromDate, rp03ToDate, studioCourses?.length, activeStudioTab]);
 
   useEffect(() => {
-    if (!user || !user.is_instructor) return;
+    if (!user || !user.is_instructor || activeStudioTab !== 'reports') return;
     fetchRp04InstructorCoursesStatus({
       instructorId: user.id,
       statusFilter: rp04Status,
       areaName: rp04Area,
     }).then(setRp04Rows).catch((err) => console.warn('RP04 error:', err));
-  }, [user?.id, rp04Status, rp04Area, studioCourses?.length]);
+  }, [user?.id, rp04Status, rp04Area, studioCourses?.length, activeStudioTab]);
 
   useEffect(() => {
-    if (!user || !user.is_instructor) return;
+    if (!user || !user.is_instructor || activeStudioTab !== 'reports') return;
     fetchRp05AccessAuditLogs({
       httpStatus: rp05HttpStatus,
       endpointQuery: rp05EndpointQuery,

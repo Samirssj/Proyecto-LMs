@@ -22,16 +22,8 @@ import type {
   UserRecord,
 } from '../types/database';
 
-const NON_TECH_AREA_SLUGS = new Set([
-  'administracion-negocios',
-  'salud-medicina',
-  'psicologia',
-  'medicina-veterinaria',
-  'leyes-derecho',
-]);
-
 /**
- * Obtiene el catálogo oficial de Áreas Temáticas enfocado en Tecnología
+ * Obtiene el catálogo oficial de las 4 Áreas Temáticas tecnológicas de OpenLMS
  */
 export async function fetchAreas(): Promise<AreaRecord[]> {
   const { data, error } = await supabase
@@ -44,22 +36,14 @@ export async function fetchAreas(): Promise<AreaRecord[]> {
       ? OFFICIAL_AREAS_FALLBACK
       : (data as AreaRecord[]);
 
-  // Filtrar áreas no tecnológicas
-  const techAreas = rawList.filter(
-    (a) => !NON_TECH_AREA_SLUGS.has(a.slug?.toLowerCase() || '')
-  );
+  // Mantener las 4 áreas temáticas oficiales tecnológicas (Seguridad Informática, IA, Software y Programación)
+  const areasList = OFFICIAL_AREAS_FALLBACK.map((fallback) => {
+    const fromDb = rawList.find((a) => a.slug === fallback.slug);
+    return fromDb ? { ...fallback, id: fromDb.id, name: fallback.name } : fallback;
+  });
 
-  // Asegurar que las áreas tecnológicas de fallback estén presentes
-  const existingSlugs = new Set(techAreas.map((a) => a.slug));
-  for (const fallback of OFFICIAL_AREAS_FALLBACK) {
-    if (!existingSlugs.has(fallback.slug)) {
-      techAreas.push(fallback);
-      existingSlugs.add(fallback.slug);
-    }
-  }
-
-  setCachedAreas(techAreas);
-  return techAreas;
+  setCachedAreas(areasList);
+  return areasList;
 }
 
 /**
@@ -71,8 +55,20 @@ async function enrichCoursesFromDb(
 ): Promise<CourseRecord[]> {
   if (!rawCourses || rawCourses.length === 0) return [];
 
-  const areas = await fetchAreas();
-  const areaMap = new Map(areas.map((a) => [a.id, a]));
+  const [areas, { data: allDbAreas }] = await Promise.all([
+    fetchAreas(),
+    supabase.from('areas').select('*').catch(() => ({ data: [] })),
+  ]);
+
+  const areaMap = new Map<string, AreaRecord>();
+  (allDbAreas || []).forEach((a: AreaRecord) => {
+    areaMap.set(String(a.id), a);
+    areaMap.set(a.slug, a);
+  });
+  areas.forEach((a) => {
+    areaMap.set(String(a.id), a);
+    areaMap.set(a.slug, a);
+  });
 
   const courseIds = rawCourses.map((c) => String(c.id));
   const instructorIds = Array.from(
@@ -86,21 +82,29 @@ async function enrichCoursesFromDb(
     { data: favsData },
     { data: enrollsData },
   ] = await Promise.all([
-    instructorIds.length > 0
+    (instructorIds.length > 0
       ? supabase.from('users').select('*').in('id', instructorIds)
-      : Promise.resolve({ data: [] }),
-    instructorIds.length > 0
+      : Promise.resolve({ data: [] })
+    ).catch(() => ({ data: [] })),
+    (instructorIds.length > 0
       ? supabase.from('social_profiles').select('*').in('user_id', instructorIds)
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ data: [] })
+    ).catch(() => ({ data: [] })),
     supabase
       .from('sections')
-      .select('*, lessons(*)')
+      .select('id, course_id, title, sort_order, lessons(id, section_id, is_free_preview, sort_order)')
       .in('course_id', courseIds)
-      .order('sort_order', { ascending: true }),
-    currentUserId
+      .order('sort_order', { ascending: true })
+      .catch(() => ({ data: [] })),
+    (currentUserId
       ? supabase.from('course_favorites').select('course_id').eq('user_id', currentUserId)
-      : Promise.resolve({ data: [] }),
-    supabase.from('enrollments').select('course_id').in('course_id', courseIds),
+      : Promise.resolve({ data: [] })
+    ).catch(() => ({ data: [] })),
+    supabase
+      .from('enrollments')
+      .select('course_id')
+      .in('course_id', courseIds)
+      .catch(() => ({ data: [] })),
   ]);
 
   const userMap = new Map((usersData || []).map((u: UserRecord) => [u.id, u]));
@@ -146,13 +150,12 @@ async function enrichCoursesFromDb(
     const safeSlug = c.slug ? String(c.slug) : `curso-${cid}`;
     const safeArea =
       (c.area_id ? areaMap.get(String(c.area_id)) : undefined) ||
-      areaMap.get('a0000000-0000-0000-0000-000000000001') ||
       OFFICIAL_AREAS_FALLBACK[0];
 
     return {
       id: cid,
       instructor_id: instId,
-      area_id: String(c.area_id || safeArea.id),
+      area_id: safeArea.id,
       title: safeTitle,
       slug: safeSlug,
       description: c.description ? String(c.description) : null,
@@ -220,7 +223,7 @@ export async function fetchPublishedCourses(params?: {
         is_favorite: favSet.has(sc.id),
       })
     ),
-  ].filter((c) => !NON_TECH_AREA_SLUGS.has(c.area?.slug?.toLowerCase() || ''));
+  ];
 
   let filtered = combined;
   if (areaId && areaId !== 'all') {
@@ -893,6 +896,11 @@ export async function publishCourseInStudio(courseId: string): Promise<void> {
 
   if (error) throw new Error(error.message);
   invalidateCourseCache(courseId);
+  try {
+    await fetchPublishedCourses();
+  } catch {
+    // Continuar si la sincronización inmediata falla
+  }
 }
 
 /**

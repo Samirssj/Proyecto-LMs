@@ -59,9 +59,9 @@ export function setCachedPublishedCourses(
   if (!courses || courses.length === 0) return;
   const key = userId || 'anon';
   cachedPublishedCourses.set(key, courses);
-  if (!cachedPublishedCourses.has('anon')) {
-    cachedPublishedCourses.set('anon', courses);
-  }
+  // Sincronizar siempre con 'anon' para que visitantes y usuarios no autenticados
+  // en cualquier dispositivo tengan acceso inmediato a los cursos publicados más recientes
+  cachedPublishedCourses.set('anon', courses);
   courses.forEach((c) => {
     cachedCoursesBySlugOrId.set(c.slug, c);
     cachedCoursesBySlugOrId.set(c.id, c);
@@ -87,11 +87,30 @@ export function setCachedCourse(course: CourseRecord): void {
 }
 
 export function getCachedStudioCourses(instructorId: string): CourseRecord[] | null {
-  return cachedStudioCourses.get(instructorId) || null;
+  const inMem = cachedStudioCourses.get(instructorId);
+  if (inMem && inMem.length > 0) return inMem;
+  try {
+    const raw = sessionStorage.getItem(`openlms_cache_studio_${instructorId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        cachedStudioCourses.set(instructorId, parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage issues
+  }
+  return inMem || null;
 }
 
 export function setCachedStudioCourses(instructorId: string, courses: CourseRecord[]): void {
   cachedStudioCourses.set(instructorId, courses);
+  try {
+    sessionStorage.setItem(`openlms_cache_studio_${instructorId}`, JSON.stringify(courses));
+  } catch {
+    // Ignore storage quota limits
+  }
 }
 
 export function updateCourseFavoriteInCache(courseId: string, isFav: boolean): void {
@@ -122,12 +141,10 @@ export function invalidateCourseCache(courseId?: string): void {
   }
   cachedStudioCourses.clear();
   cachedPublishedCourses.clear();
-  cachedPublishedCourses.set('anon', SHOWCASE_COURSES);
 }
 
 export function invalidateAllCache(): void {
   cachedPublishedCourses.clear();
-  cachedPublishedCourses.set('anon', SHOWCASE_COURSES);
   cachedStudentLearning.clear();
   cachedStudioCourses.clear();
 }
