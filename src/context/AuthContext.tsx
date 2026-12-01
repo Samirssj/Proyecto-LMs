@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { supabase, logAccessAudit } from '../lib/supabase';
+import { invalidateAllCache } from '../services/apiCache';
 import {
   activateInstructorWithAreas,
   fetchInstructorTeachingAreas,
@@ -191,6 +192,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const areas = await fetchInstructorTeachingAreas(userRecord.id);
 
+      invalidateAllCache();
       setUser(userRecord);
       setSocialProfile(profileRecord);
       setTeachingAreaIds(areas);
@@ -519,7 +521,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updated_at: new Date().toISOString(),
     };
 
-    await supabase
+    const { error: userErr } = await supabase
       .from('users')
       .update({
         full_name: nextUser.full_name,
@@ -527,16 +529,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })
       .eq('id', user.id);
 
-    const existingLinks =
-      socialProfile?.social_links && typeof socialProfile.social_links === 'object'
-        ? (socialProfile.social_links as Record<string, unknown>)
-        : {};
-    const preservedMeta: Record<string, unknown> = {};
-    if (Array.isArray(existingLinks._openlms_favorites)) {
-      preservedMeta._openlms_favorites = existingLinks._openlms_favorites;
-    }
-    if (Array.isArray(existingLinks._openlms_enrollments)) {
-      preservedMeta._openlms_enrollments = existingLinks._openlms_enrollments;
+    if (userErr) {
+      console.error('[OpenLMS AuthContext] Error actualizando users:', userErr);
+      throw new Error(userErr.message);
     }
 
     const nextProfile: SocialProfileRecord = {
@@ -554,13 +549,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       website_url: params.websiteUrl.trim() || null,
       github_url: params.githubUrl.trim() || null,
       social_links: {
-        ...preservedMeta,
-        ...params.socialLinks,
-      } as SocialProfileRecord['social_links'],
+        linkedin: params.socialLinks.linkedin,
+        twitter: params.socialLinks.twitter,
+        youtube: params.socialLinks.youtube,
+      },
       updated_at: new Date().toISOString(),
     };
 
-    await supabase.from('social_profiles').upsert(nextProfile);
+    const { error: profErr } = await supabase.from('social_profiles').upsert(nextProfile);
+    if (profErr) {
+      console.error('[OpenLMS AuthContext] Error actualizando social_profiles:', profErr);
+      throw new Error(profErr.message);
+    }
 
     setUser(nextUser);
     setSocialProfile(nextProfile);
@@ -577,6 +577,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     await supabase.auth.signOut();
     localStorage.removeItem(DEMO_STORAGE_KEY);
+    invalidateAllCache();
     setUser(null);
     setSocialProfile(null);
     setTeachingAreaIds([]);

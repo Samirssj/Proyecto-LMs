@@ -216,6 +216,16 @@ export const CoursePlayerPage: React.FC = () => {
 
         setActiveLesson(chosen);
       })
+      .catch((err) => {
+        console.error('[OpenLMS CoursePlayerPage] Error cargando curso o matrícula:', err);
+        if (active) {
+          setMsgFeedback(
+            err instanceof Error
+              ? err.message
+              : 'Error al sincronizar el aula virtual con Supabase.'
+          );
+        }
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -258,17 +268,21 @@ export const CoursePlayerPage: React.FC = () => {
     const currentSec = Math.floor(videoRef.current.currentTime);
     if (Math.abs(currentSec - lastSavedSecRef.current) >= 5) {
       lastSavedSecRef.current = currentSec;
-      const res = await saveLessonProgress({
-        enrollmentId: enrollment.id,
-        courseId: course.id,
-        lessonId: activeLesson.id,
-        lastPositionSeconds: currentSec,
-        totalCourseLessonsCount: allLessons.length,
-      });
-      setProgressMap((prev) => ({
-        ...prev,
-        [activeLesson.id]: res.lessonProgress,
-      }));
+      try {
+        const res = await saveLessonProgress({
+          enrollmentId: enrollment.id,
+          courseId: course.id,
+          lessonId: activeLesson.id,
+          lastPositionSeconds: currentSec,
+          totalCourseLessonsCount: allLessons.length,
+        });
+        setProgressMap((prev) => ({
+          ...prev,
+          [activeLesson.id]: res.lessonProgress,
+        }));
+      } catch (err) {
+        console.error('[OpenLMS CoursePlayerPage] Error guardando segundo de video:', err);
+      }
     }
   };
 
@@ -302,6 +316,13 @@ export const CoursePlayerPage: React.FC = () => {
       }));
       setEnrollment((prev) =>
         prev ? { ...prev, progress_percent: res.updatedProgressPercent } : prev
+      );
+    } catch (err) {
+      console.error('[OpenLMS CoursePlayerPage] Error guardando avance de lección:', err);
+      alert(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar el progreso en Supabase.'
       );
     } finally {
       setSavingProgress(false);

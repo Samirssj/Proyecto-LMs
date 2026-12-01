@@ -75,6 +75,8 @@ export const MyLearningPage: React.FC = () => {
     'all' | 'enrolled' | 'favorites' | 'completed'
   >('all');
   const [rp02Rows, setRp02Rows] = useState<VwRp02EnrolledAndFavorites[]>([]);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     if (!user) {
@@ -82,6 +84,7 @@ export const MyLearningPage: React.FC = () => {
       return;
     }
     let active = true;
+    setErrorBanner(null);
     const latestCached = getCachedStudentLearning(user.id);
     if (latestCached) {
       setEnrollments(latestCached.enrollments);
@@ -99,7 +102,13 @@ export const MyLearningPage: React.FC = () => {
         setAreas(areasList);
       })
       .catch((err) => {
-        console.warn('Error cargando estado de aprendizaje:', err);
+        if (!active) return;
+        console.error('[OpenLMS MyLearningPage] Error cargando estado de aprendizaje:', err);
+        setErrorBanner(
+          err instanceof Error
+            ? err.message
+            : 'No se pudo sincronizar Mi Aprendizaje con Supabase.'
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -108,7 +117,7 @@ export const MyLearningPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, reloadTick]);
 
   const handleUnenroll = async (courseId: string, courseTitle: string) => {
     if (!user) return;
@@ -239,6 +248,22 @@ export const MyLearningPage: React.FC = () => {
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      {errorBanner && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-500/35 bg-red-500/10 px-4 py-3 text-xs sm:text-sm text-red-400 flex items-center justify-between gap-3 flex-wrap"
+        >
+          <span>{errorBanner}</span>
+          <button
+            type="button"
+            onClick={() => setReloadTick((n) => n + 1)}
+            className="px-3 py-1 rounded-full bg-red-500/20 hover:bg-red-500/30 text-red-200 font-semibold text-xs transition"
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+
       {/* Cabecera */}
       <div className="glass-card rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-xl">
         <div className="space-y-2">
@@ -498,6 +523,7 @@ export const MyLearningPage: React.FC = () => {
                     setFavoriteCourses((prev) => prev.filter((c) => c.id !== cid));
                   }
                 }}
+                onFavoriteError={(msg) => setErrorBanner(msg)}
               />
             ))}
           </div>

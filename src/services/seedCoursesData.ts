@@ -111,15 +111,15 @@ export const SHOWCASE_COURSES: CourseRecord[] = [
     },
     sections: [
       {
-        id: 's1000000-0000-4000-8000-000000000001',
+        id: 'd1000000-0000-4000-8000-000000000001',
         course_id: 'c1000000-0000-4000-8000-000000000001',
         title: 'Módulo 1: Fundamentos de Reconocimiento y Superficie de Ataque',
         sort_order: 1,
         created_at: '2026-11-01T10:00:00Z',
         lessons: [
           {
-            id: 'l1000000-0000-4000-8000-000000000001',
-            section_id: 's1000000-0000-4000-8000-000000000001',
+            id: 'e1000000-0000-4000-8000-000000000001',
+            section_id: 'd1000000-0000-4000-8000-000000000001',
             title: '1.1 Introducción al Modelo Zero Trust y Superficie de Exposición (Demo)',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
@@ -134,8 +134,8 @@ export const SHOWCASE_COURSES: CourseRecord[] = [
             updated_at: '2026-11-01T10:00:00Z',
           },
           {
-            id: 'l1000000-0000-4000-8000-000000000002',
-            section_id: 's1000000-0000-4000-8000-000000000001',
+            id: 'e1000000-0000-4000-8000-000000000002',
+            section_id: 'd1000000-0000-4000-8000-000000000001',
             title: '1.2 Guía Técnica: Auditoría de Tokens JWT, RBAC y Prevención de Escalada',
             lesson_type: 'article',
             content_url: null,
@@ -177,15 +177,15 @@ Además del filtro \`RbacSecurityFilter\` en la capa de aplicación Java (que re
         ],
       },
       {
-        id: 's1000000-0000-4000-8000-000000000002',
+        id: 'd1000000-0000-4000-8000-000000000002',
         course_id: 'c1000000-0000-4000-8000-000000000001',
         title: 'Módulo 2: Explotación Controlada y Endurecimiento de Servidores',
         sort_order: 2,
         created_at: '2026-11-01T11:00:00Z',
         lessons: [
           {
-            id: 'l1000000-0000-4000-8000-000000000003',
-            section_id: 's1000000-0000-4000-8000-000000000002',
+            id: 'e1000000-0000-4000-8000-000000000003',
+            section_id: 'd1000000-0000-4000-8000-000000000002',
             title: '2.1 Presentación: Matriz MITRE ATT&CK y Respuesta a Incidentes SOC',
             lesson_type: 'presentation',
             content_url: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
@@ -203,8 +203,8 @@ Además del filtro \`RbacSecurityFilter\` en la capa de aplicación Java (que re
             updated_at: '2026-11-01T11:00:00Z',
           },
           {
-            id: 'l1000000-0000-4000-8000-000000000004',
-            section_id: 's1000000-0000-4000-8000-000000000002',
+            id: 'e1000000-0000-4000-8000-000000000004',
+            section_id: 'd1000000-0000-4000-8000-000000000002',
             title: '2.2 Laboratorio en Video: Mitigación de Inyección SQL y Protección ACID',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
@@ -266,15 +266,15 @@ Además del filtro \`RbacSecurityFilter\` en la capa de aplicación Java (que re
     },
     sections: [
       {
-        id: 's1000000-0000-4000-8000-000000000003',
+        id: 'd1000000-0000-4000-8000-000000000003',
         course_id: 'c1000000-0000-4000-8000-000000000002',
         title: 'Módulo 1: Arquitectura Transformer y Embeddings Semánticos',
         sort_order: 1,
         created_at: '2026-11-03T09:00:00Z',
         lessons: [
           {
-            id: 'l1000000-0000-4000-8000-000000000005',
-            section_id: 's1000000-0000-4000-8000-000000000003',
+            id: 'e1000000-0000-4000-8000-000000000005',
+            section_id: 'd1000000-0000-4000-8000-000000000003',
             title: '1.1 Atención Multi-Cabeza y Contexto Extendido en Modelos 2026 (Demo Libre)',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
@@ -289,8 +289,8 @@ Además del filtro \`RbacSecurityFilter\` en la capa de aplicación Java (que re
             updated_at: '2026-11-03T09:00:00Z',
           },
           {
-            id: 'l1000000-0000-4000-8000-000000000006',
-            section_id: 's1000000-0000-4000-8000-000000000003',
+            id: 'e1000000-0000-4000-8000-000000000006',
+            section_id: 'd1000000-0000-4000-8000-000000000003',
             title: '1.2 Implementación de Búsqueda Híbrida (BM25 + Vectores) en PostgreSQL 16',
             lesson_type: 'article',
             content_url: null,
@@ -321,8 +321,8 @@ LIMIT 10;
             updated_at: '2026-11-03T09:30:00Z',
           },
           {
-            id: 'l1000000-0000-4000-8000-000000000007',
-            section_id: 's1000000-0000-4000-8000-000000000003',
+            id: 'e1000000-0000-4000-8000-000000000007',
+            section_id: 'd1000000-0000-4000-8000-000000000003',
             title: '1.3 Evaluación Automatizada (LLM-as-a-Judge) y Guardrails en Producción',
             lesson_type: 'presentation',
             content_url: null,
@@ -385,15 +385,15 @@ LIMIT 10;
     },
     sections: [
       {
-        id: 's1000000-0000-4000-8000-000000000004',
+        id: 'd1000000-0000-4000-8000-000000000004',
         course_id: 'c1000000-0000-4000-8000-000000000003',
         title: 'Módulo 1: Dominio Rico en POO y Persistencia Transaccional ACID',
         sort_order: 1,
         created_at: '2026-11-05T08:00:00Z',
         lessons: [
           {
-            id: 'l1000000-0000-4000-8000-000000000008',
-            section_id: 's1000000-0000-4000-8000-000000000004',
+            id: 'e1000000-0000-4000-8000-000000000008',
+            section_id: 'd1000000-0000-4000-8000-000000000004',
             title: '1.1 Separación de Capas: Domain, Application, Infrastructure y Presentation (Demo)',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
@@ -408,8 +408,8 @@ LIMIT 10;
             updated_at: '2026-11-05T08:00:00Z',
           },
           {
-            id: 'l1000000-0000-4000-8000-000000000009',
-            section_id: 's1000000-0000-4000-8000-000000000004',
+            id: 'e1000000-0000-4000-8000-000000000009',
+            section_id: 'd1000000-0000-4000-8000-000000000004',
             title: '1.2 Almacenamiento Híbrido BYTEA + Caché Local con Triggers Diferidos',
             lesson_type: 'article',
             content_url: null,
@@ -446,8 +446,8 @@ Si la inserción de \`datos_binarios\` falla, el \`CONSTRAINT TRIGGER\` diferido
             updated_at: '2026-11-05T08:20:00Z',
           },
           {
-            id: 'l1000000-0000-4000-8000-000000000010',
-            section_id: 's1000000-0000-4000-8000-000000000004',
+            id: 'e1000000-0000-4000-8000-000000000010',
+            section_id: 'd1000000-0000-4000-8000-000000000004',
             title: '1.3 Optimización del Pool HikariCP y Virtual Threads en Java 21',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4',
@@ -508,15 +508,15 @@ Si la inserción de \`datos_binarios\` falla, el \`CONSTRAINT TRIGGER\` diferido
     },
     sections: [
       {
-        id: 's1000000-0000-4000-8000-000000000005',
+        id: 'd1000000-0000-4000-8000-000000000005',
         course_id: 'c1000000-0000-4000-8000-000000000004',
         title: 'Módulo 1: Fundamentos de Programación y Sintaxis',
         sort_order: 1,
         created_at: '2026-11-06T12:00:00Z',
         lessons: [
           {
-            id: 'l1000000-0000-4000-8000-000000000011',
-            section_id: 's1000000-0000-4000-8000-000000000005',
+            id: 'e1000000-0000-4000-8000-000000000011',
+            section_id: 'd1000000-0000-4000-8000-000000000005',
             title: '1.1 Instalación, Entorno Virtual y Primer Script en Python (Preview Libre)',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
@@ -538,8 +538,8 @@ En esta primera sesión preparamos el entorno local con Python 3.12 y ejecutamos
             updated_at: '2026-11-06T12:00:00Z',
           },
           {
-            id: 'l1000000-0000-4000-8000-000000000012',
-            section_id: 's1000000-0000-4000-8000-000000000005',
+            id: 'e1000000-0000-4000-8000-000000000012',
+            section_id: 'd1000000-0000-4000-8000-000000000005',
             title: '1.2 Variables, Tipos de Datos y Control de Flujo Condicional',
             lesson_type: 'article',
             content_url: null,
@@ -592,15 +592,15 @@ for srv in servidores:
         ],
       },
       {
-        id: 's1000000-0000-4000-8000-000000000006',
+        id: 'd1000000-0000-4000-8000-000000000006',
         course_id: 'c1000000-0000-4000-8000-000000000004',
         title: 'Módulo 2: Estructuras de Datos y Automatización',
         sort_order: 2,
         created_at: '2026-11-06T13:00:00Z',
         lessons: [
           {
-            id: 'l1000000-0000-4000-8000-000000000013',
-            section_id: 's1000000-0000-4000-8000-000000000006',
+            id: 'e1000000-0000-4000-8000-000000000013',
+            section_id: 'd1000000-0000-4000-8000-000000000006',
             title: '2.1 Colecciones Clave: Listas, Tuplas, Sets y Diccionarios',
             lesson_type: 'presentation',
             content_url: null,
@@ -617,8 +617,8 @@ for srv in servidores:
             updated_at: '2026-11-06T13:00:00Z',
           },
           {
-            id: 'l1000000-0000-4000-8000-000000000014',
-            section_id: 's1000000-0000-4000-8000-000000000006',
+            id: 'e1000000-0000-4000-8000-000000000014',
+            section_id: 'd1000000-0000-4000-8000-000000000006',
             title: '2.2 Scripting: Automatización de Archivos y Consumo de APIs REST',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
@@ -638,7 +638,7 @@ for srv in servidores:
   },
   {
     id: 'c1000000-0000-4000-8000-000000000005',
-    instructor_id: '00000000-0000-4000-8000-000000000101',
+    instructor_id: '00000000-0000-4000-8000-000000000105',
     area_id: 'a1000000-0000-4000-8000-000000000005',
     title: 'Redes Cisco y Enrutamiento TCP/IP en Infraestructura Corporativa',
     slug: 'redes-cisco-enrutamiento-tcpip',
@@ -655,7 +655,7 @@ for srv in servidores:
     free_preview_count: 1,
     area: OFFICIAL_AREAS_FALLBACK[4],
     instructor: {
-      id: '00000000-0000-4000-8000-000000000101',
+      id: '00000000-0000-4000-8000-000000000105',
       email: 'rodrigo.paz@openlms.edu',
       full_name: 'Ing. Rodrigo Paz',
       auth_provider: 'local',
@@ -663,7 +663,7 @@ for srv in servidores:
       created_at: '2026-11-06T14:00:00Z',
       updated_at: '2026-11-06T14:00:00Z',
       social_profile: {
-        user_id: '00000000-0000-4000-8000-000000000101',
+        user_id: '00000000-0000-4000-8000-000000000105',
         avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
         headline: 'Especialista en Telecomunicaciones y Cisco CCNA/CCNP',
         bio: 'Especialista en Telecomunicaciones y Certificado Cisco CCNA/CCNP.',
@@ -676,15 +676,15 @@ for srv in servidores:
     },
     sections: [
       {
-        id: 's1000000-0000-4000-8000-000000000007',
+        id: 'd1000000-0000-4000-8000-000000000007',
         course_id: 'c1000000-0000-4000-8000-000000000005',
         title: 'Módulo 1: Fundamentos de Enrutamiento y Conmutación',
         sort_order: 1,
         created_at: '2026-11-06T14:00:00Z',
         lessons: [
           {
-            id: 'l1000000-0000-4000-8000-000000000015',
-            section_id: 's1000000-0000-4000-8000-000000000007',
+            id: 'e1000000-0000-4000-8000-000000000015',
+            section_id: 'd1000000-0000-4000-8000-000000000007',
             title: '1.1 Modelo OSI, TCP/IP y Subnetting VLSM (Preview Libre)',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
@@ -741,15 +741,15 @@ for srv in servidores:
     },
     sections: [
       {
-        id: 's1000000-0000-4000-8000-000000000008',
+        id: 'd1000000-0000-4000-8000-000000000008',
         course_id: 'c1000000-0000-4000-8000-000000000006',
         title: 'Módulo 1: Análisis Exploratorio de Datos (EDA)',
         sort_order: 1,
         created_at: '2026-11-06T15:00:00Z',
         lessons: [
           {
-            id: 'l1000000-0000-4000-8000-000000000016',
-            section_id: 's1000000-0000-4000-8000-000000000008',
+            id: 'e1000000-0000-4000-8000-000000000016',
+            section_id: 'd1000000-0000-4000-8000-000000000008',
             title: '1.1 Manipulación de Datasets y Métricas Estadísticas (Preview Libre)',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
@@ -806,15 +806,15 @@ for srv in servidores:
     },
     sections: [
       {
-        id: 's1000000-0000-4000-8000-000000000009',
+        id: 'd1000000-0000-4000-8000-000000000009',
         course_id: 'c1000000-0000-4000-8000-000000000007',
         title: 'Módulo 1: Control de Procesos y Hardening de Seguridad',
         sort_order: 1,
         created_at: '2026-11-06T16:00:00Z',
         lessons: [
           {
-            id: 'l1000000-0000-4000-8000-000000000017',
-            section_id: 's1000000-0000-4000-8000-000000000009',
+            id: 'e1000000-0000-4000-8000-000000000017',
+            section_id: 'd1000000-0000-4000-8000-000000000009',
             title: '1.1 Permisos POSIX, ACLs y Gestión de Usuarios (Preview Libre)',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
@@ -871,15 +871,15 @@ for srv in servidores:
     },
     sections: [
       {
-        id: 's1000000-0000-4000-8000-000000000010',
+        id: 'd1000000-0000-4000-8000-000000000010',
         course_id: 'c1000000-0000-4000-8000-000000000008',
         title: 'Módulo 1: Arquitectura IoT y Conectividad WiFi',
         sort_order: 1,
         created_at: '2026-11-06T17:00:00Z',
         lessons: [
           {
-            id: 'l1000000-0000-4000-8000-000000000018',
-            section_id: 's1000000-0000-4000-8000-000000000010',
+            id: 'e1000000-0000-4000-8000-000000000018',
+            section_id: 'd1000000-0000-4000-8000-000000000010',
             title: '1.1 Setup de ESP32 y Conexión a Broker MQTT (Preview Libre)',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4',
@@ -898,7 +898,7 @@ for srv in servidores:
   },
   {
     id: 'c1000000-0000-4000-8000-000000000009',
-    instructor_id: '00000000-0000-4000-8000-000000000101',
+    instructor_id: '00000000-0000-4000-8000-000000000106',
     area_id: 'a1000000-0000-4000-8000-000000000009',
     title: 'Excel Empresarial Avanzado, Power Query y Automatización de Reportes',
     slug: 'excel-empresarial-power-query',
@@ -915,7 +915,7 @@ for srv in servidores:
     free_preview_count: 1,
     area: OFFICIAL_AREAS_FALLBACK[8],
     instructor: {
-      id: '00000000-0000-4000-8000-000000000101',
+      id: '00000000-0000-4000-8000-000000000106',
       email: 'mariana.cordero@openlms.edu',
       full_name: 'Lic. Mariana Cordero',
       auth_provider: 'local',
@@ -923,7 +923,7 @@ for srv in servidores:
       created_at: '2026-11-06T18:00:00Z',
       updated_at: '2026-11-06T18:00:00Z',
       social_profile: {
-        user_id: '00000000-0000-4000-8000-000000000101',
+        user_id: '00000000-0000-4000-8000-000000000106',
         avatar_url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',
         headline: 'Especialista en Automatización y BI',
         bio: 'Especialista en Automatización de Procesos de Negocio y Business Intelligence.',
@@ -936,15 +936,15 @@ for srv in servidores:
     },
     sections: [
       {
-        id: 's1000000-0000-4000-8000-000000000011',
+        id: 'd1000000-0000-4000-8000-000000000011',
         course_id: 'c1000000-0000-4000-8000-000000000009',
         title: 'Módulo 1: Fórmulas Dinámicas y Modelado de Datos',
         sort_order: 1,
         created_at: '2026-11-06T18:00:00Z',
         lessons: [
           {
-            id: 'l1000000-0000-4000-8000-000000000019',
-            section_id: 's1000000-0000-4000-8000-000000000011',
+            id: 'e1000000-0000-4000-8000-000000000019',
+            section_id: 'd1000000-0000-4000-8000-000000000011',
             title: '1.1 Funciones Matriciales: BUSCARX, FILTRAR y UNIRCADENAS (Preview Libre)',
             lesson_type: 'video',
             content_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',

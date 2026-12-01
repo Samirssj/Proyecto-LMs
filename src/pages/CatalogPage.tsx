@@ -247,30 +247,44 @@ export const CatalogPage: React.FC = () => {
 
   // Ref para el Carrusel Editorial Horizontal con desplazamiento fluido Apple
   const carouselRef = useRef<HTMLDivElement>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoadError(null);
     if (courses.length === 0) {
       setLoading(true);
     }
 
     Promise.all([
-      fetchAreas().catch(() => getCachedAreas()),
-      fetchPublishedCourses({ currentUserId: user?.id }).catch(() =>
-        getCachedPublishedCourses(user?.id)
-      ),
+      fetchAreas(),
+      fetchPublishedCourses({ currentUserId: user?.id }),
       user
-        ? fetchStudentLearningState(user.id).catch(() => ({
-          enrollments: [],
-          favoriteCourses: [],
-        }))
-        : Promise.resolve({ enrollments: [], favoriteCourses: [] }),
+        ? fetchStudentLearningState(user.id).catch((err) => {
+          console.error('[OpenLMS CatalogPage] Error cargando estado del estudiante:', err);
+          return { enrollments: [] as EnrollmentRecord[], favoriteCourses: [] as CourseRecord[] };
+        })
+        : Promise.resolve({
+          enrollments: [] as EnrollmentRecord[],
+          favoriteCourses: [] as CourseRecord[],
+        }),
     ])
       .then(([areasList, publishedList, learningState]) => {
         if (!active) return;
         setAreas(areasList);
         setCourses(publishedList);
         setMyEnrollments(learningState.enrollments);
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error('[OpenLMS CatalogPage] Error consultando catálogo en Supabase:', err);
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudo cargar el catálogo desde Supabase.'
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -279,7 +293,7 @@ export const CatalogPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [user, location.key]);
+  }, [user, location.key, reloadTick]);
 
   const filteredCourses = useMemo(() => {
     let list = (courses || []).filter((c) => Boolean(c.is_published));
@@ -352,6 +366,37 @@ export const CatalogPage: React.FC = () => {
 
   return (
     <div className="space-y-8">
+      {(loadError || actionError) && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-500/35 bg-red-500/10 px-4 py-3 text-xs sm:text-sm text-red-400 flex items-center justify-between gap-3 flex-wrap shadow-sm"
+        >
+          <span>{loadError || actionError}</span>
+          <div className="flex items-center gap-2">
+            {loadError && (
+              <button
+                type="button"
+                onClick={() => setReloadTick((n) => n + 1)}
+                className="px-3 py-1 rounded-full bg-red-500/20 hover:bg-red-500/30 text-red-200 font-semibold text-xs transition"
+              >
+                Reintentar
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setLoadError(null);
+                setActionError(null);
+              }}
+              className="p-1 rounded-full hover:bg-red-500/20 text-red-300 transition"
+              aria-label="Cerrar alerta"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1. HERO COMPACTO Y DINÁMICO CON FONDO DE CURSOS ALEATORIOS E IMÁGENES NÍTIDAS Y TERMINAL DE BYTE */}
       <section className="relative overflow-hidden rounded-[28px] glass-card p-6 sm:p-8 lg:p-10 shadow-xl border border-black/5 dark:border-white/10">
         {/* FONDO CINEMÁTICO: CURSO ALEATORIO CON IMAGEN DESTACADA Y NÍTIDA */}
@@ -484,7 +529,7 @@ export const CatalogPage: React.FC = () => {
                   <div className="min-w-0 text-left">
                     <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      <span>Curso Aleatorio • {activeBgCourse.area?.name || 'Tecnología'}</span>
+                      <span>{activeBgCourse.area?.name || 'Tecnología'}</span>
                     </div>
                     <h4 className="text-xs font-bold text-[var(--text-primary)] truncate max-w-[200px] sm:max-w-xs md:max-w-md">
                       {activeBgCourse.title}
@@ -686,6 +731,7 @@ export const CatalogPage: React.FC = () => {
                   <CourseCard
                     course={course}
                     onFavoriteToggled={handleFavoriteToggled}
+                    onFavoriteError={(msg) => setActionError(msg)}
                   />
                 </div>
               ))}
@@ -726,6 +772,7 @@ export const CatalogPage: React.FC = () => {
                 key={`rec-${course.id}`}
                 course={course}
                 onFavoriteToggled={handleFavoriteToggled}
+                onFavoriteError={(msg) => setActionError(msg)}
               />
             ))}
           </div>
@@ -744,6 +791,7 @@ export const CatalogPage: React.FC = () => {
                 key={`grid-${course.id}`}
                 course={course}
                 onFavoriteToggled={handleFavoriteToggled}
+                onFavoriteError={(msg) => setActionError(msg)}
               />
             ))}
           </div>

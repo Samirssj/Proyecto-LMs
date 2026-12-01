@@ -2,8 +2,6 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { supabase } from '../lib/supabase';
-import { resolveMergedUserFavorites } from './openLmsApi';
-import { SHOWCASE_COURSES } from './seedCoursesData';
 import type {
   VwRp01StudentProgress,
   VwRp02EnrolledAndFavorites,
@@ -184,36 +182,6 @@ export async function fetchRp02EnrolledAndFavorites(params: {
     }
 
     rows = Array.from(map.values());
-  }
-
-  // Sincronizar favoritos persistentes del usuario (Supabase + nube social_profiles + localStorage)
-  const mergedFavs = await resolveMergedUserFavorites(userId);
-  if (mergedFavs.size > 0) {
-    const existingCourseIds = new Set(rows.map((r) => r.course_id));
-    for (const r of rows) {
-      if (mergedFavs.has(r.course_id)) {
-        r.is_favorite = true;
-      }
-    }
-    for (const favId of mergedFavs) {
-      if (!existingCourseIds.has(favId)) {
-        const sc = SHOWCASE_COURSES.find((c) => c.id === favId || c.slug === favId);
-        if (sc) {
-          rows.push({
-            user_id: userId,
-            course_id: sc.id,
-            course_title: sc.title,
-            instructor_name: sc.instructor?.full_name || 'Docente Titular OpenLMS',
-            area_name: sc.area?.name || 'General',
-            progress_percent: 0,
-            is_enrolled: false,
-            is_favorite: true,
-            status: 'Favorito (Wishlist)',
-            last_activity_at: null,
-          });
-        }
-      }
-    }
   }
 
   if (areaName && areaName !== 'all') {

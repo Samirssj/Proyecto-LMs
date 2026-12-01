@@ -132,6 +132,13 @@ export const CourseDetailPage: React.FC = () => {
       });
       setMyEnrollment(res.enrollment);
       navigate(`/learn/${course.slug}`);
+    } catch (err) {
+      console.error('[OpenLMS CourseDetailPage] Error al inscribirse:', err);
+      alert(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo completar la inscripción en Supabase.'
+      );
     } finally {
       setEnrolling(false);
     }
@@ -143,11 +150,20 @@ export const CourseDetailPage: React.FC = () => {
       navigate('/auth');
       return;
     }
-    const next = await toggleCourseFavorite({
-      courseId: course.id,
-      userId: user.id,
-    });
-    setIsFavorite(next);
+    try {
+      const next = await toggleCourseFavorite({
+        courseId: course.id,
+        userId: user.id,
+      });
+      setIsFavorite(next);
+    } catch (err) {
+      console.error('[OpenLMS CourseDetailPage] Error guardando favorito:', err);
+      alert(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar el favorito en Supabase.'
+      );
+    }
   };
 
   const handleUnenroll = async () => {

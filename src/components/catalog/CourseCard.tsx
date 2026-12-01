@@ -9,13 +9,19 @@ import { HybridImage } from '../common/HybridImage';
 interface CourseCardProps {
   course: CourseRecord;
   onFavoriteToggled?: (courseId: string, nextFavorite: boolean) => void;
+  onFavoriteError?: (message: string) => void;
 }
 
-export const CourseCard: React.FC<CourseCardProps> = ({ course, onFavoriteToggled }) => {
+export const CourseCard: React.FC<CourseCardProps> = ({
+  course,
+  onFavoriteToggled,
+  onFavoriteError,
+}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [isFavorite, setIsFavorite] = useState(Boolean(course.is_favorite));
   const [toggling, setToggling] = useState(false);
+  const [favError, setFavError] = useState<string | null>(null);
 
   useEffect(() => {
     setIsFavorite(Boolean(course.is_favorite));
@@ -30,6 +36,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, onFavoriteToggle
     }
     if (toggling) return;
     setToggling(true);
+    setFavError(null);
     const optimistic = !isFavorite;
     setIsFavorite(optimistic);
     try {
@@ -39,8 +46,18 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, onFavoriteToggle
       });
       setIsFavorite(nextState);
       onFavoriteToggled?.(course.id, nextState);
-    } catch {
+    } catch (err) {
       setIsFavorite(!optimistic);
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar el favorito en Supabase.';
+      console.error('[OpenLMS CourseCard] Error guardando favorito:', err);
+      if (onFavoriteError) {
+        onFavoriteError(msg);
+      } else {
+        setFavError(msg);
+      }
     } finally {
       setToggling(false);
     }
@@ -152,6 +169,11 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, onFavoriteToggle
 
         {/* Cuerpo de la Tarjeta */}
         <div className="p-5 space-y-2.5">
+          {favError && (
+            <div className="px-3 py-1.5 rounded-xl bg-red-500/15 border border-red-500/30 text-[11px] text-red-400 leading-snug">
+              {favError}
+            </div>
+          )}
           {/* Título Principal en 2 líneas máximo */}
           <h3 className="text-base font-semibold leading-snug line-clamp-2 text-[var(--text-primary)] group-hover:text-[#0071E3] dark:group-hover:text-white transition-colors">
             {course.title}
