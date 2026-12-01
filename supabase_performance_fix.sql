@@ -304,6 +304,10 @@ CREATE POLICY "rls_lessons_delete_instructor"
   USING (public.is_section_instructor(section_id));
 
 -- 3.7 public.course_favorites
+-- Garantiza DEFAULT auth.uid() sin relajar en absoluto la política RLS estricta
+ALTER TABLE public.course_favorites
+  ALTER COLUMN user_id SET DEFAULT auth.uid();
+
 ALTER TABLE public.course_favorites ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "rls_course_favorites_select_self"
   ON public.course_favorites FOR SELECT
@@ -581,6 +585,51 @@ AS $$
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_catalog_summary() TO anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 6. PERMISOS EXPLÍCITOS (GRANT) PARA ROLES anon Y authenticated
+--    Sin debilitar RLS: cada operación sigue protegida por sus políticas estrictas.
+-- -----------------------------------------------------------------------------
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+
+GRANT SELECT ON
+  public.areas,
+  public.users,
+  public.social_profiles,
+  public.courses,
+  public.sections,
+  public.lessons,
+  public.instructor_teaching_areas
+TO anon, authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  public.course_favorites,
+  public.enrollments,
+  public.lesson_progress,
+  public.instructor_teaching_areas,
+  public.direct_messages,
+  public.courses,
+  public.sections,
+  public.lessons,
+  public.users,
+  public.social_profiles
+TO authenticated;
+
+DO $$
+BEGIN
+  IF to_regclass('public.archivos') IS NOT NULL THEN
+    GRANT SELECT ON public.archivos TO anon, authenticated;
+    GRANT INSERT, UPDATE, DELETE ON public.archivos TO authenticated;
+  END IF;
+  IF to_regclass('public.archivo_contenido') IS NOT NULL THEN
+    GRANT SELECT ON public.archivo_contenido TO anon, authenticated;
+    GRANT INSERT ON public.archivo_contenido TO authenticated;
+  END IF;
+  IF to_regclass('public.lesson_images') IS NOT NULL THEN
+    GRANT SELECT ON public.lesson_images TO anon, authenticated;
+    GRANT INSERT, UPDATE, DELETE ON public.lesson_images TO authenticated;
+  END IF;
+END $$;
 
 -- Actualizar estadísticas del planificador de PostgreSQL
 ANALYZE public.areas;

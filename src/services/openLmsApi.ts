@@ -26,6 +26,76 @@ import type {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export class SupabaseSessionRequiredError extends Error {
+  readonly code = 'AUTH_SESSION_REQUIRED';
+
+  constructor(
+    message = 'Tu sesión en Supabase expiró o no está activa. Vuelve a iniciar sesión para guardar favoritos y progreso.'
+  ) {
+    super(message);
+    this.name = 'SupabaseSessionRequiredError';
+  }
+}
+
+export function isAuthSessionRequiredError(err: unknown): err is SupabaseSessionRequiredError {
+  return (
+    err instanceof SupabaseSessionRequiredError ||
+    (typeof err === 'object' &&
+      err !== null &&
+      (err as { code?: string }).code === 'AUTH_SESSION_REQUIRED')
+  );
+}
+
+function clearGhostSessionInClient(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('openlms_active_user_session');
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('openlms:auth-expired'));
+    }
+  } catch {
+    // Entorno no navegador
+  }
+}
+
+/**
+ * Regla estricta de identidad para TODAS las escrituras en Supabase.
+ * Verifica `supabase.auth.getSession()` (refrescando si falta o expira en < 60 s).
+ * Nunca permite mutaciones usando un user_id fantasma de localStorage sin JWT real.
+ */
+export async function requireSupabaseAuthUid(): Promise<string> {
+  const {
+    data: { session: initialSession },
+    error: sessionErr,
+  } = await supabase.auth.getSession();
+
+  let session = initialSession;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const isExpiringSoon =
+    Boolean(session?.expires_at) && Number(session!.expires_at) - nowSec < 60;
+
+  if (sessionErr || !session?.access_token || !session?.user?.id || isExpiringSoon) {
+    const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
+    if (!refreshErr && refreshed.session?.user?.id && refreshed.session.access_token) {
+      session = refreshed.session;
+    } else if (!session?.access_token || !session?.user?.id || isExpiringSoon) {
+      session = null;
+    }
+  }
+
+  const authUid = session?.user?.id;
+  if (!authUid || !session?.access_token) {
+    console.warn(
+      '[OpenLMS Auth Guard] Mutación interceptada: no hay sesión JWT activa en supabase.auth.'
+    );
+    clearGhostSessionInClient();
+    throw new SupabaseSessionRequiredError();
+  }
+
+  return authUid;
+}
+
 interface SupabaseErrorLike {
   code?: string;
   message?: string;
@@ -478,15 +548,16 @@ export async function fetchCourseBySlugOrId(
  */
 export async function enrollInCourseFree(params: {
   courseId: string;
-  studentId: string;
+  studentId?: string;
 }): Promise<{ status: 201 | 409; enrollment: EnrollmentRecord }> {
-  const { courseId, studentId } = params;
+  const { courseId } = params;
+  const authUid = await requireSupabaseAuthUid();
 
   const { data: existing, error: checkErr } = await supabase
     .from('enrollments')
     .select('*')
     .eq('course_id', courseId)
-    .eq('student_id', studentId)
+    .eq('student_id', authUid)
     .maybeSingle();
 
   if (checkErr) {
@@ -501,19 +572,19 @@ export async function enrollInCourseFree(params: {
   const { data: favRow } = await supabase
     .from('course_favorites')
     .select('course_id')
-    .eq('user_id', studentId)
+    .eq('user_id', authUid)
     .eq('course_id', courseId)
     .maybeSingle();
 
   // Buscar primera lección del curso para asignarla como last_lesson_id inicial
-  const course = await fetchCourseBySlugOrId(courseId, studentId);
+  const course = await fetchCourseBySlugOrId(courseId, authUid);
   const firstLessonId = course?.sections?.[0]?.lessons?.[0]?.id || null;
   const nowIso = new Date().toISOString();
 
   const { data: created, error: insertErr } = await supabase
     .from('enrollments')
     .insert({
-      student_id: studentId,
+      student_id: authUid,
       course_id: courseId,
       is_favorite: Boolean(favRow),
       progress_percent: 0,
@@ -531,7 +602,7 @@ export async function enrollInCourseFree(params: {
     );
   }
 
-  invalidateStudentLearningCache(studentId);
+  invalidateStudentLearningCache(authUid);
   return { status: 201, enrollment: created as EnrollmentRecord };
 }
 
@@ -540,15 +611,16 @@ export async function enrollInCourseFree(params: {
  */
 export async function unenrollFromCourse(params: {
   courseId: string;
-  studentId: string;
+  studentId?: string;
 }): Promise<void> {
-  const { courseId, studentId } = params;
+  const { courseId } = params;
+  const authUid = await requireSupabaseAuthUid();
 
   const { data: enr, error: findErr } = await supabase
     .from('enrollments')
     .select('id')
     .eq('course_id', courseId)
-    .eq('student_id', studentId)
+    .eq('student_id', authUid)
     .maybeSingle();
 
   if (findErr) {
@@ -570,7 +642,7 @@ export async function unenrollFromCourse(params: {
     .from('enrollments')
     .delete()
     .eq('course_id', courseId)
-    .eq('student_id', studentId)
+    .eq('student_id', authUid)
     .select('id');
 
   if (delErr) {
@@ -581,27 +653,28 @@ export async function unenrollFromCourse(params: {
     logAndThrowSupabaseError('public.enrollments (DELETE)', {
       code: '42501',
       message:
-        'La política RLS de public.enrollments bloqueó la eliminación. Ejecuta supabase_sync_fix.sql en Supabase.',
+        'La política RLS de public.enrollments bloqueó la eliminación. Ejecuta supabase_performance_fix.sql en Supabase.',
     });
   }
 
-  invalidateStudentLearningCache(studentId);
+  invalidateStudentLearningCache(authUid);
 }
 
 /**
  * RF05 CA3 — Agregar / quitar curso de Favoritos exclusivamente en public.course_favorites
- * (y sincronizando enrollments.is_favorite si existe matrícula para el curso).
+ * usando obligatoriamente el `auth.uid()` del JWT real de Supabase Auth.
  */
 export async function toggleCourseFavorite(params: {
   courseId: string;
-  userId: string;
+  userId?: string;
 }): Promise<boolean> {
-  const { courseId, userId } = params;
+  const { courseId } = params;
+  const authUid = await requireSupabaseAuthUid();
 
   const { data: existing, error: selectErr } = await supabase
     .from('course_favorites')
     .select('course_id')
-    .eq('user_id', userId)
+    .eq('user_id', authUid)
     .eq('course_id', courseId)
     .maybeSingle();
 
@@ -614,7 +687,7 @@ export async function toggleCourseFavorite(params: {
     const { error: delErr } = await supabase
       .from('course_favorites')
       .delete()
-      .eq('user_id', userId)
+      .eq('user_id', authUid)
       .eq('course_id', courseId);
 
     if (delErr) {
@@ -624,7 +697,7 @@ export async function toggleCourseFavorite(params: {
     const { error: enrErr } = await supabase
       .from('enrollments')
       .update({ is_favorite: false })
-      .eq('student_id', userId)
+      .eq('student_id', authUid)
       .eq('course_id', courseId);
 
     if (enrErr) {
@@ -633,11 +706,14 @@ export async function toggleCourseFavorite(params: {
 
     nextFav = false;
   } else {
-    const { error: insErr } = await supabase.from('course_favorites').insert({
-      user_id: userId,
-      course_id: courseId,
-      created_at: new Date().toISOString(),
-    });
+    const { error: insErr } = await supabase.from('course_favorites').upsert(
+      {
+        user_id: authUid,
+        course_id: courseId,
+        created_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id,course_id', ignoreDuplicates: true }
+    );
 
     if (insErr) {
       logAndThrowSupabaseError('public.course_favorites (INSERT)', insErr);
@@ -646,7 +722,7 @@ export async function toggleCourseFavorite(params: {
     const { error: enrErr } = await supabase
       .from('enrollments')
       .update({ is_favorite: true })
-      .eq('student_id', userId)
+      .eq('student_id', authUid)
       .eq('course_id', courseId);
 
     if (enrErr) {
@@ -656,8 +732,8 @@ export async function toggleCourseFavorite(params: {
     nextFav = true;
   }
 
-  updateCourseFavoriteInCache(courseId, nextFav, userId);
-  invalidateStudentLearningCache(userId);
+  updateCourseFavoriteInCache(courseId, nextFav, authUid);
+  invalidateStudentLearningCache(authUid);
   return nextFav;
 }
 
@@ -776,6 +852,8 @@ export async function saveLessonProgress(params: {
     totalCourseLessonsCount,
   } = params;
 
+  const authUid = await requireSupabaseAuthUid();
+
   const { data: existing, error: selErr } = await supabase
     .from('lesson_progress')
     .select('*')
@@ -861,9 +939,7 @@ export async function saveLessonProgress(params: {
     }
   }
 
-  if (updatedEnrollment?.student_id) {
-    invalidateStudentLearningCache(String(updatedEnrollment.student_id));
-  }
+  invalidateStudentLearningCache(authUid);
 
   return {
     lessonProgress: savedRow as LessonProgressRecord,
@@ -873,16 +949,18 @@ export async function saveLessonProgress(params: {
 
 /**
  * RN02, RF02, RF12 — Activa el rol Docente y asigna las Áreas de Enseñanza seleccionadas
- * usando directamente los UUIDs reales de public.areas (sin remapeo).
+ * usando directamente los UUIDs reales de public.areas (sin remapeo) y el auth.uid() del JWT activo.
  */
 export async function activateInstructorWithAreas(params: {
-  userId: string;
+  userId?: string;
   areaIds: string[];
 }): Promise<void> {
-  const { userId, areaIds } = params;
+  const { areaIds } = params;
   if (!areaIds || areaIds.length === 0) {
     throw new Error('Debes seleccionar al menos un Área de Enseñanza.');
   }
+
+  const authUid = await requireSupabaseAuthUid();
 
   const { error: rpcErr } = await supabase.rpc('enable_instructor_role_with_areas', {
     p_area_ids: areaIds,
@@ -892,7 +970,7 @@ export async function activateInstructorWithAreas(params: {
     const { error: userErr } = await supabase
       .from('users')
       .update({ is_instructor: true, updated_at: new Date().toISOString() })
-      .eq('id', userId);
+      .eq('id', authUid);
 
     if (userErr) {
       logAndThrowSupabaseError('public.users (activar rol docente)', userErr);
@@ -901,14 +979,14 @@ export async function activateInstructorWithAreas(params: {
     const { error: delErr } = await supabase
       .from('instructor_teaching_areas')
       .delete()
-      .eq('instructor_id', userId);
+      .eq('instructor_id', authUid);
 
     if (delErr) {
       logAndThrowSupabaseError('public.instructor_teaching_areas (DELETE)', delErr);
     }
 
     const rows = areaIds.map((aid) => ({
-      instructor_id: userId,
+      instructor_id: authUid,
       area_id: aid,
       assigned_at: new Date().toISOString(),
     }));
@@ -969,7 +1047,7 @@ export async function fetchStudioCourses(instructorId: string): Promise<CourseRe
  */
 export async function saveCourseInStudio(params: {
   courseId?: string;
-  instructorId: string;
+  instructorId?: string;
   areaId: string;
   title: string;
   slug: string;
@@ -979,7 +1057,6 @@ export async function saveCourseInStudio(params: {
 }): Promise<CourseRecord> {
   const {
     courseId,
-    instructorId,
     areaId,
     title,
     slug,
@@ -987,6 +1064,8 @@ export async function saveCourseInStudio(params: {
     thumbnailUrl,
     thumbnailArchivoId,
   } = params;
+
+  const authUid = await requireSupabaseAuthUid();
 
   let validArchivoId: string | null = null;
   if (thumbnailArchivoId && thumbnailArchivoId.trim() && UUID_REGEX.test(thumbnailArchivoId.trim())) {
@@ -1013,6 +1092,7 @@ export async function saveCourseInStudio(params: {
         updated_at: new Date().toISOString(),
       })
       .eq('id', courseId)
+      .eq('instructor_id', authUid)
       .select('*')
       .single();
 
@@ -1023,13 +1103,13 @@ export async function saveCourseInStudio(params: {
       );
     }
     invalidateCourseCache(courseId);
-    const enriched = await enrichCoursesFromDb([data as Record<string, unknown>], instructorId);
+    const enriched = await enrichCoursesFromDb([data as Record<string, unknown>], authUid, true);
     return enriched[0];
   } else {
     const { data, error } = await supabase
       .from('courses')
       .insert({
-        instructor_id: instructorId,
+        instructor_id: authUid,
         area_id: areaId,
         title,
         slug,
@@ -1048,7 +1128,7 @@ export async function saveCourseInStudio(params: {
       );
     }
     invalidateCourseCache(data.id);
-    const enriched = await enrichCoursesFromDb([data as Record<string, unknown>], instructorId);
+    const enriched = await enrichCoursesFromDb([data as Record<string, unknown>], authUid, true);
     return enriched[0];
   }
 }
@@ -1057,10 +1137,12 @@ export async function saveCourseInStudio(params: {
  * Publica un curso (is_published = true).
  */
 export async function publishCourseInStudio(courseId: string): Promise<void> {
+  const authUid = await requireSupabaseAuthUid();
   const { error } = await supabase
     .from('courses')
     .update({ is_published: true, updated_at: new Date().toISOString() })
-    .eq('id', courseId);
+    .eq('id', courseId)
+    .eq('instructor_id', authUid);
 
   if (error) {
     logAndThrowSupabaseError('public.courses (publicar)', error);
@@ -1072,6 +1154,7 @@ export async function publishCourseInStudio(courseId: string): Promise<void> {
  * RF14 — Despublica un curso invocando la RPC `unpublish_course({ p_course_id })`.
  */
 export async function unpublishCourseInStudio(courseId: string): Promise<void> {
+  const authUid = await requireSupabaseAuthUid();
   const { error: rpcErr } = await supabase.rpc('unpublish_course', {
     p_course_id: courseId,
   });
@@ -1080,7 +1163,8 @@ export async function unpublishCourseInStudio(courseId: string): Promise<void> {
     const { error } = await supabase
       .from('courses')
       .update({ is_published: false, updated_at: new Date().toISOString() })
-      .eq('id', courseId);
+      .eq('id', courseId)
+      .eq('instructor_id', authUid);
     if (error) {
       logAndThrowSupabaseError('public.courses (despublicar)', error);
     }
@@ -1092,6 +1176,7 @@ export async function unpublishCourseInStudio(courseId: string): Promise<void> {
  * Elimina un curso y sus dependencias relacionales en cascada estricta (FK-safe).
  */
 export async function deleteCourseInStudio(courseId: string): Promise<void> {
+  const authUid = await requireSupabaseAuthUid();
   const { data: sections } = await supabase
     .from('sections')
     .select('id')
@@ -1131,7 +1216,11 @@ export async function deleteCourseInStudio(courseId: string): Promise<void> {
 
   await supabase.from('sections').delete().eq('course_id', courseId);
 
-  const { error } = await supabase.from('courses').delete().eq('id', courseId);
+  const { error } = await supabase
+    .from('courses')
+    .delete()
+    .eq('id', courseId)
+    .eq('instructor_id', authUid);
   if (error) {
     logAndThrowSupabaseError('public.courses (DELETE)', error);
   }
@@ -1147,6 +1236,7 @@ export async function createSectionInStudio(params: {
   title: string;
   sortOrder: number;
 }): Promise<SectionRecord> {
+  await requireSupabaseAuthUid();
   const { data, error } = await supabase
     .from('sections')
     .insert({
@@ -1175,6 +1265,7 @@ export async function updateSectionInStudio(params: {
   title: string;
   sortOrder?: number;
 }): Promise<SectionRecord> {
+  await requireSupabaseAuthUid();
   const updatePayload: Record<string, unknown> = {
     title: params.title,
   };
@@ -1203,6 +1294,7 @@ export async function updateSectionInStudio(params: {
  * Elimina una sección y sus lecciones asociadas en Course Studio.
  */
 export async function deleteSectionInStudio(sectionId: string): Promise<void> {
+  await requireSupabaseAuthUid();
   const { data: lessons } = await supabase
     .from('lessons')
     .select('id')
@@ -1226,6 +1318,7 @@ export async function deleteSectionInStudio(sectionId: string): Promise<void> {
  * Elimina una lección individual en Course Studio.
  */
 export async function deleteLessonInStudio(lessonId: string): Promise<void> {
+  await requireSupabaseAuthUid();
   await supabase.from('lesson_progress').delete().eq('lesson_id', lessonId);
   await supabase.from('lesson_images').delete().eq('lesson_id', lessonId);
 
@@ -1253,6 +1346,7 @@ export async function saveLessonInStudio(params: {
   sortOrder: number;
   binaryImageArchivoIds?: Array<{ archivoId: string; caption: string }>;
 }): Promise<LessonRecord> {
+  await requireSupabaseAuthUid();
   let validRecursoArchivoId: string | null = null;
   if (params.recursoArchivoId && UUID_REGEX.test(params.recursoArchivoId.trim())) {
     const { data: arch } = await supabase
@@ -1341,6 +1435,7 @@ export async function toggleLessonFreePreview(
   lessonId: string,
   isFreePreview: boolean
 ): Promise<void> {
+  await requireSupabaseAuthUid();
   const { error } = await supabase
     .from('lessons')
     .update({ is_free_preview: isFreePreview, updated_at: new Date().toISOString() })
@@ -1358,21 +1453,22 @@ export async function toggleLessonFreePreview(
  */
 export async function sendCourseDirectMessage(params: {
   courseId: string;
-  senderId: string;
+  senderId?: string;
   receiverId: string;
   messageText: string;
 }): Promise<DirectMessageRecord> {
-  const { courseId, senderId, receiverId, messageText } = params;
+  const { courseId, receiverId, messageText } = params;
+  const authUid = await requireSupabaseAuthUid();
 
-  const course = await fetchCourseBySlugOrId(courseId, senderId);
-  const isCourseInstructor = course?.instructor_id === senderId;
+  const course = await fetchCourseBySlugOrId(courseId, authUid);
+  const isCourseInstructor = course?.instructor_id === authUid;
 
   if (!isCourseInstructor) {
     const { data: enrollment, error: enrErr } = await supabase
       .from('enrollments')
       .select('id')
       .eq('course_id', courseId)
-      .eq('student_id', senderId)
+      .eq('student_id', authUid)
       .maybeSingle();
 
     if (enrErr) {
@@ -1381,7 +1477,7 @@ export async function sendCourseDirectMessage(params: {
 
     if (!enrollment) {
       await logAccessAudit({
-        userId: senderId,
+        userId: authUid,
         endpoint: `/api/v1/messages`,
         httpMethod: 'POST',
         httpStatus: 403,
@@ -1399,7 +1495,7 @@ export async function sendCourseDirectMessage(params: {
     .from('direct_messages')
     .insert({
       course_id: courseId,
-      sender_id: senderId,
+      sender_id: authUid,
       receiver_id: receiverId,
       message_text: messageText.trim(),
       is_read: false,

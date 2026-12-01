@@ -4,6 +4,7 @@ import { dedupeInFlight, invalidateAllCache } from '../services/apiCache';
 import {
   activateInstructorWithAreas,
   fetchInstructorTeachingAreas,
+  requireSupabaseAuthUid,
 } from '../services/openLmsApi';
 import type {
   AuthProviderType,
@@ -50,55 +51,104 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 const DEMO_STORAGE_KEY = 'openlms_active_user_session';
 
+/**
+ * Comprueba si existe un token de sesión real de Supabase Auth en localStorage
+ * y devuelve el `user.id` de ese token (o null si no existe).
+ * Esto evita hidratar una "sesión fantasma" desde caché cuando el JWT fue limpiado
+ * o el usuario cambió de dominio (ej. localhost -> ngrok).
+ */
+function getPersistedSupabaseTokenUid(): string | null {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith('sb-') || !key.endsWith('-auth-token')) continue;
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      const token =
+        parsed?.access_token ||
+        parsed?.currentSession?.access_token ||
+        parsed?.session?.access_token;
+      const uid =
+        parsed?.user?.id ||
+        parsed?.currentSession?.user?.id ||
+        parsed?.session?.user?.id;
+      if (typeof token === 'string' && token.length > 20 && typeof uid === 'string' && uid) {
+        return uid;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function readVerifiedCachedAuth(): {
+  user: UserRecord;
+  socialProfile: SocialProfileRecord | null;
+  teachingAreaIds: string[];
+} | null {
+  try {
+    const tokenUid = getPersistedSupabaseTokenUid();
+    if (!tokenUid) {
+      localStorage.removeItem(DEMO_STORAGE_KEY);
+      return null;
+    }
+    const cached = localStorage.getItem(DEMO_STORAGE_KEY);
+    if (!cached) return null;
+    const parsed = JSON.parse(cached);
+    if (parsed?.user?.id && parsed.user.id === tokenUid) {
+      return {
+        user: parsed.user as UserRecord,
+        socialProfile: (parsed.socialProfile as SocialProfileRecord) || null,
+        teachingAreaIds: Array.isArray(parsed.teachingAreaIds) ? parsed.teachingAreaIds : [],
+      };
+    }
+    // El UUID cacheado no coincide con el JWT real de Supabase -> descartar caché
+    localStorage.removeItem(DEMO_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<UserRecord | null>(() => {
-    try {
-      const cached = localStorage.getItem(DEMO_STORAGE_KEY);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed.user?.id) return parsed.user;
-      }
-    } catch {}
-    return null;
-  });
-  const [socialProfile, setSocialProfile] = useState<SocialProfileRecord | null>(() => {
-    try {
-      const cached = localStorage.getItem(DEMO_STORAGE_KEY);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed.socialProfile) return parsed.socialProfile;
-      }
-    } catch {}
-    return null;
-  });
-  const [teachingAreaIds, setTeachingAreaIds] = useState<string[]>(() => {
-    try {
-      const cached = localStorage.getItem(DEMO_STORAGE_KEY);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed.teachingAreaIds)) return parsed.teachingAreaIds;
-      }
-    } catch {}
-    return [];
-  });
+  const initialVerifiedCache = readVerifiedCachedAuth();
+
+  const [user, setUser] = useState<UserRecord | null>(initialVerifiedCache?.user ?? null);
+  const [socialProfile, setSocialProfile] = useState<SocialProfileRecord | null>(
+    initialVerifiedCache?.socialProfile ?? null
+  );
+  const [teachingAreaIds, setTeachingAreaIds] = useState<string[]>(
+    initialVerifiedCache?.teachingAreaIds ?? []
+  );
   const [activeMode, setActiveModeState] = useState<ActiveRoleMode>(() => {
     return (localStorage.getItem('openlms_role_mode') as ActiveRoleMode) || 'student';
   });
-  const [loading, setLoading] = useState(() => {
-    try {
-      const cached = localStorage.getItem(DEMO_STORAGE_KEY);
-      return !cached;
-    } catch {
-      return true;
-    }
-  });
+  const [loading, setLoading] = useState<boolean>(() => !initialVerifiedCache);
   const [isTeachingModalOpen, setIsTeachingModalOpen] = useState(false);
-  const lastSyncedUserIdRef = useRef<string | null>(user?.id || null);
+  const lastSyncedUserIdRef = useRef<string | null>(initialVerifiedCache?.user?.id || null);
 
-  const setActiveMode = (mode: ActiveRoleMode) => {
+  const setActiveMode = useCallback((mode: ActiveRoleMode) => {
     setActiveModeState(mode);
     localStorage.setItem('openlms_role_mode', mode);
-  };
+  }, []);
+
+  const clearLocalAuthState = useCallback(() => {
+    try {
+      localStorage.removeItem(DEMO_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    if (lastSyncedUserIdRef.current !== null) {
+      invalidateAllCache();
+      lastSyncedUserIdRef.current = null;
+    }
+    setUser(null);
+    setSocialProfile(null);
+    setTeachingAreaIds([]);
+    setActiveMode('student');
+  }, [setActiveMode]);
 
   const syncUserRecordFromSupabase = useCallback(
     async (authUser: {
@@ -107,7 +157,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       user_metadata?: Record<string, unknown>;
       app_metadata?: Record<string, unknown>;
     }) => {
-      const email = authUser.email || 'usuario@openlms.edu';
+      const email = (authUser.email || 'usuario@openlms.edu').trim().toLowerCase();
       const rawProvider = String(
         authUser.user_metadata?.auth_provider ||
           authUser.app_metadata?.provider ||
@@ -127,7 +177,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
 
       return dedupeInFlight(`auth-sync:${authUser.id}`, async () => {
-        // Consultar public.users, social_profiles e instructor_teaching_areas en paralelo
+        // Consultar public.users (por PK exacta = auth.uid()), social_profiles e instructor_teaching_areas en paralelo
         const [{ data: existingUser }, { data: existingProfile }, areas] = await Promise.all([
           supabase.from('users').select('*').eq('id', authUser.id).maybeSingle(),
           supabase.from('social_profiles').select('*').eq('user_id', authUser.id).maybeSingle(),
@@ -136,8 +186,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         let userRecord: UserRecord;
         if (existingUser) {
-          userRecord = existingUser as UserRecord;
+          userRecord = { ...(existingUser as UserRecord), id: authUser.id };
         } else {
+          // Verificar si ya existe otro registro con el mismo email pero distinto UUID (desfase histórico)
+          const { data: emailMatch } = await supabase
+            .from('users')
+            .select('id, email')
+            .ilike('email', email)
+            .maybeSingle();
+
+          if (emailMatch && emailMatch.id !== authUser.id) {
+            console.warn(
+              '[OpenLMS Auth] Conflicto detectado en public.users: el email ya existe con otro UUID. Se mantendrá estrictamente session.user.id como identidad activa.',
+              {
+                sessionUserId: authUser.id,
+                publicUsersId: emailMatch.id,
+                email,
+              }
+            );
+          }
+
           const newRow: UserRecord = {
             id: authUser.id,
             email,
@@ -147,20 +215,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           };
-          const { data: inserted } = await supabase
+          const { data: inserted, error: userUpsertErr } = await supabase
             .from('users')
-            .upsert(newRow)
+            .upsert(newRow, { onConflict: 'id' })
             .select('*')
             .maybeSingle();
-          userRecord = (inserted as UserRecord) || newRow;
+
+          if (userUpsertErr) {
+            console.warn(
+              '[OpenLMS Auth] No se pudo sincronizar public.users con session.user.id:',
+              userUpsertErr
+            );
+          }
+          userRecord = inserted
+            ? { ...(inserted as UserRecord), id: authUser.id }
+            : newRow;
         }
 
         let profileRecord: SocialProfileRecord;
         if (existingProfile) {
-          profileRecord = existingProfile as SocialProfileRecord;
+          profileRecord = { ...(existingProfile as SocialProfileRecord), user_id: authUser.id };
         } else {
           const defaultProfile: SocialProfileRecord = {
-            user_id: userRecord.id,
+            user_id: authUser.id,
             headline:
               authProvider === 'google'
                 ? 'Estudiante e Investigador (Google OAuth 2.0)'
@@ -177,18 +254,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             social_links: {},
             updated_at: new Date().toISOString(),
           };
-          const { data: insProf } = await supabase
+          const { data: insProf, error: profUpsertErr } = await supabase
             .from('social_profiles')
-            .upsert(defaultProfile)
+            .upsert(defaultProfile, { onConflict: 'user_id' })
             .select('*')
             .maybeSingle();
-          profileRecord = (insProf as SocialProfileRecord) || defaultProfile;
+          if (profUpsertErr) {
+            console.warn(
+              '[OpenLMS Auth] No se pudo crear social_profiles inicial:',
+              profUpsertErr
+            );
+          }
+          profileRecord = insProf
+            ? { ...(insProf as SocialProfileRecord), user_id: authUser.id }
+            : defaultProfile;
         }
 
         // Solo invalidar caché si cambió el usuario autenticado (no en recargas F5 del mismo usuario)
-        if (lastSyncedUserIdRef.current !== userRecord.id) {
+        if (lastSyncedUserIdRef.current !== authUser.id) {
           invalidateAllCache();
-          lastSyncedUserIdRef.current = userRecord.id;
+          lastSyncedUserIdRef.current = authUser.id;
         }
 
         setUser((prev) =>
@@ -218,55 +303,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshProfile = useCallback(async () => {
     try {
       const {
-        data: { session },
+        data: { session: initialSession },
       } = await supabase.auth.getSession();
 
-      if (session?.user) {
-        await syncUserRecordFromSupabase(session.user);
+      let activeSession = initialSession;
+
+      // Si no hay access_token o está próximo a expirar, intentar refrescar antes de cerrar sesión local
+      const nowSec = Math.floor(Date.now() / 1000);
+      const needsRefresh =
+        !activeSession?.user ||
+        !activeSession?.access_token ||
+        (Boolean(activeSession.expires_at) && Number(activeSession.expires_at) - nowSec < 60);
+
+      if (needsRefresh && (activeSession?.refresh_token || getPersistedSupabaseTokenUid())) {
+        const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
+        if (!refreshErr && refreshed.session?.user && refreshed.session.access_token) {
+          activeSession = refreshed.session;
+        } else if (!activeSession?.access_token || !activeSession?.user) {
+          activeSession = null;
+        }
+      }
+
+      if (activeSession?.user && activeSession.access_token) {
+        await syncUserRecordFromSupabase(activeSession.user);
         return;
       }
 
-      const cached = localStorage.getItem(DEMO_STORAGE_KEY);
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          if (parsed.user?.id) {
-            const { data: freshUser } = await supabase
-              .from('users')
-              .select('*')
-              .eq('id', parsed.user.id)
-              .maybeSingle();
-            const { data: freshProf } = await supabase
-              .from('social_profiles')
-              .select('*')
-              .eq('user_id', parsed.user.id)
-              .maybeSingle();
-            const areas = await fetchInstructorTeachingAreas(parsed.user.id);
-
-            const finalUser = (freshUser as UserRecord) || parsed.user;
-            const finalProfile = (freshProf as SocialProfileRecord) || parsed.socialProfile;
-            const finalAreas = areas.length > 0 ? areas : parsed.teachingAreaIds || [];
-
-            setUser(finalUser);
-            setSocialProfile(finalProfile);
-            setTeachingAreaIds(finalAreas);
-            localStorage.setItem(
-              DEMO_STORAGE_KEY,
-              JSON.stringify({
-                user: finalUser,
-                socialProfile: finalProfile,
-                teachingAreaIds: finalAreas,
-              })
-            );
-          }
-        } catch {
-          // ignore
-        }
-      }
+      // Nunca mantener una "sesión fantasma" en React sin un JWT real de Supabase Auth
+      clearLocalAuthState();
     } catch (err) {
       console.warn('refreshProfile error:', err);
     }
-  }, [syncUserRecordFromSupabase]);
+  }, [clearLocalAuthState, syncUserRecordFromSupabase]);
 
   useEffect(() => {
     let mounted = true;
@@ -279,16 +347,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } = supabase.auth.onAuthStateChange((event, session) => {
       // Evitar doble ejecución con refreshProfile() en INITIAL_SESSION al refrescar con F5
       if (event === 'INITIAL_SESSION') return;
-      if (session?.user && (event === 'SIGNED_IN' || event === 'USER_UPDATED')) {
+
+      if (event === 'SIGNED_OUT' || !session?.user || !session.access_token) {
+        clearLocalAuthState();
+        return;
+      }
+
+      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        syncUserRecordFromSupabase(session.user);
+      } else if (
+        event === 'TOKEN_REFRESHED' &&
+        lastSyncedUserIdRef.current !== session.user.id
+      ) {
         syncUserRecordFromSupabase(session.user);
       }
     });
 
+    const handleAuthExpired = () => {
+      clearLocalAuthState();
+    };
+    window.addEventListener('openlms:auth-expired', handleAuthExpired);
+
     return () => {
       mounted = false;
       subscription.unsubscribe();
+      window.removeEventListener('openlms:auth-expired', handleAuthExpired);
     };
-  }, [refreshProfile, syncUserRecordFromSupabase]);
+  }, [clearLocalAuthState, refreshProfile, syncUserRecordFromSupabase]);
 
   const signInWithEmail = async (email: string, password: string) => {
     const cleanEmail = email.trim().toLowerCase();
@@ -297,7 +382,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       password,
     });
 
-    if (error || !data.user) {
+    if (error || !data.user || !data.session?.access_token) {
       await logAccessAudit({
         userId: null,
         endpoint: '/api/v1/auth/login',
@@ -347,8 +432,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       password,
     });
 
-    if (loginErr || !loginData.user) {
-      throw new Error(loginErr?.message || 'No se pudo iniciar sesión tras el registro.');
+    if (loginErr || !loginData.user || !loginData.session?.access_token) {
+      throw new Error(
+        loginErr?.message ||
+          'No se pudo obtener una sesión JWT válida en Supabase tras el registro.'
+      );
     }
 
     await syncUserRecordFromSupabase(loginData.user);
@@ -431,7 +519,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       password: federatedTokenSecret,
     });
 
-    if (signInErr || !data.user) {
+    if (signInErr || !data.user || !data.session?.access_token) {
       throw new Error(
         signInErr?.message || 'Error al emitir token JWT para la cuenta federada.'
       );
@@ -491,11 +579,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const enableInstructorRole = async (areaIds: string[]) => {
-    if (!user) throw new Error('Debes iniciar sesión primero.');
-    await activateInstructorWithAreas({ userId: user.id, areaIds });
+    const authUid = await requireSupabaseAuthUid();
+    await activateInstructorWithAreas({ userId: authUid, areaIds });
+
+    const baseUser: UserRecord = user || {
+      id: authUid,
+      email: 'docente@openlms.edu',
+      full_name: 'Docente OpenLMS',
+      auth_provider: 'local',
+      is_instructor: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
 
     const updatedUser: UserRecord = {
-      ...user,
+      ...baseUser,
+      id: authUid,
       is_instructor: true,
       updated_at: new Date().toISOString(),
     };
@@ -522,10 +621,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     avatarUrl?: string | null;
     avatarArchivoId?: string | null;
   }) => {
+    const authUid = await requireSupabaseAuthUid();
     if (!user) throw new Error('Debes iniciar sesión.');
 
     const nextUser: UserRecord = {
       ...user,
+      id: authUid,
       full_name: params.fullName.trim(),
       updated_at: new Date().toISOString(),
     };
@@ -536,7 +637,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         full_name: nextUser.full_name,
         updated_at: nextUser.updated_at,
       })
-      .eq('id', user.id);
+      .eq('id', authUid);
 
     if (userErr) {
       console.error('[OpenLMS AuthContext] Error actualizando users:', userErr);
@@ -544,7 +645,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const nextProfile: SocialProfileRecord = {
-      user_id: user.id,
+      user_id: authUid,
       headline: params.headline.trim() || null,
       bio: params.bio.trim() || null,
       avatar_url:
@@ -565,7 +666,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updated_at: new Date().toISOString(),
     };
 
-    const { error: profErr } = await supabase.from('social_profiles').upsert(nextProfile);
+    const { error: profErr } = await supabase
+      .from('social_profiles')
+      .upsert(nextProfile, { onConflict: 'user_id' });
     if (profErr) {
       console.error('[OpenLMS AuthContext] Error actualizando social_profiles:', profErr);
       throw new Error(profErr.message);
@@ -585,13 +688,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = async () => {
     await supabase.auth.signOut();
-    localStorage.removeItem(DEMO_STORAGE_KEY);
-    lastSyncedUserIdRef.current = null;
-    invalidateAllCache();
-    setUser(null);
-    setSocialProfile(null);
-    setTeachingAreaIds([]);
-    setActiveMode('student');
+    clearLocalAuthState();
   };
 
   return (

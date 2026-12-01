@@ -32,6 +32,7 @@ import {
   enrollInCourseFree,
   fetchCourseBySlugOrId,
   fetchStudentLearningState,
+  isAuthSessionRequiredError,
   toggleCourseFavorite,
   unenrollFromCourse,
 } from '../services/openLmsApi';
@@ -139,6 +140,9 @@ export const CourseDetailPage: React.FC = () => {
           ? err.message
           : 'No se pudo completar la inscripción en Supabase.'
       );
+      if (isAuthSessionRequiredError(err)) {
+        navigate('/auth');
+      }
     } finally {
       setEnrolling(false);
     }
@@ -163,6 +167,9 @@ export const CourseDetailPage: React.FC = () => {
           ? err.message
           : 'No se pudo guardar el favorito en Supabase.'
       );
+      if (isAuthSessionRequiredError(err)) {
+        navigate('/auth');
+      }
     }
   };
 

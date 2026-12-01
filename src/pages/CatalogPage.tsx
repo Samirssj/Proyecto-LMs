@@ -379,6 +379,14 @@ export const CatalogPage: React.FC = () => {
         >
           <span>{loadError || actionError}</span>
           <div className="flex items-center gap-2">
+            {(loadError || actionError)?.toLowerCase().includes('iniciar sesión') && (
+              <Link
+                to="/auth"
+                className="px-3.5 py-1.5 rounded-full apple-btn-primary font-semibold text-xs transition"
+              >
+                Iniciar sesión
+              </Link>
+            )}
             {loadError && (
               <button
                 type="button"

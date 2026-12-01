@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, Clock, Gift, Heart, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { toggleCourseFavorite } from '../../services/openLmsApi';
+import {
+  isAuthSessionRequiredError,
+  toggleCourseFavorite,
+} from '../../services/openLmsApi';
 import type { CourseRecord } from '../../types/database';
 import { HybridImage } from '../common/HybridImage';
 
@@ -22,6 +25,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
   const [isFavorite, setIsFavorite] = useState(Boolean(course.is_favorite));
   const [toggling, setToggling] = useState(false);
   const [favError, setFavError] = useState<string | null>(null);
+  const [requiresLogin, setRequiresLogin] = useState(false);
 
   useEffect(() => {
     setIsFavorite(Boolean(course.is_favorite));
@@ -37,6 +41,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
     if (toggling) return;
     setToggling(true);
     setFavError(null);
+    setRequiresLogin(false);
     const optimistic = !isFavorite;
     setIsFavorite(optimistic);
     try {
@@ -48,6 +53,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
       onFavoriteToggled?.(course.id, nextState);
     } catch (err) {
       setIsFavorite(!optimistic);
+      const sessionExpired = isAuthSessionRequiredError(err);
       const msg =
         err instanceof Error
           ? err.message
@@ -57,6 +63,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
         onFavoriteError(msg);
       } else {
         setFavError(msg);
+        setRequiresLogin(sessionExpired);
       }
     } finally {
       setToggling(false);
@@ -171,8 +178,21 @@ export const CourseCard: React.FC<CourseCardProps> = ({
         {/* Cuerpo de la Tarjeta */}
         <div className="p-5 space-y-2.5">
           {favError && (
-            <div className="px-3 py-1.5 rounded-xl bg-red-500/15 border border-red-500/30 text-[11px] text-red-400 leading-snug">
-              {favError}
+            <div className="px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-[11px] text-red-400 leading-snug flex flex-col gap-1.5">
+              <span>{favError}</span>
+              {requiresLogin && (
+                <button
+                  type="button"
+                  onClick={(ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    navigate('/auth');
+                  }}
+                  className="self-start px-2.5 py-1 rounded-full bg-white text-[#1D1D1F] font-semibold text-[11px] hover:opacity-90 transition"
+                >
+                  Iniciar sesión
+                </button>
+              )}
             </div>
           )}
           {/* Título Principal en 2 líneas máximo */}
