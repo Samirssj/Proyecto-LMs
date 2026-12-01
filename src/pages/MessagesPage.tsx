@@ -330,13 +330,7 @@ export const MessagesPage: React.FC = () => {
 
         {/* Selector de Rol Dual (Apple Segmented Control con scroll táctil seguro) */}
         <div className="overflow-x-auto scrollbar-none max-w-full self-start md:self-auto">
-          <div
-            className={`p-1 rounded-full border inline-flex items-center gap-1 ${
-              isLight
-                ? 'bg-black/[0.05] border-black/[0.08]'
-                : 'bg-white/[0.05] border-white/[0.1]'
-            }`}
-          >
+          <div className="p-1 rounded-full border inline-flex items-center gap-1 openlms-surface-2">
             <button
               type="button"
               onClick={() => {
@@ -346,9 +340,7 @@ export const MessagesPage: React.FC = () => {
               }}
               className={`px-3 sm:px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all ${
                 activeTab === 'student'
-                  ? isLight
-                    ? 'bg-[#1D1D1F] text-white shadow-sm'
-                    : 'bg-[#F5F5F7] text-[#1D1D1F] shadow-sm'
+                  ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -358,12 +350,8 @@ export const MessagesPage: React.FC = () => {
                 <span
                   className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                     activeTab === 'student'
-                      ? isLight
-                        ? 'bg-white/20 text-white'
-                        : 'bg-black/15 text-[#1D1D1F]'
-                      : isLight
-                      ? 'bg-[#1D1D1F] text-white'
-                      : 'bg-[#F5F5F7] text-[#1D1D1F]'
+                      ? 'bg-black/15 dark:bg-black/20 text-[var(--cta-fg)]'
+                      : 'bg-[var(--cta-bg)] text-[var(--cta-fg)]'
                   }`}
                 >
                   {studentUnreadTotal}
@@ -381,9 +369,7 @@ export const MessagesPage: React.FC = () => {
                 }}
                 className={`px-3 sm:px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all ${
                   activeTab === 'instructor'
-                    ? isLight
-                      ? 'bg-[#1D1D1F] text-white shadow-sm'
-                      : 'bg-[#F5F5F7] text-[#1D1D1F] shadow-sm'
+                    ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -393,12 +379,8 @@ export const MessagesPage: React.FC = () => {
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                       activeTab === 'instructor'
-                        ? isLight
-                          ? 'bg-white/20 text-white'
-                          : 'bg-black/15 text-[#1D1D1F]'
-                        : isLight
-                        ? 'bg-[#1D1D1F] text-white'
-                        : 'bg-[#F5F5F7] text-[#1D1D1F]'
+                        ? 'bg-black/15 dark:bg-black/20 text-[var(--cta-fg)]'
+                        : 'bg-[var(--cta-bg)] text-[var(--cta-fg)]'
                     }`}
                   >
                     {instructorUnreadTotal}
@@ -484,13 +466,7 @@ export const MessagesPage: React.FC = () => {
                           {thread.counterpart_name}
                         </span>
                         {thread.unread_count > 0 && (
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                              isLight
-                                ? 'bg-[#1D1D1F] text-white'
-                                : 'bg-[#F5F5F7] text-[#1D1D1F]'
-                            }`}
-                          >
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 bg-[var(--cta-bg)] text-[var(--cta-fg)]">
                             {thread.unread_count}
                           </span>
                         )}
@@ -558,13 +534,7 @@ export const MessagesPage: React.FC = () => {
                       <h3 className="text-xs sm:text-base font-semibold text-[var(--text-primary)] truncate">
                         {activeThread.counterpart_name}
                       </h3>
-                      <span
-                        className={`hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                          isLight
-                            ? 'bg-black/[0.05] border-black/10 text-[#6E6E73]'
-                            : 'bg-white/[0.07] border-white/15 text-[#A1A1AA]'
-                        }`}
-                      >
+                      <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border openlms-surface-2 text-[var(--text-secondary)]">
                         {activeThread.thread_role === 'instructor_to_student'
                           ? 'Estudiante'
                           : 'Docente Titular'}
@@ -620,7 +590,7 @@ export const MessagesPage: React.FC = () => {
                         <div
                           className={`max-w-[80%] rounded-2xl px-4 py-3 space-y-1 shadow-sm ${
                             isMine
-                              ? 'bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F]'
+                              ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)]'
                               : 'glass-pill text-[var(--text-primary)]'
                           }`}
                         >
@@ -637,7 +607,7 @@ export const MessagesPage: React.FC = () => {
                             {isMine && (
                               <CheckCheck
                                 className={`w-3.5 h-3.5 ${
-                                  msg.is_read ? 'text-[#32D74B]' : 'opacity-70'
+                                  msg.is_read ? 'text-[var(--status-success)]' : 'opacity-70'
                                 }`}
                               />
                             )}
@@ -652,7 +622,7 @@ export const MessagesPage: React.FC = () => {
 
               {/* Alerta de Rechazo 403 Forbidden (RN05) */}
               {forbiddenAlert && (
-                <div className="mx-6 mt-3 p-4 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs sm:text-sm text-[#EF4444] flex items-start gap-3">
+                <div className="mx-6 mt-3 p-4 rounded-2xl status-badge-error text-xs sm:text-sm flex items-start gap-3">
                   <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <p className="font-semibold">{forbiddenAlert}</p>

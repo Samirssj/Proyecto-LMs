@@ -326,12 +326,12 @@ export const ProfilePage: React.FC = () => {
                 />
               </label>
               {avatarArchivoId && (
-                <span className="text-xs font-semibold text-[#30D158] inline-flex items-center gap-1">
+                <span className="text-xs font-semibold text-[var(--status-success)] inline-flex items-center gap-1">
                   ✓ Foto cargada correctamente
                 </span>
               )}
             </div>
-            <p className="text-xs text-[var(--text-tertiary)]">
+            <p className="text-xs text-[var(--text-secondary)]">
               Formatos recomendados: PNG, JPG o WebP. Tamaño máximo 5MB.
             </p>
           </div>
@@ -349,7 +349,7 @@ export const ProfilePage: React.FC = () => {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
+                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
               />
             </div>
 
@@ -362,7 +362,7 @@ export const ProfilePage: React.FC = () => {
                 value={headline}
                 onChange={(e) => setHeadline(e.target.value)}
                 placeholder="Ej. Arquitecto de Software & Docente en Ciberseguridad"
-                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
+                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
               />
             </div>
           </div>
@@ -376,7 +376,7 @@ export const ProfilePage: React.FC = () => {
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="Comparte tu experiencia técnica, líneas de investigación y certificaciones..."
-              className="w-full p-4 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
+              className="w-full p-4 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
             />
           </div>
 
@@ -392,7 +392,7 @@ export const ProfilePage: React.FC = () => {
                   value={websiteUrl}
                   onChange={(e) => setWebsiteUrl(e.target.value)}
                   placeholder="https://mi-sitio.dev"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
                 />
               </div>
             </div>
@@ -408,7 +408,7 @@ export const ProfilePage: React.FC = () => {
                   value={githubUrl}
                   onChange={(e) => setGithubUrl(e.target.value)}
                   placeholder="https://github.com/usuario"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
                 />
               </div>
             </div>
@@ -424,7 +424,7 @@ export const ProfilePage: React.FC = () => {
                 value={linkedinUrl}
                 onChange={(e) => setLinkedinUrl(e.target.value)}
                 placeholder="https://linkedin.com/in/..."
-                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
+                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
               />
             </div>
 
@@ -437,7 +437,7 @@ export const ProfilePage: React.FC = () => {
                 value={twitterUrl}
                 onChange={(e) => setTwitterUrl(e.target.value)}
                 placeholder="https://x.com/..."
-                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
+                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
               />
             </div>
 
@@ -450,20 +450,20 @@ export const ProfilePage: React.FC = () => {
                 value={youtubeUrl}
                 onChange={(e) => setYoutubeUrl(e.target.value)}
                 placeholder="https://youtube.com/@..."
-                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
+                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 border border-black/10 dark:border-white/10 shadow-sm"
               />
             </div>
           </div>
 
           {profileError && (
-            <div className="p-3.5 rounded-2xl bg-[#FF453A]/15 border border-[#FF453A]/30 text-xs sm:text-sm text-[#FF453A] flex items-center gap-2.5">
+            <div className="p-3.5 rounded-2xl status-badge-error text-xs sm:text-sm flex items-center gap-2.5">
               <AnimatedIcon name="error" className="w-5 h-5 shrink-0" />
               <span>{profileError}</span>
             </div>
           )}
 
           {profileSuccess && (
-            <div className="p-3.5 rounded-2xl bg-[#30D158]/15 border border-[#30D158]/30 text-xs sm:text-sm text-[#30D158] flex items-center gap-2.5">
+            <div className="p-3.5 rounded-2xl status-badge-success text-xs sm:text-sm flex items-center gap-2.5">
               <AnimatedIcon name="exito-subida-archivo" className="w-5 h-5 shrink-0" />
               <span>{profileSuccess}</span>
             </div>
@@ -498,7 +498,7 @@ export const ProfilePage: React.FC = () => {
                 Estado actual:{' '}
                 <strong
                   className={
-                    user.is_instructor ? 'text-[#30D158]' : 'text-[#FF9F0A]'
+                    user.is_instructor ? 'text-[var(--status-success)]' : 'text-[var(--status-warning)]'
                   }
                 >
                   {user.is_instructor
@@ -517,7 +517,7 @@ export const ProfilePage: React.FC = () => {
             value={areaSearch}
             onChange={(e) => setAreaSearch(e.target.value)}
             placeholder="Buscar y filtrar áreas de enseñanza..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-2xl glass-pill text-sm transition focus:outline-none text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] border border-black/10 dark:border-white/10 focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20"
+            className="w-full pl-10 pr-4 py-2.5 rounded-2xl glass-pill text-sm transition focus:outline-none text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] border border-black/10 dark:border-white/10 focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20"
           />
         </div>
 
@@ -537,9 +537,7 @@ export const ProfilePage: React.FC = () => {
                 }
                 className={`touch-target p-3.5 rounded-2xl border text-left text-xs font-semibold flex items-center justify-between gap-2 transition ${
                   isSelected
-                    ? isLight
-                      ? 'bg-[#1D1D1F] border-[#1D1D1F] text-white shadow-sm'
-                      : 'bg-[#F5F5F7] border-[#F5F5F7] text-[#1D1D1F] shadow-sm'
+                    ? 'bg-[var(--cta-bg)] border-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm'
                     : 'glass-pill hover:glass-hover text-[var(--text-primary)] border-transparent'
                 }`}
               >
@@ -551,7 +549,7 @@ export const ProfilePage: React.FC = () => {
         </div>
 
         {areasMessage && (
-          <div className="p-3.5 rounded-2xl bg-[#30D158]/15 border border-[#30D158]/30 text-xs font-semibold text-[#30D158]">
+          <div className="p-3.5 rounded-2xl status-badge-success text-xs font-semibold">
             {areasMessage}
           </div>
         )}
@@ -609,7 +607,7 @@ export const ProfilePage: React.FC = () => {
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] border border-black/10 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 shadow-sm"
+                className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] border border-black/10 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 shadow-sm"
               />
             </div>
 
@@ -624,7 +622,7 @@ export const ProfilePage: React.FC = () => {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Mínimo 6 caracteres"
-                  className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] border border-black/10 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 shadow-sm"
+                  className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] border border-black/10 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 shadow-sm"
                 />
               </div>
 
@@ -638,19 +636,19 @@ export const ProfilePage: React.FC = () => {
                   value={confirmNewPassword}
                   onChange={(e) => setConfirmNewPassword(e.target.value)}
                   placeholder="Repite la nueva contraseña"
-                  className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] border border-black/10 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 shadow-sm"
+                  className="w-full px-4 py-2.5 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] border border-black/10 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 shadow-sm"
                 />
               </div>
             </div>
 
             {passwordError && (
-              <div className="p-3.5 rounded-2xl bg-[#FF453A]/15 border border-[#FF453A]/30 text-xs sm:text-sm text-[#FF453A]">
+              <div className="p-3.5 rounded-2xl status-badge-error text-xs sm:text-sm">
                 {passwordError}
               </div>
             )}
 
             {passwordSuccess && (
-              <div className="p-3.5 rounded-2xl bg-[#30D158]/15 border border-[#30D158]/30 text-xs sm:text-sm text-[#30D158]">
+              <div className="p-3.5 rounded-2xl status-badge-success text-xs sm:text-sm">
                 {passwordSuccess}
               </div>
             )}
@@ -697,8 +695,8 @@ export const ProfilePage: React.FC = () => {
               )}
             </div>
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                <ShieldCheck className="w-4 h-4 text-[#10B981]" />
+              <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
+                <ShieldCheck className="w-4 h-4 text-[var(--status-success)]" />
                 <span>
                   Cuenta Protegida por Identidad Federada (
                   {user.auth_provider === 'google' ? 'Google' : 'Microsoft'})

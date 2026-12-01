@@ -321,13 +321,13 @@ export const CourseStudioPage: React.FC = () => {
   if (!user || !user.is_instructor) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-14">
-        <div className="openlms-card rounded-3xl p-8 border border-[#EF4444]/40 space-y-6">
+        <div className="openlms-card rounded-3xl p-8 border border-[var(--status-error-border)] space-y-6">
           <div className="flex items-center gap-3.5">
-            <div className="w-14 h-14 rounded-2xl bg-[#EF4444]/10 border border-[#EF4444]/30 flex items-center justify-center shrink-0 p-2">
+            <div className="w-14 h-14 rounded-2xl status-badge-error flex items-center justify-center shrink-0 p-2">
               <AnimatedIcon name="acceso" className="w-10 h-10 shrink-0" />
             </div>
             <div>
-              <span className="text-xs font-semibold tracking-wider text-[#EF4444] uppercase">
+              <span className="text-xs font-semibold tracking-wider text-[var(--status-error)] uppercase">
                 ACCESO RESTRINGIDO · PANEL DE DOCENTES
               </span>
               <h1 className="text-2xl font-extrabold text-[var(--text-primary)] mt-0.5">
@@ -1047,7 +1047,7 @@ export const CourseStudioPage: React.FC = () => {
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
             Crea cursos en Borrador, sube contenido multimedia, activa{' '}
-            <strong className="text-[#32D74B]">Preview Libre</strong> por lección y
+            <strong className="text-[var(--status-success)]">Preview Libre</strong> por lección y
             exporta tus reportes de gestión y rendimiento.
           </p>
         </div>
@@ -1112,8 +1112,8 @@ export const CourseStudioPage: React.FC = () => {
         <div
           className={`p-4 rounded-2xl border text-xs sm:text-sm flex items-center justify-between gap-3 ${
             feedback.type === 'success'
-              ? 'bg-[#10B981]/15 border-[#10B981] text-[#10B981]'
-              : 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]'
+              ? 'status-badge-success'
+              : 'status-badge-error'
           }`}
         >
           <span className="flex items-center gap-2.5">
@@ -1156,7 +1156,7 @@ export const CourseStudioPage: React.FC = () => {
               <p className="text-base font-bold">
                 Aún no has creado cursos en tu cuenta docente.
               </p>
-              <p className="text-xs text-[#94A3B8] max-w-md mx-auto">
+              <p className="text-xs text-[var(--text-secondary)] max-w-md mx-auto">
                 Todo curso nuevo se crea en estado Borrador (`is_published = false`) para
                 que puedas estructurar sus secciones y lecciones antes de publicarlo.
               </p>
@@ -1186,18 +1186,19 @@ export const CourseStudioPage: React.FC = () => {
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/30" />
 
-                      {/* Badge Estado: Publicado (#10B981) vs Borrador (#F59E0B) */}
+                      {/* Badge Estado sobrio: Publicado vs Borrador */}
                       <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-1 rounded-lg bg-black/55 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-white">
+                        <span className="px-2.5 py-1 rounded-lg glass-badge-overlay text-[11px] font-semibold text-white">
                           {course.area?.name || 'Área Única'}
                         </span>
-                        <span
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold tracking-wider ${
-                            course.is_published
-                              ? 'bg-[#10B981] text-white'
-                              : 'bg-[#F59E0B] text-black'
-                          }`}
-                        >
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg glass-badge-overlay text-[11px] font-semibold tracking-wider text-white">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              course.is_published
+                                ? 'bg-[var(--status-success)]'
+                                : 'bg-[var(--status-warning)]'
+                            }`}
+                          />
                           {course.is_published ? 'PUBLICADO' : 'BORRADOR'}
                         </span>
                       </div>
@@ -1213,7 +1214,7 @@ export const CourseStudioPage: React.FC = () => {
                           <span>{course.enrolled_count ?? 0} inscritos</span>
                         </div>
                         <div className="p-2.5 rounded-2xl glass-pill flex items-center gap-2 tabular-nums">
-                          <Eye className="w-4 h-4 text-[#30D158]" />
+                          <Eye className="w-4 h-4 text-[var(--status-success)]" />
                           <span>{course.free_preview_count ?? 0} en Preview</span>
                         </div>
                       </div>
@@ -1221,7 +1222,7 @@ export const CourseStudioPage: React.FC = () => {
                   </div>
 
                   {/* Barra de Acciones de Vidrio Minimalista y Uniforme (Apple Clean Style) */}
-                  <div className="px-5 pb-5 pt-3 border-t border-black/5 dark:border-white/10 flex flex-wrap items-center gap-2">
+                  <div className="px-5 pb-5 pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleStartEditCourse(course)}
@@ -1235,9 +1236,9 @@ export const CourseStudioPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleUnpublishCourse(course)}
-                        className="touch-target flex-1 py-2 px-3 rounded-full glass-action-btn hover:border-[#FF9F0A]/40 text-xs font-medium transition flex items-center justify-center gap-1.5"
+                        className="touch-target flex-1 py-2 px-3 rounded-full glass-action-btn hover:border-[var(--status-warning-border)] text-xs font-medium transition flex items-center justify-center gap-1.5"
                       >
-                        <EyeOff className="w-3.5 h-3.5 text-[#FF9F0A]" />
+                        <EyeOff className="w-3.5 h-3.5 text-[var(--status-warning)]" />
                         <span>Despublicar</span>
                       </button>
                     ) : (
@@ -1255,10 +1256,10 @@ export const CourseStudioPage: React.FC = () => {
                       type="button"
                       disabled={deletingCourse}
                       onClick={() => handleDeleteCourse(course)}
-                      className="touch-target py-2 px-3.5 rounded-full glass-action-btn text-xs font-medium text-[var(--text-secondary)] hover:text-[#FF453A] hover:border-[#FF453A]/40 transition flex items-center justify-center gap-1.5"
+                      className="touch-target py-2 px-3.5 rounded-full glass-action-btn text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-error)] hover:border-[var(--status-error-border)] transition flex items-center justify-center gap-1.5"
                       title="Eliminar curso permanentemente"
                     >
-                      <Trash2 className="w-3.5 h-3.5 text-[#FF453A]" />
+                      <Trash2 className="w-3.5 h-3.5 text-[var(--status-error)]" />
                       <span className="hidden sm:inline">Borrar</span>
                     </button>
                   </div>
@@ -1296,7 +1297,7 @@ export const CourseStudioPage: React.FC = () => {
 
             <form onSubmit={handleSaveCourseMetadata} className="space-y-4">
               <div>
-                <label className={`block text-xs font-semibold uppercase mb-1.5 ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
+                <label className="block text-xs font-semibold uppercase mb-1.5 text-[var(--text-secondary)]">
                   Título del Curso
                 </label>
                 <input
@@ -1310,17 +1311,13 @@ export const CourseStudioPage: React.FC = () => {
                     }
                   }}
                   placeholder="Ej. Programación en Python y Hacking Ético"
-                  className={`w-full px-4 py-2.5 rounded-xl border text-sm transition ${
-                    isLight
-                      ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-black/40'
-                      : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-white/30'
-                  }`}
+                  className="w-full px-4 py-2.5 rounded-xl openlms-input text-sm transition"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className={`block text-xs font-semibold uppercase mb-1.5 ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
+                  <label className="block text-xs font-semibold uppercase mb-1.5 text-[var(--text-secondary)]">
                     Enlace Permanente (Slug)
                   </label>
                   <input
@@ -1328,34 +1325,22 @@ export const CourseStudioPage: React.FC = () => {
                     required
                     value={courseSlug}
                     onChange={(e) => setCourseSlug(slugifyText(e.target.value))}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono transition ${
-                      isLight
-                        ? 'bg-white border-slate-300 text-[#1D1D1F] focus:border-black/40'
-                        : 'bg-white/[0.05] border-white/10 text-[#F5F5F7] focus:border-white/30'
-                    }`}
+                    className="w-full px-3.5 py-2.5 rounded-xl openlms-input text-xs font-mono transition"
                   />
                 </div>
 
                 <div>
-                  <label className={`block text-xs font-semibold uppercase mb-1.5 ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
+                  <label className="block text-xs font-semibold uppercase mb-1.5 text-[var(--text-secondary)]">
                     Área Temática
                   </label>
                   <select
                     required
                     value={courseAreaId}
                     onChange={(e) => setCourseAreaId(e.target.value)}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs transition ${
-                      isLight
-                        ? 'bg-white border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
-                        : 'bg-[#242526] border-white/10 text-white [color-scheme:dark]'
-                    }`}
+                    className="w-full px-3.5 py-2.5 rounded-xl openlms-input text-xs transition"
                   >
                     {areas.map((a) => (
-                      <option
-                        key={a.id}
-                        value={a.id}
-                        className={isLight ? 'bg-white text-slate-900 py-1.5' : 'bg-[#1E1F20] text-white py-1.5'}
-                      >
+                      <option key={a.id} value={a.id}>
                         {a.name}
                       </option>
                     ))}
@@ -1364,7 +1349,7 @@ export const CourseStudioPage: React.FC = () => {
               </div>
 
               <div>
-                <label className={`block text-xs font-semibold uppercase mb-1.5 ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
+                <label className="block text-xs font-semibold uppercase mb-1.5 text-[var(--text-secondary)]">
                   Descripción del Curso
                 </label>
                 <textarea
@@ -1373,24 +1358,18 @@ export const CourseStudioPage: React.FC = () => {
                   value={courseDescription}
                   onChange={(e) => setCourseDescription(e.target.value)}
                   placeholder="Objetivos de aprendizaje, temario y tecnologías..."
-                  className={`w-full p-3.5 rounded-xl border text-sm transition ${
-                    isLight
-                      ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-black/40'
-                      : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-white/30'
-                  }`}
+                  className="w-full p-3.5 rounded-xl openlms-input text-sm transition"
                 />
               </div>
 
               {/* Subida de Portada */}
-              <div className={`p-4 rounded-2xl border space-y-3 ${
-                isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.04] border-white/10'
-              }`}>
+              <div className="p-4 rounded-2xl openlms-surface-2 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className={`text-xs font-semibold ${isLight ? 'text-slate-800' : 'text-white'}`}>
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
                     Portada del Curso
                   </span>
                   {thumbnailUrl && (
-                    <span className="text-[11px] font-medium text-[#10B981] flex items-center gap-1.5">
+                    <span className="text-[11px] font-medium text-[var(--status-success)] flex items-center gap-1.5">
                       <AnimatedIcon name="exito-subida-archivo" className="w-4 h-4 shrink-0" />
                       <span>Imagen lista</span>
                     </span>
@@ -1402,7 +1381,7 @@ export const CourseStudioPage: React.FC = () => {
                     archivoId={thumbnailArchivoId}
                     fallbackUrl={thumbnailUrl}
                     placeholderText={courseTitle || 'Portada'}
-                    className="w-full h-36 rounded-xl object-cover border border-black/10 dark:border-white/10 shadow-sm"
+                    className="w-full h-36 rounded-xl object-cover border border-[var(--border-subtle)] shadow-sm"
                   />
                 )}
 
@@ -1441,9 +1420,9 @@ export const CourseStudioPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleUnpublishCourse(activeEditingCourse)}
-                        className="touch-target flex-1 py-2.5 px-3 rounded-full glass-action-btn hover:border-[#FF9F0A]/40 text-xs font-medium transition flex items-center justify-center gap-1.5"
+                        className="touch-target flex-1 py-2.5 px-3 rounded-full glass-action-btn hover:border-[var(--status-warning-border)] text-xs font-medium transition flex items-center justify-center gap-1.5"
                       >
-                        <EyeOff className="w-3.5 h-3.5 text-[#FF9F0A]" />
+                        <EyeOff className="w-3.5 h-3.5 text-[var(--status-warning)]" />
                         <span>Despublicar</span>
                       </button>
                     ) : (
@@ -1461,9 +1440,9 @@ export const CourseStudioPage: React.FC = () => {
                       type="button"
                       disabled={deletingCourse}
                       onClick={() => handleDeleteCourse(activeEditingCourse)}
-                      className="touch-target flex-1 py-2.5 px-3 rounded-full glass-action-btn text-xs font-medium text-[var(--text-secondary)] hover:text-[#FF453A] hover:border-[#FF453A]/40 transition flex items-center justify-center gap-1.5"
+                      className="touch-target flex-1 py-2.5 px-3 rounded-full glass-action-btn text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-error)] hover:border-[var(--status-error-border)] transition flex items-center justify-center gap-1.5"
                     >
-                      <Trash2 className="w-3.5 h-3.5 text-[#FF453A]" />
+                      <Trash2 className="w-3.5 h-3.5 text-[var(--status-error)]" />
                       <span>{deletingCourse ? 'Eliminando...' : 'Eliminar Curso'}</span>
                     </button>
                   </div>
@@ -1480,7 +1459,7 @@ export const CourseStudioPage: React.FC = () => {
                 <h3 className="text-lg font-bold text-[var(--text-primary)]">
                   Guarda primero los datos básicos del curso
                 </h3>
-                <p className={`text-xs max-w-md mx-auto ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
+                <p className="text-xs max-w-md mx-auto text-[var(--text-secondary)]">
                   Una vez creado el curso en estado Borrador, podrás estructurar sus secciones,
                   subir lecciones en video, diapositivas o artículos y activar la vista previa libre.
                 </p>
@@ -1561,17 +1540,13 @@ export const CourseStudioPage: React.FC = () => {
                                           setEditingSectionId(null);
                                         }
                                       }}
-                                      className={`flex-1 px-3 py-1.5 rounded-lg border text-xs font-semibold ${
-                                        isLight
-                                          ? 'bg-white border-slate-300 text-slate-900'
-                                          : 'bg-[#1E1F20] border-white/20 text-white'
-                                      }`}
+                                      className="flex-1 px-3 py-1.5 rounded-lg openlms-input text-xs font-semibold"
                                     />
                                     <button
                                       type="button"
                                       disabled={savingSection}
                                       onClick={() => handleUpdateSection(sec.id)}
-                                      className="p-1.5 rounded-lg bg-[#10B981] hover:bg-[#0ea572] text-white text-xs font-bold transition flex items-center justify-center"
+                                      className="p-1.5 rounded-lg apple-btn-primary text-xs font-bold transition flex items-center justify-center"
                                       title="Guardar nombre"
                                     >
                                       <Check className="w-3.5 h-3.5" />
@@ -1579,7 +1554,7 @@ export const CourseStudioPage: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={() => setEditingSectionId(null)}
-                                      className="p-1.5 rounded-lg bg-slate-500/20 hover:bg-slate-500/40 text-slate-400 hover:text-white text-xs font-bold transition flex items-center justify-center"
+                                      className="p-1.5 rounded-lg apple-btn-secondary text-xs font-bold transition flex items-center justify-center"
                                       title="Cancelar"
                                     >
                                       <X className="w-3.5 h-3.5" />
@@ -1590,21 +1565,11 @@ export const CourseStudioPage: React.FC = () => {
                                     <span className="text-xs font-semibold text-[var(--text-secondary)] shrink-0">
                                       Sección {idx + 1}:
                                     </span>
-                                    <span
-                                      className={`text-xs font-semibold truncate ${
-                                        isLight ? 'text-slate-800' : 'text-white'
-                                      }`}
-                                    >
+                                    <span className="text-xs font-semibold truncate text-[var(--text-primary)]">
                                       {sec.title}
                                     </span>
                                     {isSelected && (
-                                      <span
-                                        className={`text-[10px] px-2 py-0.5 rounded-full shrink-0 font-semibold border ${
-                                          isLight
-                                            ? 'bg-black/[0.06] text-[#1D1D1F] border-black/15'
-                                            : 'bg-white/15 text-[#F5F5F7] border-white/20'
-                                        }`}
-                                      >
+                                      <span className="text-[10px] px-2 py-0.5 rounded-full shrink-0 font-semibold border openlms-surface-2 text-[var(--text-primary)]">
                                         Activa
                                       </span>
                                     )}
@@ -1621,12 +1586,8 @@ export const CourseStudioPage: React.FC = () => {
                                       onClick={() => setSelectedSectionId(sec.id)}
                                       className={`px-2.5 py-1 rounded-full text-xs font-semibold transition ${
                                         isSelected
-                                          ? isLight
-                                            ? 'bg-[#1D1D1F] text-white'
-                                            : 'bg-[#F5F5F7] text-[#1D1D1F]'
-                                          : isLight
-                                          ? 'bg-black/[0.06] hover:bg-black/10 text-[#1D1D1F]'
-                                          : 'bg-white/10 hover:bg-white/20 text-white'
+                                          ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)]'
+                                          : 'glass-action-btn'
                                       }`}
                                       title="Seleccionar para agregar lecciones"
                                     >
@@ -1681,12 +1642,8 @@ export const CourseStudioPage: React.FC = () => {
                                             }
                                             className={`p-1.5 rounded-lg transition ${
                                               editingLessonId === les.id
-                                                ? isLight
-                                                  ? 'bg-[#1D1D1F] text-white'
-                                                  : 'bg-[#F5F5F7] text-[#1D1D1F]'
-                                                : isLight
-                                                ? 'hover:bg-slate-200 text-slate-600'
-                                                : 'hover:bg-white/10 text-slate-300 hover:text-white'
+                                                ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)]'
+                                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10'
                                             }`}
                                             title="Editar lección y gestionar adjuntos"
                                           >
@@ -1703,10 +1660,8 @@ export const CourseStudioPage: React.FC = () => {
                                             }
                                             className={`touch-target px-3 py-1.5 rounded-full border text-xs font-semibold transition flex items-center gap-1.5 ${
                                               les.is_free_preview
-                                                ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
-                                                : isLight
-                                                ? 'bg-black/[0.04] border-black/10 text-[#6E6E73]'
-                                                : 'bg-white/[0.06] border-white/10 text-[#A1A1AA]'
+                                                ? 'status-badge-success'
+                                                : 'glass-pill text-[var(--text-secondary)]'
                                             }`}
                                             title="Conmutar Preview Libre"
                                           >
@@ -1739,14 +1694,10 @@ export const CourseStudioPage: React.FC = () => {
                 </div>
 
                 {/* Creador / Editor de Lecciones Polimórficas — Apple Graphite & Titanium Glass */}
-                <div className="openlms-card rounded-3xl p-6 space-y-5">
+                <div className="openlms-card rounded-3xl p-4 sm:p-6 space-y-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <span
-                        className={`text-[11px] font-semibold tracking-wider uppercase ${
-                          isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'
-                        }`}
-                      >
+                      <span className="text-[11px] font-semibold tracking-wider uppercase text-[var(--text-secondary)]">
                         3. Editor de Lecciones
                       </span>
                       <h3 className="text-base sm:text-lg font-semibold tracking-tight text-[var(--text-primary)] mt-0.5">
@@ -1760,11 +1711,7 @@ export const CourseStudioPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={resetLessonForm}
-                        className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold transition ${
-                          isLight
-                            ? 'bg-black/[0.04] border-black/10 text-[#1D1D1F] hover:bg-black/[0.08]'
-                            : 'bg-white/[0.06] border-white/15 text-[#F5F5F7] hover:bg-white/[0.12]'
-                        }`}
+                        className="px-3.5 py-1.5 rounded-full apple-btn-secondary text-xs font-semibold transition"
                       >
                         Cancelar edición (Crear nueva)
                       </button>
@@ -1772,7 +1719,7 @@ export const CourseStudioPage: React.FC = () => {
                   </div>
 
                   {loadingLessonEdit && (
-                    <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-[var(--text-secondary)] animate-pulse">
+                    <div className="p-3.5 rounded-2xl openlms-surface-2 text-xs text-[var(--text-secondary)] animate-pulse">
                       Cargando contenido y archivos adjuntos de la lección seleccionada...
                     </div>
                   )}
@@ -1780,28 +1727,18 @@ export const CourseStudioPage: React.FC = () => {
                   <form onSubmit={handleSaveLesson} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className={`block text-xs font-semibold mb-1.5 ${isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'}`}>
+                        <label className="block text-xs font-semibold mb-1.5 text-[var(--text-secondary)]">
                           Sección destino
                         </label>
                         <select
                           required
                           value={selectedSectionId}
                           onChange={(e) => setSelectedSectionId(e.target.value)}
-                          className={`w-full px-3.5 py-2.5 rounded-xl border text-xs transition ${
-                            isLight
-                              ? 'bg-white border-black/15 text-[#1D1D1F] shadow-sm [color-scheme:light]'
-                              : 'bg-[#242526] border-white/10 text-white [color-scheme:dark]'
-                          }`}
+                          className="w-full px-3.5 py-2.5 rounded-xl openlms-input text-xs transition"
                         >
-                          <option value="" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
-                            Seleccionar sección...
-                          </option>
+                          <option value="">Seleccionar sección...</option>
                           {(activeEditingCourse?.sections || []).map((s) => (
-                            <option
-                              key={s.id}
-                              value={s.id}
-                              className={isLight ? 'bg-white text-slate-900 py-1.5' : 'bg-[#1E1F20] text-white py-1.5'}
-                            >
+                            <option key={s.id} value={s.id}>
                               {s.title}
                             </option>
                           ))}
@@ -1809,7 +1746,7 @@ export const CourseStudioPage: React.FC = () => {
                       </div>
 
                       <div>
-                        <label className={`block text-xs font-semibold mb-1.5 ${isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'}`}>
+                        <label className="block text-xs font-semibold mb-1.5 text-[var(--text-secondary)]">
                           Título de la lección
                         </label>
                         <input
@@ -1818,34 +1755,20 @@ export const CourseStudioPage: React.FC = () => {
                           value={lessonTitle}
                           onChange={(e) => setLessonTitle(e.target.value)}
                           placeholder="Ej. 1.1 Configuración de Firewall Zero Trust"
-                          className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition ${
-                            isLight
-                              ? 'bg-white border-black/15 text-[#1D1D1F] placeholder-[#86868B] focus:border-black/40'
-                              : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-white/30'
-                          }`}
+                          className="w-full px-3.5 py-2.5 rounded-xl openlms-input text-sm transition"
                         />
                       </div>
                     </div>
 
                     {/* Segmented Control estilo Apple Graphite & Titanium Glass */}
-                    <div
-                      className={`p-1 rounded-2xl border grid grid-cols-3 gap-1 ${
-                        isLight
-                          ? 'bg-black/[0.05] border-black/[0.08]'
-                          : 'bg-white/[0.05] border-white/[0.1]'
-                      }`}
-                    >
+                    <div className="p-1 rounded-2xl openlms-surface-2 grid grid-cols-3 gap-1">
                       <button
                         type="button"
                         onClick={() => setLessonType('video')}
                         className={`touch-target py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                           lessonType === 'video'
-                            ? isLight
-                              ? 'bg-[#1D1D1F] text-white shadow-sm'
-                              : 'bg-[#F5F5F7] text-[#1D1D1F] shadow-sm'
-                            : isLight
-                            ? 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                            : 'text-[#A1A1AA] hover:text-white'
+                            ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         <MonitorPlay className="w-4 h-4" />
@@ -1857,12 +1780,8 @@ export const CourseStudioPage: React.FC = () => {
                         onClick={() => setLessonType('presentation')}
                         className={`touch-target py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                           lessonType === 'presentation'
-                            ? isLight
-                              ? 'bg-[#1D1D1F] text-white shadow-sm'
-                              : 'bg-[#F5F5F7] text-[#1D1D1F] shadow-sm'
-                            : isLight
-                            ? 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                            : 'text-[#A1A1AA] hover:text-white'
+                            ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         <Presentation className="w-4 h-4" />
@@ -1874,12 +1793,8 @@ export const CourseStudioPage: React.FC = () => {
                         onClick={() => setLessonType('article')}
                         className={`touch-target py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                           lessonType === 'article'
-                            ? isLight
-                              ? 'bg-[#1D1D1F] text-white shadow-sm'
-                              : 'bg-[#F5F5F7] text-[#1D1D1F] shadow-sm'
-                            : isLight
-                            ? 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                            : 'text-[#A1A1AA] hover:text-white'
+                            ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         <FileText className="w-4 h-4" />
@@ -1889,13 +1804,7 @@ export const CourseStudioPage: React.FC = () => {
 
                     {/* Campos condicionales según lesson_type */}
                     {(lessonType === 'video' || lessonType === 'presentation') && (
-                      <div
-                        className={`p-4 rounded-2xl border space-y-3 ${
-                          isLight
-                            ? 'bg-black/[0.02] border-black/[0.08]'
-                            : 'bg-white/[0.04] border-white/10'
-                        }`}
-                      >
+                      <div className="p-4 rounded-2xl openlms-surface-2 space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                           <label className="block text-xs font-semibold uppercase text-[var(--text-secondary)]">
                             URL del Recurso o Subida de Archivo Multimedia
@@ -1915,11 +1824,7 @@ export const CourseStudioPage: React.FC = () => {
                               ? 'Pega enlace de YouTube (watch/shorts/youtu.be), Vimeo o sube un archivo'
                               : 'https://... o sube un archivo desde tu equipo'
                           }
-                          className={`w-full px-3.5 py-2.5 rounded-xl border text-xs transition ${
-                            isLight
-                              ? 'bg-white border-black/15 text-[#1D1D1F] placeholder-[#86868B] focus:border-black/40'
-                              : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-white/30'
-                          }`}
+                          className="w-full px-3.5 py-2.5 rounded-xl openlms-input text-xs transition"
                         />
 
                         {/* Indicador inteligente de tipo de streaming */}
@@ -1927,16 +1832,16 @@ export const CourseStudioPage: React.FC = () => {
                           const embed = getStreamingEmbedUrl(lessonContentUrl);
                           if (embed?.type === 'youtube') {
                             return (
-                              <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/25 flex items-center gap-2 text-xs text-red-400 font-medium">
-                                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                              <div className="p-2.5 rounded-xl status-badge-error flex items-center gap-2 text-xs font-medium">
+                                <span className="w-2 h-2 rounded-full bg-[var(--status-error)] animate-pulse" />
                                 <span>Enlace de YouTube verificado: se reproducirá mediante el reproductor embebido oficial.</span>
                               </div>
                             );
                           }
                           if (embed?.type === 'vimeo') {
                             return (
-                              <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/25 flex items-center gap-2 text-xs text-sky-400 font-medium">
-                                <span className="w-2 h-2 rounded-full bg-sky-500 animate-pulse" />
+                              <div className="p-2.5 rounded-xl glass-pill flex items-center gap-2 text-xs text-[var(--text-primary)] font-medium">
+                                <span className="w-2 h-2 rounded-full bg-[var(--status-success)] animate-pulse" />
                                 <span>Enlace de Vimeo verificado: se reproducirá mediante el reproductor embebido oficial.</span>
                               </div>
                             );
@@ -1948,16 +1853,16 @@ export const CourseStudioPage: React.FC = () => {
                             lessonContentUrl.includes('/descargar-archivo')
                           ) {
                             return (
-                              <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2 text-xs text-emerald-500 font-medium">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                              <div className="p-2.5 rounded-xl status-badge-success flex items-center gap-2 text-xs font-medium">
+                                <span className="w-2 h-2 rounded-full bg-[var(--status-success)]" />
                                 <span>Archivo multimedia verificado (almacenamiento local BYTEA / IndexedDB).</span>
                               </div>
                             );
                           }
                           if (lessonContentUrl.includes('supabase.co/storage')) {
                             return (
-                              <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2 text-xs text-emerald-500 font-medium">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                              <div className="p-2.5 rounded-xl status-badge-success flex items-center gap-2 text-xs font-medium">
+                                <span className="w-2 h-2 rounded-full bg-[var(--status-success)]" />
                                 <span>Video alojado en Supabase Storage (streaming directo por HTTP).</span>
                               </div>
                             );
@@ -1996,7 +1901,7 @@ export const CourseStudioPage: React.FC = () => {
                                 pendingMediaFile &&
                                 executeLessonMediaUpload(pendingMediaFile)
                               }
-                              className="touch-target px-3.5 py-2 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/50 text-xs font-semibold text-[#F59E0B] flex items-center gap-1.5"
+                              className="touch-target px-3.5 py-2 rounded-full status-badge-warning text-xs font-semibold flex items-center gap-1.5"
                             >
                               <RefreshCw className="w-3.5 h-3.5" />
                               <span>Reintentar subida</span>
@@ -2007,7 +1912,7 @@ export const CourseStudioPage: React.FC = () => {
                         {uploadingMedia && (
                           <div className="h-2 w-full rounded-full bg-black/15 dark:bg-white/10 overflow-hidden">
                             <div
-                              className="h-full bg-[#1D1D1F] dark:bg-[#F5F5F7] transition-all"
+                              className="h-full bg-[var(--cta-bg)] transition-all"
                               style={{ width: `${mediaUploadProgress}%` }}
                             />
                           </div>
@@ -2018,20 +1923,10 @@ export const CourseStudioPage: React.FC = () => {
                     {/* Contenido y notas de la lección */}
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <label
-                          className={`text-xs font-semibold ${
-                            isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'
-                          }`}
-                        >
+                        <label className="text-xs font-semibold text-[var(--text-secondary)]">
                           Contenido y notas de la lección
                         </label>
-                        <label
-                          className={`px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition ${
-                            isLight
-                              ? 'bg-white border-black/15 text-[#1D1D1F] hover:bg-black/[0.04]'
-                              : 'bg-white/[0.06] border-white/15 text-[#F5F5F7] hover:bg-white/[0.12]'
-                          }`}
-                        >
+                        <label className="px-3 py-1.5 rounded-full apple-btn-secondary text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition">
                           <ImageIcon className="w-3.5 h-3.5" />
                           <span>+ Adjuntar imagen de artículo</span>
                           <input
@@ -2048,11 +1943,7 @@ export const CourseStudioPage: React.FC = () => {
                         value={lessonMarkdown}
                         onChange={(e) => setLessonMarkdown(e.target.value)}
                         placeholder="Escribe explicaciones detalladas, resumen de la clase, pasos prácticos o bloques de código..."
-                        className={`w-full p-3.5 rounded-2xl border text-xs sm:text-sm transition ${
-                          isLight
-                            ? 'bg-white border-black/15 text-[#1D1D1F] placeholder-[#86868B] focus:border-black/40'
-                            : 'bg-white/[0.04] border-white/10 text-white placeholder-white/30 focus:border-white/30'
-                        }`}
+                        className="w-full p-3.5 rounded-2xl openlms-input text-xs sm:text-sm transition"
                       />
 
                       {lessonBinaryImages.length > 0 && (
@@ -2060,7 +1951,7 @@ export const CourseStudioPage: React.FC = () => {
                           {lessonBinaryImages.map((img, i) => (
                             <span
                               key={i}
-                              className="px-2.5 py-1 rounded-lg bg-[#10B981]/15 border border-[#10B981]/40 text-[11px] font-medium text-[#10B981]"
+                              className="px-2.5 py-1 rounded-lg status-badge-success text-[11px] font-medium"
                             >
                               Imagen #{i + 1}: {img.caption}
                             </span>
@@ -2073,12 +1964,8 @@ export const CourseStudioPage: React.FC = () => {
                     <div
                       className={`p-4 sm:p-5 rounded-2xl border space-y-4 transition ${
                         isDraggingAttachments
-                          ? isLight
-                            ? 'bg-black/[0.06] border-[#1D1D1F]'
-                            : 'bg-white/[0.09] border-[#F5F5F7]/60'
-                          : isLight
-                          ? 'bg-black/[0.02] border-black/[0.08]'
-                          : 'bg-white/[0.03] border-white/[0.1]'
+                          ? 'bg-[var(--bg-surface-2)] border-[var(--border-strong)]'
+                          : 'openlms-surface-2'
                       }`}
                       onDragOver={(e) => {
                         e.preventDefault();
@@ -2095,13 +1982,7 @@ export const CourseStudioPage: React.FC = () => {
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5">
-                          <div
-                            className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                              isLight
-                                ? 'bg-black/[0.06] text-[#1D1D1F]'
-                                : 'bg-white/[0.08] text-[#F5F5F7]'
-                            }`}
-                          >
+                          <div className="w-8 h-8 rounded-xl glass-pill flex items-center justify-center text-[var(--text-primary)]">
                             <Paperclip className="w-4 h-4" />
                           </div>
                           <div>
@@ -2114,13 +1995,7 @@ export const CourseStudioPage: React.FC = () => {
                           </div>
                         </div>
 
-                        <label
-                          className={`touch-target px-4 py-2 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-2 transition shrink-0 ${
-                            isLight
-                              ? 'bg-[#1D1D1F] hover:bg-black text-white'
-                              : 'bg-[#F5F5F7] hover:bg-white text-[#1D1D1F]'
-                          }`}
-                        >
+                        <label className="touch-target px-4 py-2 rounded-full apple-btn-primary text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-2 transition shrink-0">
                           <UploadCloud className="w-4 h-4" />
                           <span>+ Agregar Archivos (PDF, PPT, Word, Video, Excel, ZIP)</span>
                           <input
@@ -2139,13 +2014,7 @@ export const CourseStudioPage: React.FC = () => {
                       </div>
 
                       {lessonAttachmentsQueue.length === 0 ? (
-                        <div
-                          className={`py-5 px-4 rounded-xl border border-dashed text-center text-xs ${
-                            isLight
-                              ? 'border-black/15 text-[#6E6E73]'
-                              : 'border-white/15 text-[#A1A1AA]'
-                          }`}
-                        >
+                        <div className="py-5 px-4 rounded-xl border border-dashed border-[var(--border-strong)] text-center text-xs text-[var(--text-secondary)]">
                           Aún no has adjuntado archivos complementarios a esta lección. Puedes subir varios a la vez (ej. PDF + .pptx + .docx + .zip).
                         </div>
                       ) : (
@@ -2159,11 +2028,7 @@ export const CourseStudioPage: React.FC = () => {
                             return (
                               <div
                                 key={att.localKey}
-                                className={`p-3 rounded-xl border space-y-2 ${
-                                  isLight
-                                    ? 'bg-white border-black/[0.08]'
-                                    : 'bg-white/[0.04] border-white/[0.08]'
-                                }`}
+                                className="p-3 rounded-xl openlms-surface-1 space-y-2"
                               >
                                 <div className="flex items-center justify-between gap-3">
                                   <div className="flex items-center gap-2.5 min-w-0">
@@ -2191,12 +2056,12 @@ export const CourseStudioPage: React.FC = () => {
                                           </span>
                                         )}
                                         {att.status === 'saved' && (
-                                          <span className="text-[11px] font-medium text-[#30D158]">
+                                          <span className="text-[11px] font-medium text-[var(--status-success)]">
                                             Guardado en Supabase Storage
                                           </span>
                                         )}
                                         {att.status === 'uploaded' && (
-                                          <span className="text-[11px] font-medium text-[#30D158]">
+                                          <span className="text-[11px] font-medium text-[var(--status-success)]">
                                             Listo para vincular al guardar lección
                                           </span>
                                         )}
@@ -2209,7 +2074,7 @@ export const CourseStudioPage: React.FC = () => {
                                       <button
                                         type="button"
                                         onClick={() => handleRetryAttachment(att)}
-                                        className="px-2.5 py-1.5 rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[11px] font-semibold text-[#F59E0B] inline-flex items-center gap-1"
+                                        className="px-2.5 py-1.5 rounded-lg status-badge-warning text-[11px] font-semibold inline-flex items-center gap-1"
                                       >
                                         <RefreshCw className="w-3 h-3" />
                                         <span>Reintentar</span>
@@ -2219,7 +2084,7 @@ export const CourseStudioPage: React.FC = () => {
                                       type="button"
                                       disabled={att.status === 'uploading'}
                                       onClick={() => handleRemoveAttachment(att)}
-                                      className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/15 transition disabled:opacity-40"
+                                      className="p-1.5 rounded-lg text-[var(--status-error)] hover:bg-[var(--status-error-bg)] transition disabled:opacity-40"
                                       title="Eliminar archivo adjunto"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -2230,14 +2095,14 @@ export const CourseStudioPage: React.FC = () => {
                                 {att.status === 'uploading' && (
                                   <div className="h-1.5 w-full rounded-full bg-black/20 dark:bg-white/10 overflow-hidden">
                                     <div
-                                      className="h-full bg-[#30D158] transition-all duration-200"
+                                      className="h-full bg-[var(--status-success)] transition-all duration-200"
                                       style={{ width: `${att.progress}%` }}
                                     />
                                   </div>
                                 )}
 
                                 {att.status === 'error' && att.error && (
-                                  <p className="text-[11px] text-red-400">{att.error}</p>
+                                  <p className="text-[11px] text-[var(--status-error)]">{att.error}</p>
                                 )}
                               </div>
                             );
@@ -2258,9 +2123,7 @@ export const CourseStudioPage: React.FC = () => {
                           onChange={(e) =>
                             setLessonDurationSec(Number(e.target.value))
                           }
-                          className={`w-full px-3.5 py-2 rounded-xl border text-sm tabular-nums transition ${
-                            isLight ? 'bg-white border-slate-300 text-slate-900' : 'bg-white/[0.05] border-white/10 text-white'
-                          }`}
+                          className="w-full px-3.5 py-2 rounded-xl openlms-input text-sm tabular-nums transition"
                         />
                       </div>
 
@@ -2271,10 +2134,8 @@ export const CourseStudioPage: React.FC = () => {
                           onClick={() => setLessonIsFreePreview((p) => !p)}
                           className={`touch-target w-full py-2.5 px-4 rounded-xl border text-xs font-bold flex items-center justify-between transition ${
                             lessonIsFreePreview
-                              ? 'bg-[#10B981]/20 border-[#10B981] text-[#10B981]'
-                              : isLight
-                              ? 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
-                              : 'bg-white/[0.05] border-white/10 text-[#94A3B8] hover:text-white'
+                              ? 'status-badge-success'
+                              : 'openlms-input text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                           }`}
                         >
                           <span>Habilitar Preview Libre (Demo Público)</span>
@@ -2287,8 +2148,8 @@ export const CourseStudioPage: React.FC = () => {
                       <div
                         className={`p-3.5 rounded-2xl border text-xs sm:text-sm flex items-center justify-between gap-3 ${
                           feedback.type === 'success'
-                            ? 'bg-[#10B981]/15 border-[#10B981] text-[#10B981]'
-                            : 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]'
+                            ? 'status-badge-success'
+                            : 'status-badge-error'
                         }`}
                       >
                         <span className="font-semibold">{feedback.text}</span>
@@ -2347,21 +2208,11 @@ export const CourseStudioPage: React.FC = () => {
                 <select
                   value={rp03CourseId}
                   onChange={(e) => setRp03CourseId(e.target.value)}
-                  className={`px-3 py-2 rounded-xl text-xs transition ${
-                    isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
-                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
-                  }`}
+                  className="px-3 py-2 rounded-xl openlms-input text-xs transition"
                 >
-                  <option value="all" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
-                    Todos mis cursos
-                  </option>
+                  <option value="all">Todos mis cursos</option>
                   {(studioCourses || []).map((c) => (
-                    <option
-                      key={c.id}
-                      value={c.id}
-                      className={isLight ? 'bg-white text-slate-900 py-1' : 'bg-[#1E1F20] text-white py-1'}
-                    >
+                    <option key={c.id} value={c.id}>
                       {c.title}
                     </option>
                   ))}
@@ -2371,22 +2222,14 @@ export const CourseStudioPage: React.FC = () => {
                   type="date"
                   value={rp03FromDate}
                   onChange={(e) => setRp03FromDate(e.target.value)}
-                  className={`px-3 py-2 rounded-xl text-xs transition ${
-                    isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
-                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
-                  }`}
+                  className="px-3 py-2 rounded-xl openlms-input text-xs transition"
                   title="Fecha desde"
                 />
                 <input
                   type="date"
                   value={rp03ToDate}
                   onChange={(e) => setRp03ToDate(e.target.value)}
-                  className={`px-3 py-2 rounded-xl text-xs transition ${
-                    isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
-                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
-                  }`}
+                  className="px-3 py-2 rounded-xl openlms-input text-xs transition"
                   title="Fecha hasta"
                 />
 
@@ -2412,7 +2255,7 @@ export const CourseStudioPage: React.FC = () => {
                       fileName: 'OpenLMS_RP03_Inscritos_Por_Curso.xlsx',
                     })
                   }
-                  className="touch-target px-4 py-2 rounded-full bg-[#10B981] hover:bg-[#059669] text-white text-xs font-semibold flex items-center gap-1.5 transition"
+                  className="touch-target px-4 py-2 rounded-full apple-btn-secondary text-xs font-semibold flex items-center gap-1.5 transition"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
                   <span>Excel (.xlsx)</span>
@@ -2512,41 +2355,21 @@ export const CourseStudioPage: React.FC = () => {
                   onChange={(e) =>
                     setRp04Status(e.target.value as 'all' | 'published' | 'draft')
                   }
-                  className={`px-3 py-2 rounded-xl text-xs transition ${
-                    isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
-                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
-                  }`}
+                  className="px-3 py-2 rounded-xl openlms-input text-xs transition"
                 >
-                  <option value="all" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
-                    Todos los estados
-                  </option>
-                  <option value="published" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
-                    Publicados
-                  </option>
-                  <option value="draft" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
-                    En Borrador
-                  </option>
+                  <option value="all">Todos los estados</option>
+                  <option value="published">Publicados</option>
+                  <option value="draft">En Borrador</option>
                 </select>
 
                 <select
                   value={rp04Area}
                   onChange={(e) => setRp04Area(e.target.value)}
-                  className={`px-3 py-2 rounded-xl text-xs transition ${
-                    isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
-                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
-                  }`}
+                  className="px-3 py-2 rounded-xl openlms-input text-xs transition"
                 >
-                  <option value="all" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
-                    Todas las áreas
-                  </option>
+                  <option value="all">Todas las áreas</option>
                   {areas.map((a) => (
-                    <option
-                      key={a.id}
-                      value={a.name}
-                      className={isLight ? 'bg-white text-slate-900 py-1' : 'bg-[#1E1F20] text-white py-1'}
-                    >
+                    <option key={a.id} value={a.name}>
                       {a.name}
                     </option>
                   ))}
@@ -2576,7 +2399,7 @@ export const CourseStudioPage: React.FC = () => {
                       fileName: 'OpenLMS_RP04_Estado_Mis_Cursos.xlsx',
                     })
                   }
-                  className="touch-target px-4 py-2 rounded-full bg-[#10B981] hover:bg-[#059669] text-white text-xs font-semibold flex items-center gap-1.5 transition"
+                  className="touch-target px-4 py-2 rounded-full apple-btn-secondary text-xs font-semibold flex items-center gap-1.5 transition"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
                   <span>Excel (.xlsx)</span>
@@ -2644,8 +2467,8 @@ export const CourseStudioPage: React.FC = () => {
                           <span
                             className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                               r.is_published
-                                ? 'bg-[#10B981]/20 text-[#10B981]'
-                                : 'bg-[#F59E0B]/20 text-[#F59E0B]'
+                                ? 'status-badge-success'
+                                : 'status-badge-warning'
                             }`}
                           >
                             {r.is_published ? 'Publicado' : 'Borrador'}
@@ -2668,9 +2491,9 @@ export const CourseStudioPage: React.FC = () => {
 
           {/* REPORTE RP05 — AUDITORÍA DE ACCESOS DENEGADOS 401/403 (vw_rp05_access_audit_logs) */}
           <div className="openlms-card rounded-3xl p-6 sm:p-8 space-y-5">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-black/10 dark:border-white/10 pb-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
               <div>
-                <span className="text-xs font-semibold tracking-wider text-[#EF4444] uppercase">
+                <span className="text-xs font-semibold tracking-wider text-[var(--status-error)] uppercase">
                   AUDITORÍA DE ACCESOS
                 </span>
                 <h2 className="text-xl font-bold text-[var(--text-primary)] mt-0.5">
@@ -2687,21 +2510,11 @@ export const CourseStudioPage: React.FC = () => {
                   onChange={(e) =>
                     setRp05HttpStatus(e.target.value as 'all' | '401' | '403')
                   }
-                  className={`px-3 py-2 rounded-xl text-xs transition ${
-                    isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
-                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
-                  }`}
+                  className="px-3 py-2 rounded-xl openlms-input text-xs transition"
                 >
-                  <option value="all" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
-                    401 y 403 (Todos)
-                  </option>
-                  <option value="401" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
-                    HTTP 401 Unauthorized
-                  </option>
-                  <option value="403" className={isLight ? 'bg-white text-slate-900' : 'bg-[#1E1F20] text-white'}>
-                    HTTP 403 Forbidden
-                  </option>
+                  <option value="all">401 y 403 (Todos)</option>
+                  <option value="401">HTTP 401 Unauthorized</option>
+                  <option value="403">HTTP 403 Forbidden</option>
                 </select>
 
                 <input
@@ -2709,22 +2522,14 @@ export const CourseStudioPage: React.FC = () => {
                   value={rp05EndpointQuery}
                   onChange={(e) => setRp05EndpointQuery(e.target.value)}
                   placeholder="Filtrar endpoint (/studio, /auth)..."
-                  className={`px-3 py-2 rounded-xl text-xs transition ${
-                    isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 placeholder-slate-400 shadow-sm'
-                      : 'bg-[#242526] border border-white/10 text-white placeholder-white/40'
-                  }`}
+                  className="px-3 py-2 rounded-xl openlms-input text-xs transition"
                 />
 
                 <input
                   type="date"
                   value={rp05FromDate}
                   onChange={(e) => setRp05FromDate(e.target.value)}
-                  className={`px-3 py-2 rounded-xl text-xs transition ${
-                    isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
-                      : 'bg-[#242526] border border-white/10 text-white [color-scheme:dark]'
-                  }`}
+                  className="px-3 py-2 rounded-xl openlms-input text-xs transition"
                 />
 
                 <button
@@ -2786,8 +2591,8 @@ export const CourseStudioPage: React.FC = () => {
                           <span
                             className={`px-2 py-0.5 rounded font-mono text-xs font-bold ${
                               r.http_status === 401
-                                ? 'bg-[#F59E0B]/20 text-[#F59E0B]'
-                                : 'bg-[#EF4444]/20 text-[#EF4444]'
+                                ? 'status-badge-warning'
+                                : 'status-badge-error'
                             }`}
                           >
                             {r.http_status}

@@ -31,55 +31,25 @@ function getFileExtension(fileName: string): string {
 
 export function getAttachmentCategoryMeta(category: LessonAttachmentCategory, fileName = '') {
   const ext = getFileExtension(fileName).toUpperCase();
+  const neutralBadge =
+    'bg-[var(--bg-surface-2)] text-[var(--text-primary)] border-[var(--border-subtle)]';
   switch (category) {
     case 'video':
-      return {
-        label: ext || 'VIDEO',
-        Icon: Film,
-        badgeClass: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-200 border-zinc-500/30',
-      };
+      return { label: ext || 'VIDEO', Icon: Film, badgeClass: neutralBadge };
     case 'pdf':
-      return {
-        label: 'PDF',
-        Icon: FileText,
-        badgeClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
-      };
+      return { label: 'PDF', Icon: FileText, badgeClass: 'status-badge-error' };
     case 'presentation':
-      return {
-        label: ext || 'PPT',
-        Icon: Presentation,
-        badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30',
-      };
+      return { label: ext || 'PPT', Icon: Presentation, badgeClass: 'status-badge-warning' };
     case 'document':
-      return {
-        label: ext || 'DOC',
-        Icon: FileText,
-        badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30',
-      };
+      return { label: ext || 'DOC', Icon: FileText, badgeClass: neutralBadge };
     case 'spreadsheet':
-      return {
-        label: ext || 'XLSX',
-        Icon: FileSpreadsheet,
-        badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
-      };
+      return { label: ext || 'XLSX', Icon: FileSpreadsheet, badgeClass: 'status-badge-success' };
     case 'archive':
-      return {
-        label: ext || 'ZIP',
-        Icon: FileArchive,
-        badgeClass: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/35',
-      };
+      return { label: ext || 'ZIP', Icon: FileArchive, badgeClass: neutralBadge };
     case 'image':
-      return {
-        label: ext || 'IMG',
-        Icon: ImageIcon,
-        badgeClass: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30',
-      };
+      return { label: ext || 'IMG', Icon: ImageIcon, badgeClass: neutralBadge };
     default:
-      return {
-        label: ext || 'ARCHIVO',
-        Icon: Paperclip,
-        badgeClass: 'bg-black/5 dark:bg-white/10 text-zinc-700 dark:text-zinc-300 border-black/10 dark:border-white/15',
-      };
+      return { label: ext || 'ARCHIVO', Icon: Paperclip, badgeClass: neutralBadge };
   }
 }
 
@@ -170,10 +140,10 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
             title={att.file_name}
             className="w-full h-[68vh] rounded-2xl border border-white/10 bg-white"
           />
-          <p className="text-xs text-[#A1A1AA] text-center">
+          <p className="text-xs text-[var(--text-secondary)] text-center">
             Si tu navegador bloquea el visor PDF integrado, usa el botón{' '}
-            <strong className="text-white">Descargar</strong> o{' '}
-            <strong className="text-white">Abrir en pestaña nueva</strong>.
+            <strong className="text-[var(--text-primary)]">Descargar</strong> o{' '}
+            <strong className="text-[var(--text-primary)]">Abrir en pestaña nueva</strong>.
           </p>
         </div>
       );
@@ -188,9 +158,9 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
           <iframe
             src={officeEmbedUrl}
             title={att.file_name}
-            className="w-full h-[68vh] rounded-2xl border border-white/10 bg-white"
+            className="w-full h-[68vh] rounded-2xl border border-[var(--border-subtle)] bg-white"
           />
-          <p className="text-xs text-[#A1A1AA] text-center">
+          <p className="text-xs text-[var(--text-secondary)] text-center">
             Vista previa generada con Microsoft Office Web Viewer. Si tarda en cargar o deseas editarlo localmente, descárgalo directamente.
           </p>
         </div>
@@ -201,7 +171,7 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
       <iframe
         src={att.file_url}
         title={att.file_name}
-        className="w-full h-[62vh] rounded-2xl border border-white/10 bg-white"
+        className="w-full h-[62vh] rounded-2xl border border-[var(--border-subtle)] bg-white"
       />
     );
   };
@@ -209,38 +179,20 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
   return (
     <>
       <div
-        className={`rounded-2xl border transition ${
+        className={`rounded-2xl glass-card transition ${
           compact ? 'p-4 space-y-3' : 'p-5 sm:p-6 space-y-4'
-        } ${
-          isLight
-            ? 'bg-white/80 border-black/[0.08] shadow-sm'
-            : 'bg-white/[0.04] border-white/[0.1] backdrop-blur-xl'
         }`}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div
-              className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                isLight
-                  ? 'bg-black/[0.06] text-[#1D1D1F]'
-                  : 'bg-white/[0.08] text-[#F5F5F7]'
-              }`}
-            >
+            <div className="w-8 h-8 rounded-xl glass-pill flex items-center justify-center text-[var(--text-primary)]">
               <Paperclip className="w-4 h-4" />
             </div>
             <div>
-              <h3
-                className={`text-sm font-semibold tracking-tight ${
-                  isLight ? 'text-[#1D1D1F]' : 'text-[#F5F5F7]'
-                }`}
-              >
+              <h3 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
                 Materiales y Recursos de la Lección ({list.length})
               </h3>
-              <p
-                className={`text-xs ${
-                  isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'
-                }`}
-              >
+              <p className="text-xs text-[var(--text-secondary)]">
                 Archivos complementarios listos para previsualizar o descargar
               </p>
             </div>
@@ -255,11 +207,7 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
             return (
               <div
                 key={att.id}
-                className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
-                  isLight
-                    ? 'bg-black/[0.02] border-black/[0.06] hover:bg-black/[0.04]'
-                    : 'bg-white/[0.03] border-white/[0.08] hover:bg-white/[0.06]'
-                }`}
+                className="p-3 sm:p-3.5 rounded-2xl openlms-surface-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
@@ -269,9 +217,7 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p
-                      className={`text-xs sm:text-sm font-semibold truncate ${
-                        isLight ? 'text-[#1D1D1F]' : 'text-[#F5F5F7]'
-                      }`}
+                      className="text-xs sm:text-sm font-semibold truncate text-[var(--text-primary)]"
                       title={att.file_name}
                     >
                       {att.file_name}
@@ -282,11 +228,7 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
                       >
                         {meta.label}
                       </span>
-                      <span
-                        className={`text-[11px] ${
-                          isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'
-                        }`}
-                      >
+                      <span className="text-[11px] text-[var(--text-secondary)]">
                         {formatFileSizeBytes(att.file_size_bytes)}
                       </span>
                     </div>
@@ -298,11 +240,7 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => setPreviewItem(att)}
-                      className={`touch-target px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition ${
-                        isLight
-                          ? 'bg-[#1D1D1F] text-white hover:bg-black'
-                          : 'bg-[#F5F5F7] text-[#1D1D1F] hover:bg-white'
-                      }`}
+                      className="touch-target px-3.5 py-2 rounded-full apple-btn-primary text-xs font-semibold flex items-center gap-1.5 transition"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>Ver / Abrir</span>
@@ -313,11 +251,7 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
                     type="button"
                     disabled={downloadingId === att.id}
                     onClick={() => handleDownload(att)}
-                    className={`touch-target px-3.5 py-2 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-50 ${
-                      isLight
-                        ? 'bg-white border-black/15 text-[#1D1D1F] hover:bg-black/[0.04]'
-                        : 'bg-white/[0.06] border-white/15 text-[#F5F5F7] hover:bg-white/[0.12]'
-                    }`}
+                    className="touch-target px-3.5 py-2 rounded-full apple-btn-secondary text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-50"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>
@@ -340,16 +274,16 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
           onClick={() => setPreviewItem(null)}
         >
           <div
-            className="w-[96vw] h-[88dvh] sm:h-auto sm:max-h-[92dvh] max-w-5xl rounded-2xl sm:rounded-3xl bg-[#18191C] border border-white/15 shadow-2xl overflow-hidden flex flex-col"
+            className="w-[96vw] h-[88dvh] sm:h-auto sm:max-h-[92dvh] max-w-5xl rounded-2xl sm:rounded-3xl openlms-surface-1 border border-[var(--border-strong)] shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-white/10 flex items-center justify-between gap-2 sm:gap-4 bg-white/[0.03] shrink-0">
+            <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 sm:gap-4 bg-[var(--bg-surface-2)] shrink-0">
               <div className="min-w-0">
-                <p className="text-[11px] sm:text-xs font-medium text-[#A1A1AA] truncate">
+                <p className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] truncate">
                   Vista previa de recurso adjunto ·{' '}
                   {formatFileSizeBytes(previewItem.file_size_bytes)}
                 </p>
-                <h4 className="text-xs sm:text-base font-semibold text-[#F5F5F7] truncate">
+                <h4 className="text-xs sm:text-base font-semibold text-[var(--text-primary)] truncate">
                   {previewItem.file_name}
                 </h4>
               </div>
@@ -358,7 +292,7 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
                   href={previewItem.file_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="touch-target px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-semibold text-[#F5F5F7] inline-flex items-center justify-center gap-1.5 transition"
+                  className="touch-target px-2.5 sm:px-3 py-1.5 rounded-full apple-btn-secondary text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
                   aria-label="Abrir en pestaña"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -367,7 +301,7 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => handleDownload(previewItem)}
-                  className="touch-target px-3 sm:px-3.5 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-white text-xs font-semibold text-[#1D1D1F] inline-flex items-center justify-center gap-1.5 transition"
+                  className="touch-target px-3 sm:px-3.5 py-1.5 rounded-full apple-btn-primary text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span className="hidden min-[380px]:inline">Descargar</span>
@@ -375,7 +309,7 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setPreviewItem(null)}
-                  className="touch-target p-2 rounded-full text-[#A1A1AA] hover:text-white hover:bg-white/10 transition flex items-center justify-center"
+                  className="touch-target p-2 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition flex items-center justify-center"
                   aria-label="Cerrar vista previa"
                 >
                   <X className="w-5 h-5" />

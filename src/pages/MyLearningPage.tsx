@@ -289,13 +289,13 @@ export const MyLearningPage: React.FC = () => {
             <span className="text-[10px] sm:text-xs font-medium text-[var(--text-secondary)] truncate block">En Curso</span>
           </div>
           <div className="p-2.5 sm:p-4 rounded-2xl text-center glass-pill shadow-sm min-w-0">
-            <span className="text-lg sm:text-2xl font-bold tracking-tight text-[#32D74B] block tabular-nums">
+            <span className="text-lg sm:text-2xl font-bold tracking-tight text-[var(--status-success)] block tabular-nums">
               {completedEnrollments.length}
             </span>
             <span className="text-[10px] sm:text-xs font-medium text-[var(--text-secondary)] truncate block">Completados</span>
           </div>
           <div className="p-2.5 sm:p-4 rounded-2xl text-center glass-pill shadow-sm min-w-0">
-            <span className="text-lg sm:text-2xl font-bold tracking-tight text-rose-500 block tabular-nums">
+            <span className="text-lg sm:text-2xl font-bold tracking-tight text-[var(--status-error)] block tabular-nums">
               {favoriteCourses.length}
             </span>
             <span className="text-[10px] sm:text-xs font-medium text-[var(--text-secondary)] truncate block">Favoritos</span>
@@ -370,9 +370,7 @@ export const MyLearningPage: React.FC = () => {
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className={`h-72 rounded-2xl ${
-                isLight ? 'bg-slate-200/80 border border-[#E2E8F0]' : 'bg-white/[0.04] border border-white/10'
-              } animate-pulse`}
+              className="h-72 rounded-2xl openlms-surface-1 animate-pulse"
             />
           ))}
         </div>
@@ -445,7 +443,7 @@ export const MyLearningPage: React.FC = () => {
                             <span
                               className={
                                 enr.progress_percent >= 100
-                                  ? 'text-[#32D74B] font-semibold'
+                                  ? 'text-[var(--status-success)] font-semibold'
                                   : 'text-[var(--text-primary)] font-semibold'
                               }
                             >
@@ -456,7 +454,7 @@ export const MyLearningPage: React.FC = () => {
                             <div
                               className={`h-full transition-all duration-300 rounded-full ${
                                 enr.progress_percent >= 100
-                                  ? 'bg-[#32D74B]'
+                                  ? 'bg-[var(--status-success)]'
                                   : 'bg-[var(--text-primary)]'
                               }`}
                               style={{ width: `${enr.progress_percent}%` }}
@@ -465,7 +463,7 @@ export const MyLearningPage: React.FC = () => {
                         </div>
 
                         <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                          <Clock className="w-3.5 h-3.5 text-[var(--text-tertiary)]" />
+                          <Clock className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
                           <span>
                             Última actividad:{' '}
                             {new Date(
@@ -488,7 +486,7 @@ export const MyLearningPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleUnenroll(c?.id || enr.course_id, c?.title || 'este curso')}
-                        className="touch-target p-2.5 rounded-full glass-action-btn text-[var(--text-secondary)] hover:text-[#FF453A] hover:border-[#FF453A]/30 transition shrink-0"
+                        className="touch-target p-2.5 rounded-full glass-action-btn text-[var(--text-secondary)] hover:text-[var(--status-error)] hover:border-[var(--status-error-border)] transition shrink-0"
                         title="Desmatricularme de este curso"
                         aria-label="Desmatricularme de este curso"
                       >
@@ -554,11 +552,7 @@ export const MyLearningPage: React.FC = () => {
                 <select
                   value={rp01CourseFilter}
                   onChange={(e) => setRp01CourseFilter(e.target.value)}
-                  className={`px-3.5 py-2 rounded-xl text-xs ${
-                    isLight
-                      ? 'bg-white border border-black/15 text-[#1D1D1F]'
-                      : 'bg-white/[0.05] border border-white/10 text-white'
-                  }`}
+                  className="px-3.5 py-2 rounded-xl text-xs openlms-input"
                 >
                   <option value="all">Todos mis cursos inscritos</option>
                   {enrollments.map((e) => (
@@ -575,11 +569,7 @@ export const MyLearningPage: React.FC = () => {
                       e.target.value as 'all' | 'in_progress' | 'completed'
                     )
                   }
-                  className={`px-3.5 py-2 rounded-xl text-xs ${
-                    isLight
-                      ? 'bg-white border border-black/15 text-[#1D1D1F]'
-                      : 'bg-white/[0.05] border border-white/10 text-white'
-                  }`}
+                  className="px-3.5 py-2 rounded-xl text-xs openlms-input"
                 >
                   <option value="all">Todos los estados</option>
                   <option value="in_progress">En curso (&lt; 100%)</option>
@@ -629,9 +619,7 @@ export const MyLearningPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className={`border-b text-xs font-semibold uppercase tracking-wider ${
-                    isLight ? 'border-black/10 text-[#6E6E73]' : 'border-white/10 text-[#A1A1AA]'
-                  }`}>
+                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)] text-xs font-semibold uppercase tracking-wider">
                     <th className="py-3 px-4">Curso</th>
                     <th className="py-3 px-4">Área</th>
                     <th className="py-3 px-4">% Avance</th>
@@ -664,8 +652,8 @@ export const MyLearningPage: React.FC = () => {
                           <span
                             className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                               row.progress_percent >= 100
-                                ? 'bg-[#10B981]/20 text-[#10B981]'
-                                : 'bg-[#F59E0B]/20 text-[#F59E0B]'
+                                ? 'status-badge-success'
+                                : 'status-badge-warning'
                             }`}
                           >
                             {row.progress_percent >= 100 ? 'Completado' : 'En curso'}
@@ -704,11 +692,7 @@ export const MyLearningPage: React.FC = () => {
                 <select
                   value={rp02AreaFilter}
                   onChange={(e) => setRp02AreaFilter(e.target.value)}
-                  className={`px-3.5 py-2 rounded-xl text-xs ${
-                    isLight
-                      ? 'bg-white border border-black/15 text-[#1D1D1F]'
-                      : 'bg-white/[0.05] border border-white/10 text-white'
-                  }`}
+                  className="px-3.5 py-2 rounded-xl text-xs openlms-input"
                 >
                   <option value="all">Todas las áreas</option>
                   {areas.map((a) => (
@@ -725,11 +709,7 @@ export const MyLearningPage: React.FC = () => {
                       e.target.value as 'all' | 'enrolled' | 'favorites' | 'completed'
                     )
                   }
-                  className={`px-3.5 py-2 rounded-xl text-xs ${
-                    isLight
-                      ? 'bg-white border border-black/15 text-[#1D1D1F]'
-                      : 'bg-white/[0.05] border border-white/10 text-white'
-                  }`}
+                  className="px-3.5 py-2 rounded-xl text-xs openlms-input"
                 >
                   <option value="all">Todos (Inscritos + Favoritos)</option>
                   <option value="enrolled">Solo Inscritos</option>
@@ -751,9 +731,7 @@ export const MyLearningPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className={`border-b text-xs font-semibold uppercase tracking-wider ${
-                    isLight ? 'border-black/10 text-[#6E6E73]' : 'border-white/10 text-[#A1A1AA]'
-                  }`}>
+                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)] text-xs font-semibold uppercase tracking-wider">
                     <th className="py-3 px-4">Curso</th>
                     <th className="py-3 px-4">Docente</th>
                     <th className="py-3 px-4">Área Temática</th>
@@ -782,7 +760,7 @@ export const MyLearningPage: React.FC = () => {
                         </td>
                         <td className="py-3 px-4">
                           {row.is_favorite ? (
-                            <span className="text-[#EF4444] font-semibold">
+                            <span className="text-[var(--status-error)] font-semibold">
                               ♥ Favorito
                             </span>
                           ) : (

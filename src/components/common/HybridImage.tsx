@@ -94,7 +94,7 @@ export const HybridImage: React.FC<HybridImageProps> = ({
   if (!resolvedSrc || hasError) {
     return (
       <div
-        className={`flex items-center justify-center bg-gradient-to-br from-[#26282B] via-[#1E1F20] to-[#161719] text-white/80 font-semibold select-none ${className}`}
+        className={`flex items-center justify-center hybrid-placeholder-surface text-[var(--text-secondary)] font-semibold select-none ${className}`}
         aria-label={alt || placeholderText}
       >
         <span className="text-xs tracking-wider uppercase px-2 text-center truncate">

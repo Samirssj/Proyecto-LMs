@@ -260,16 +260,8 @@ export const CourseDetailPage: React.FC = () => {
   if (loading && !course) {
     return (
       <div className="max-w-6xl mx-auto px-4 py-10 space-y-6">
-        <div
-          className={`h-72 rounded-3xl ${
-            isLight ? 'bg-slate-200/80 border border-[#E2E8F0]' : 'bg-white/[0.04] border border-white/10'
-          } animate-pulse`}
-        />
-        <div
-          className={`h-96 rounded-3xl ${
-            isLight ? 'bg-slate-200/80 border border-[#E2E8F0]' : 'bg-white/[0.04] border border-white/10'
-          } animate-pulse`}
-        />
+        <div className="h-72 rounded-3xl openlms-surface-1 animate-pulse" />
+        <div className="h-96 rounded-3xl openlms-surface-1 animate-pulse" />
       </div>
     );
   }
@@ -314,7 +306,7 @@ export const CourseDetailPage: React.FC = () => {
               <span className="px-3 py-1 rounded-full glass-pill text-xs font-semibold text-[var(--text-primary)]">
                 {course.area?.name || 'Área General'}
               </span>
-              <span className="px-3 py-1 rounded-full glass-pill text-xs font-semibold text-[#32D74B] flex items-center gap-1.5">
+              <span className="px-3 py-1 rounded-full glass-pill text-xs font-semibold text-[var(--status-success)] flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5" />
                 <span>{course.free_preview_count ?? 0} lecciones en Preview Libre</span>
               </span>
@@ -376,7 +368,7 @@ export const CourseDetailPage: React.FC = () => {
                   >
                     <Globe className="w-4 h-4" />
                     <span>Web</span>
-                    <ExternalLink className="w-3 h-3 text-[#86868B]" />
+                    <ExternalLink className="w-3 h-3 text-[var(--text-secondary)]" />
                   </a>
                 )}
               </div>
@@ -387,11 +379,11 @@ export const CourseDetailPage: React.FC = () => {
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h2 className="text-xl font-bold">
+                <h2 className="text-xl font-bold text-[var(--text-primary)]">
                   Temario Interactivo y Previsualización Libre
                 </h2>
-                <p className={`text-xs ${isLight ? 'text-[#86868B]' : 'text-[#A1A1AA]'}`}>
-                  Las lecciones marcadas con <strong className="text-emerald-500 dark:text-emerald-400">Preview Libre</strong>{' '}
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Las lecciones marcadas con <strong className="text-[var(--status-success)]">Preview Libre</strong>{' '}
                   se pueden reproducir ahora mismo sin cuenta ni matrícula.
                 </p>
               </div>
@@ -427,12 +419,12 @@ export const CourseDetailPage: React.FC = () => {
                         <span className="w-7 h-7 rounded-full text-xs font-semibold tabular-nums flex items-center justify-center shrink-0 glass-ultra-thin text-[var(--text-primary)]">
                           {idx + 1}
                         </span>
-                        <span className={`font-semibold text-sm sm:text-base truncate ${isLight ? 'text-[#1D1D1F]' : 'text-white'}`}>
+                        <span className="font-semibold text-sm sm:text-base truncate text-[var(--text-primary)]">
                           {section.title}
                         </span>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
-                        <span className={`text-xs tabular-nums ${isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'}`}>
+                        <span className="text-xs tabular-nums text-[var(--text-secondary)]">
                           {section.lessons?.length || 0} lecciones
                         </span>
                         {isOpen ? (
@@ -457,17 +449,17 @@ export const CourseDetailPage: React.FC = () => {
                               <div className="space-y-1 min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
                                   {renderLessonTypeBadge(lesson.lesson_type)}
-                                  <span className={`text-xs tabular-nums inline-flex items-center gap-1 ${isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'}`}>
+                                  <span className="text-xs tabular-nums inline-flex items-center gap-1 text-[var(--text-secondary)]">
                                     <Clock className="w-3 h-3" />
                                     {formatDuration(lesson.duration_seconds)}
                                   </span>
                                   {canPlayFree && (
-                                    <span className="px-2.5 py-0.5 rounded-full glass-ultra-thin text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                    <span className="px-2.5 py-0.5 rounded-full status-badge-success text-[11px] font-semibold">
                                       Preview Libre
                                     </span>
                                   )}
                                 </div>
-                                <p className={`text-sm font-semibold ${isLight ? 'text-[#1D1D1F]' : 'text-white'}`}>{lesson.title}</p>
+                                <p className="text-sm font-semibold text-[var(--text-primary)]">{lesson.title}</p>
                               </div>
 
                               <div className="shrink-0 flex items-center gap-2">
@@ -494,8 +486,8 @@ export const CourseDetailPage: React.FC = () => {
                                     <span>{isCourseOwner ? 'Vista Previa' : 'Ir a Lección'}</span>
                                   </button>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full glass-ultra-thin text-xs text-[#86868B] dark:text-[#71717A]">
-                                    <Lock className="w-3.5 h-3.5 text-[#F59E0B]" />
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full glass-ultra-thin text-xs text-[var(--text-secondary)]">
+                                    <Lock className="w-3.5 h-3.5 text-[var(--status-warning)]" />
                                     <span>Inscríbete gratis para desbloquear</span>
                                   </span>
                                 )}
@@ -523,8 +515,8 @@ export const CourseDetailPage: React.FC = () => {
                 className="w-full h-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end p-4">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-badge-overlay text-[#30D158] text-xs font-semibold shadow-sm">
-                  <CheckCircle2 className="w-4 h-4" />
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-badge-overlay text-white text-xs font-semibold shadow-sm">
+                  <CheckCircle2 className="w-4 h-4 text-[var(--status-success)]" />
                   <span>Acceso 100% Gratuito</span>
                 </div>
               </div>
@@ -580,9 +572,9 @@ export const CourseDetailPage: React.FC = () => {
                         {Math.round(myEnrollment.progress_percent)}% completado
                       </span>
                     </div>
-                    <div className={`h-2 w-full rounded-full ${isLight ? 'bg-black/10' : 'bg-white/10'} overflow-hidden`}>
+                    <div className="h-2 w-full rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
                       <div
-                        className={`h-full ${isLight ? 'bg-[#1D1D1F]' : 'bg-[#F5F5F7]'} transition-all duration-300`}
+                        className="h-full bg-[var(--cta-bg)] transition-all duration-300"
                         style={{ width: `${myEnrollment.progress_percent}%` }}
                       />
                     </div>
@@ -627,7 +619,7 @@ export const CourseDetailPage: React.FC = () => {
                       {enrolling ? 'Inscribiendo...' : 'Inscribirme Gratis'}
                     </span>
                   </button>
-                  <p className={`text-[11px] text-center ${isLight ? 'text-[#86868B]' : 'text-[#A1A1AA]'}`}>
+                  <p className="text-[11px] text-center text-[var(--text-secondary)]">
                     Matrícula directa e instantánea sin pasarelas de pago ni tarjetas.
                   </p>
                 </div>
@@ -638,7 +630,7 @@ export const CourseDetailPage: React.FC = () => {
                 onClick={handleToggleFav}
                 className={`touch-target w-full py-2.5 px-4 rounded-full border text-xs font-semibold flex items-center justify-center gap-2 transition ${
                   isFavorite
-                    ? 'bg-rose-500/15 border-rose-500 text-rose-400'
+                    ? 'status-badge-error'
                     : 'apple-btn-secondary'
                 }`}
               >
@@ -648,16 +640,16 @@ export const CourseDetailPage: React.FC = () => {
                 </span>
               </button>
 
-              <div className={`pt-4 border-t ${isLight ? 'border-black/[0.06] text-[#6E6E73]' : 'border-white/[0.08] text-[#A1A1AA]'} space-y-2 text-xs`}>
+              <div className="pt-4 border-t border-[var(--border-subtle)] text-[var(--text-secondary)] space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span>Formato Multimedia:</span>
-                  <span className={`font-medium ${isLight ? 'text-[#1D1D1F]' : 'text-white'}`}>
+                  <span className="font-medium text-[var(--text-primary)]">
                     Video · Slides · Artículo
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span>Sincronización de Segundo:</span>
-                  <span className="font-medium text-emerald-600 dark:text-emerald-400">Automática</span>
+                  <span className="font-medium text-[var(--status-success)]">Automática</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span>Chat Privado con Docente:</span>
@@ -673,12 +665,12 @@ export const CourseDetailPage: React.FC = () => {
 
       {/* BARRA INFERIOR STICKY PARA MÓVIL / PLEGABLE / TABLET VERTICAL (< 1024px) */}
       <div className="lg:hidden fixed inset-x-0 bottom-[calc(4.35rem+env(safe-area-inset-bottom))] md:bottom-3 z-30 px-3 sm:px-6 pointer-events-none">
-        <div className="pointer-events-auto max-w-xl mx-auto rounded-2xl glass-thick border border-black/10 dark:border-white/15 shadow-2xl px-3 py-2.5 flex items-center justify-between gap-2.5">
+        <div className="pointer-events-auto max-w-xl mx-auto rounded-2xl glass-thick border border-[var(--border-subtle)] shadow-2xl px-3 py-2.5 flex items-center justify-between gap-2.5">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-[var(--text-primary)] truncate">
               {course.title}
             </p>
-            <p className="text-[10px] font-semibold text-[#30D158] truncate">
+            <p className="text-[10px] font-semibold text-[var(--status-success)] truncate">
               {isCourseOwner
                 ? 'Docente titular'
                 : myEnrollment
@@ -725,33 +717,33 @@ export const CourseDetailPage: React.FC = () => {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-4xl rounded-2xl sm:rounded-3xl bg-[#1E1F20] border border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
-            <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-4 bg-white/[0.02]">
+          <div className="w-full max-w-4xl rounded-2xl sm:rounded-3xl openlms-surface-1 border border-[var(--border-strong)] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
+            <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-4 bg-[var(--bg-surface-2)]">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/30 text-[11px] font-semibold text-[#10B981]">
+                  <span className="px-2.5 py-0.5 rounded-full status-badge-success text-[11px] font-semibold">
                     MODO DEMO PÚBLICO · PREVIEW LIBRE
                   </span>
                   {renderLessonTypeBadge(previewModalLesson.lesson_type)}
                 </div>
-                <h3 className="text-base sm:text-lg font-bold text-white truncate mt-1">
+                <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] truncate mt-1">
                   {previewModalLesson.title}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewModalLesson(null)}
-                className="touch-target p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10"
+                className="touch-target p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto space-y-5 bg-[#1E1F20]">
+            <div className="p-6 overflow-y-auto space-y-5 bg-[var(--bg-surface-1)]">
               {loadingPreviewLesson ? (
-                <div className="aspect-video rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col items-center justify-center gap-3 animate-pulse">
-                  <div className="w-8 h-8 rounded-full border-2 border-[#F5F5F7] border-t-transparent animate-spin" />
-                  <span className="text-xs text-[#A1A1AA]">
+                <div className="aspect-video rounded-2xl openlms-surface-2 flex flex-col items-center justify-center gap-3 animate-pulse">
+                  <div className="w-8 h-8 rounded-full border-2 border-[var(--text-primary)] border-t-transparent animate-spin" />
+                  <span className="text-xs text-[var(--text-secondary)]">
                     Cargando contenido de la lección bajo demanda...
                   </span>
                 </div>
@@ -838,8 +830,8 @@ export const CourseDetailPage: React.FC = () => {
                 )}
             </div>
 
-            <div className="px-6 py-4 border-t border-white/10 bg-white/[0.02] flex flex-col sm:flex-row items-center justify-between gap-3">
-              <span className="text-xs text-[#94A3B8]">
+            <div className="px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-2)] flex flex-col sm:flex-row items-center justify-between gap-3">
+              <span className="text-xs text-[var(--text-secondary)]">
                 ¿Te gustó esta lección? Inscríbete gratis para desbloquear todo el curso y
                 guardar tu progreso.
               </span>

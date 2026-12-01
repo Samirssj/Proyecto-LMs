@@ -27,14 +27,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     localStorage.setItem('openlms_theme', theme);
 
-    const themeColor = theme === 'light' ? '#F5F5F7' : '#111113';
-    let metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (!metaTheme) {
-      metaTheme = document.createElement('meta');
-      metaTheme.name = 'theme-color';
-      document.head.appendChild(metaTheme);
+    const computedBg = getComputedStyle(root).getPropertyValue('--bg-canvas').trim();
+    if (computedBg) {
+      let metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (!metaTheme) {
+        metaTheme = document.createElement('meta');
+        metaTheme.name = 'theme-color';
+        document.head.appendChild(metaTheme);
+      }
+      metaTheme.setAttribute('content', computedBg);
     }
-    metaTheme.setAttribute('content', themeColor);
   }, [theme]);
 
   const toggleTheme = () => {

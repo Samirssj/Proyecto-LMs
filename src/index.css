@@ -6,22 +6,36 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Apple Titanium Minimalist Palette (Space Black & Natural Titanium) */
+  /* Apple Graphite & Titanium Palette (Dark Default) */
   --bg-canvas: #111113;
   --bg-base: #111113;
   --bg-deep: #0D0D0F;
-  --bg-surface-2: #1D1D1F;
-  --border-subtle: rgba(255, 255, 255, 0.08);
+  --bg-surface-1: #1A1A1E;
+  --bg-surface-2: #242429;
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
   --primary: #F5F5F7;
   --primary-hover: #FFFFFF;
+  --cta-bg: #F5F5F7;
+  --cta-fg: #111113;
+  --cta-hover-bg: #FFFFFF;
   --text-primary: #F5F5F7;
-  --text-secondary: #A1A1A6;
-  --text-tertiary: #6E6E73;
+  --text-secondary: #B4B4BC;
+  --text-tertiary: #8E8E93;
   --text-accent-blue: #D1D1D6;
-  --status-success: #32D74B;
-  --status-warning: #FF9F0A;
+  --status-success: #30D158;
+  --status-success-bg: rgba(48, 209, 88, 0.14);
+  --status-success-border: rgba(48, 209, 88, 0.35);
+  --status-warning: #E59400;
+  --status-warning-bg: rgba(229, 148, 0, 0.14);
+  --status-warning-border: rgba(229, 148, 0, 0.35);
   --status-error: #FF453A;
-  --status-indigo: #BFA88F;
+  --status-error-bg: rgba(255, 69, 58, 0.14);
+  --status-error-border: rgba(255, 69, 58, 0.35);
+  --status-indigo: #B4B4BC;
+  --ambient-orb-1: rgba(154, 154, 160, 0.07);
+  --ambient-orb-2: rgba(191, 168, 143, 0.06);
+  --ambient-orb-3: rgba(212, 212, 216, 0.05);
   --scrollbar-thumb: rgba(255, 255, 255, 0.16);
   --scrollbar-track: transparent;
   accent-color: #F5F5F7;
@@ -32,18 +46,32 @@ html.dark {
   --bg-canvas: #111113;
   --bg-base: #111113;
   --bg-deep: #0D0D0F;
-  --bg-surface-2: #1D1D1F;
-  --border-subtle: rgba(255, 255, 255, 0.08);
+  --bg-surface-1: #1A1A1E;
+  --bg-surface-2: #242429;
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
   --primary: #F5F5F7;
   --primary-hover: #FFFFFF;
+  --cta-bg: #F5F5F7;
+  --cta-fg: #111113;
+  --cta-hover-bg: #FFFFFF;
   --text-primary: #F5F5F7;
-  --text-secondary: #A1A1A6;
-  --text-tertiary: #6E6E73;
+  --text-secondary: #B4B4BC;
+  --text-tertiary: #8E8E93;
   --text-accent-blue: #D1D1D6;
-  --status-success: #32D74B;
-  --status-warning: #FF9F0A;
+  --status-success: #30D158;
+  --status-success-bg: rgba(48, 209, 88, 0.14);
+  --status-success-border: rgba(48, 209, 88, 0.35);
+  --status-warning: #E59400;
+  --status-warning-bg: rgba(229, 148, 0, 0.14);
+  --status-warning-border: rgba(229, 148, 0, 0.35);
   --status-error: #FF453A;
-  --status-indigo: #BFA88F;
+  --status-error-bg: rgba(255, 69, 58, 0.14);
+  --status-error-border: rgba(255, 69, 58, 0.35);
+  --status-indigo: #B4B4BC;
+  --ambient-orb-1: rgba(154, 154, 160, 0.07);
+  --ambient-orb-2: rgba(191, 168, 143, 0.06);
+  --ambient-orb-3: rgba(212, 212, 216, 0.05);
   --scrollbar-thumb: rgba(255, 255, 255, 0.16);
   --scrollbar-track: transparent;
 }
@@ -53,18 +81,32 @@ html.light {
   --bg-canvas: #F5F5F7;
   --bg-base: #F5F5F7;
   --bg-deep: #FFFFFF;
-  --bg-surface-2: #E5E5EA;
-  --border-subtle: rgba(0, 0, 0, 0.06);
+  --bg-surface-1: #FFFFFF;
+  --bg-surface-2: #EBEBF0;
+  --border-subtle: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.18);
   --primary: #1D1D1F;
   --primary-hover: #333336;
+  --cta-bg: #1D1D1F;
+  --cta-fg: #FFFFFF;
+  --cta-hover-bg: #333336;
   --text-primary: #1D1D1F;
-  --text-secondary: #6E6E73;
-  --text-tertiary: #86868B;
+  --text-secondary: #515154;
+  --text-tertiary: #6E6E73;
   --text-accent-blue: #1D1D1F;
-  --status-success: #248A3D;
-  --status-warning: #FF9F0A;
-  --status-error: #FF453A;
-  --status-indigo: #8E8E93;
+  --status-success: #1D7A34;
+  --status-success-bg: rgba(29, 122, 52, 0.10);
+  --status-success-border: rgba(29, 122, 52, 0.30);
+  --status-warning: #9A6000;
+  --status-warning-bg: rgba(154, 96, 0, 0.10);
+  --status-warning-border: rgba(154, 96, 0, 0.30);
+  --status-error: #C92A2A;
+  --status-error-bg: rgba(201, 42, 42, 0.10);
+  --status-error-border: rgba(201, 42, 42, 0.30);
+  --status-indigo: #515154;
+  --ambient-orb-1: rgba(229, 229, 234, 0.55);
+  --ambient-orb-2: rgba(239, 236, 230, 0.45);
+  --ambient-orb-3: rgba(235, 235, 240, 0.65);
   --scrollbar-thumb: rgba(0, 0, 0, 0.16);
   --scrollbar-track: transparent;
 }
@@ -132,20 +174,20 @@ code, pre, .font-mono {
    1. SISTEMA DE MATERIALES DE VIDRIO (APPLE LIQUID GLASS PHYSICS)
    ============================================================ */
 
-/* Nivel 1: Panel de Lienzo Flotante (Header Flotante y Modales - Apple Dark Materials) */
+/* Nivel 1: Panel de Lienzo Flotante (Header Flotante y Modales - Apple Graphite & Porcelain) */
 .glass-canvas-panel, .glass-thick {
-  background: rgba(29, 29, 31, 0.76);
-  backdrop-filter: blur(36px) saturate(160%);
-  -webkit-backdrop-filter: blur(36px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 20px 48px -12px rgba(0, 0, 0, 0.55);
+  background: rgba(26, 26, 30, 0.86);
+  backdrop-filter: blur(36px) saturate(150%);
+  -webkit-backdrop-filter: blur(36px) saturate(150%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 20px 48px -12px rgba(0, 0, 0, 0.55);
 }
 
 html.light .glass-canvas-panel, html.light .glass-thick {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(36px) saturate(180%);
-  -webkit-backdrop-filter: blur(36px) saturate(180%);
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(36px) saturate(160%);
+  -webkit-backdrop-filter: blur(36px) saturate(160%);
+  border: 1px solid var(--border-subtle);
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 1), 0 16px 40px -12px rgba(0, 0, 0, 0.06);
 }
 
@@ -208,38 +250,84 @@ html.light .glass-dropdown, html.light .apple-popover {
   box-shadow: 0 20px 48px -10px rgba(0, 0, 0, 0.18), 0 0 1px 1px rgba(0, 0, 0, 0.06);
 }
 
-/* Nivel 2: Tarjetas de Contenido (CourseCard, Secciones, Formularios, Acordeones, Métricas) */
+/* Nivel 2: Tarjetas de Contenido (Superficie 1 — Graphite #1A1A1E / Porcelain #FFFFFF) */
 .glass-card, .glass-regular, .openlms-card {
-  background: rgba(38, 38, 41, 0.62);
-  backdrop-filter: blur(26px) saturate(150%);
-  -webkit-backdrop-filter: blur(26px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 18px 40px -14px rgba(0, 0, 0, 0.5);
+  background: rgba(26, 26, 30, 0.84);
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.10), 0 18px 40px -14px rgba(0, 0, 0, 0.5);
 }
 
 html.light .glass-card, html.light .glass-regular, html.light .openlms-card {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(26px) saturate(170%);
-  -webkit-backdrop-filter: blur(26px) saturate(170%);
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  border: 1px solid var(--border-subtle);
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.95), 0 12px 32px -10px rgba(0, 0, 0, 0.05);
 }
 
-/* Nivel 3: Píldoras y Chips (Chips, Badges sobre fotos, Search Bar, Segmented Controls) */
+/* Nivel 3: Píldoras, Inputs y Chips (Superficie 2 — Graphite #242429 / Porcelain #EBEBF0) */
 .glass-pill, .glass-ultra-thin {
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  background: rgba(36, 36, 41, 0.78);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 html.light .glass-pill, html.light .glass-ultra-thin {
-  background: rgba(0, 0, 0, 0.04);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: rgba(235, 235, 240, 0.85);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid var(--border-subtle);
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+/* Badges y estados semánticos sobrios (WCAG 2.1 AA en ambos temas) */
+.status-badge-success {
+  background: var(--status-success-bg);
+  border: 1px solid var(--status-success-border);
+  color: var(--status-success);
+}
+.status-badge-warning {
+  background: var(--status-warning-bg);
+  border: 1px solid var(--status-warning-border);
+  color: var(--status-warning);
+}
+.status-badge-error {
+  background: var(--status-error-bg);
+  border: 1px solid var(--status-error-border);
+  color: var(--status-error);
+}
+.openlms-surface-1 {
+  background-color: var(--bg-surface-1);
+  border: 1px solid var(--border-subtle);
+}
+.openlms-surface-2 {
+  background-color: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+}
+.openlms-input {
+  background-color: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+.openlms-input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+.openlms-input:focus {
+  outline: none;
+  border-color: var(--border-strong);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.95;
+}
+.hybrid-placeholder-surface {
+  background: linear-gradient(135deg, var(--bg-surface-1) 0%, var(--bg-surface-2) 55%, var(--bg-canvas) 100%);
 }
 
 /* Badges oscurecidos de alta legibilidad sobre portadas de imágenes */

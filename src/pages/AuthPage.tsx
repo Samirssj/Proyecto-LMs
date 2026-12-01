@@ -58,10 +58,10 @@ export const AuthPage: React.FC = () => {
     if (/\d/.test(password)) s++;
     if (/[^A-Za-z0-9]/.test(password)) s++;
 
-    if (s <= 1) return { score: 25, label: 'Débil', color: 'bg-[#EF4444]' };
-    if (s === 2) return { score: 50, label: 'Moderada', color: 'bg-[#F59E0B]' };
-    if (s === 3) return { score: 75, label: 'Segura', color: 'bg-[#8E8E93]' };
-    return { score: 100, label: 'Fuerte (Nivel OWASP)', color: 'bg-[#30D158]' };
+    if (s <= 1) return { score: 25, label: 'Débil', color: 'bg-[var(--status-error)]' };
+    if (s === 2) return { score: 50, label: 'Moderada', color: 'bg-[var(--status-warning)]' };
+    if (s === 3) return { score: 75, label: 'Segura', color: 'bg-[var(--text-secondary)]' };
+    return { score: 100, label: 'Fuerte (Nivel OWASP)', color: 'bg-[var(--status-success)]' };
   }, [password]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -171,24 +171,21 @@ export const AuthPage: React.FC = () => {
   };
 
   return (
-    <div className={`min-h-[100dvh] pwa-safe-top pwa-safe-bottom relative overflow-x-clip flex items-center justify-center px-3 py-5 sm:p-6 lg:p-10 transition-colors ${
-      isLight ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'bg-[#111113] text-[#F5F5F7]'
-    }`}>
+    <div className="min-h-[100dvh] pwa-safe-top pwa-safe-bottom relative overflow-x-clip flex items-center justify-center px-3 py-5 sm:p-6 lg:p-10 transition-colors bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Esferas ambientales difusas multicapa estilo Apple Titanium */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden select-none" aria-hidden="true">
-        {isLight ? (
-          <>
-            <div className="absolute -top-32 left-1/4 w-[520px] h-[520px] rounded-full bg-[#E5E5EA] opacity-60 blur-[130px]" />
-            <div className="absolute top-1/3 -right-20 w-[460px] h-[460px] rounded-full bg-[#EFECE6] opacity-50 blur-[130px]" />
-            <div className="absolute -bottom-24 left-1/3 w-[560px] h-[560px] rounded-full bg-[#F1F5F9] opacity-70 blur-[140px]" />
-          </>
-        ) : (
-          <>
-            <div className="absolute -top-32 left-1/4 w-[520px] h-[520px] rounded-full bg-[#9A9AA0] opacity-[0.07] blur-[140px]" />
-            <div className="absolute top-1/3 -right-20 w-[460px] h-[460px] rounded-full bg-[#BFA88F] opacity-[0.06] blur-[140px]" />
-            <div className="absolute -bottom-24 left-1/3 w-[560px] h-[560px] rounded-full bg-[#D4D4D8] opacity-[0.05] blur-[140px]" />
-          </>
-        )}
+        <div
+          className="absolute -top-32 left-1/4 w-[520px] h-[520px] rounded-full blur-[140px]"
+          style={{ background: 'var(--ambient-orb-1)' }}
+        />
+        <div
+          className="absolute top-1/3 -right-20 w-[460px] h-[460px] rounded-full blur-[140px]"
+          style={{ background: 'var(--ambient-orb-2)' }}
+        />
+        <div
+          className="absolute -bottom-24 left-1/3 w-[560px] h-[560px] rounded-full blur-[140px]"
+          style={{ background: 'var(--ambient-orb-3)' }}
+        />
       </div>
 
       <div className="relative z-10 w-full max-w-5xl">
@@ -229,7 +226,7 @@ export const AuthPage: React.FC = () => {
 
               {/* Badge Ecosistema Abierto */}
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-pill text-xs font-semibold text-[var(--text-primary)] shadow-sm">
-                <span className="w-2 h-2 rounded-full bg-[#32D74B]" />
+                <span className="w-2 h-2 rounded-full bg-[var(--status-success)]" />
                 <span>Ecosistema Abierto 2026</span>
               </div>
 
@@ -257,7 +254,7 @@ export const AuthPage: React.FC = () => {
                 <span>Autenticación federada segura y stateless</span>
               </div>
               <div className="flex items-center gap-3 text-xs sm:text-sm text-[var(--text-secondary)]">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#30D158] animate-pulse shrink-0 ml-1 mr-1" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-success)] animate-pulse shrink-0 ml-1 mr-1" />
                 <span>Previsualización libre en lecciones introductorias</span>
               </div>
             </div>
@@ -268,7 +265,7 @@ export const AuthPage: React.FC = () => {
             {!showRecoveryModal ? (
               <div className="max-w-md mx-auto w-full space-y-5 sm:space-y-6">
                 {/* Control Segmentado Superior Estilo Apple macOS / iOS (100% Ancho Simétrico 50/50) */}
-                <div className="w-full p-1 rounded-full bg-black/10 dark:bg-black/40 border border-black/5 dark:border-white/10 grid grid-cols-2 gap-1 backdrop-blur-xl">
+                <div className="w-full p-1 rounded-full openlms-surface-2 grid grid-cols-2 gap-1 backdrop-blur-xl">
                   <button
                     type="button"
                     onClick={() => {
@@ -277,8 +274,8 @@ export const AuthPage: React.FC = () => {
                     }}
                     className={`touch-target w-full py-2.5 px-2.5 sm:px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center justify-center ${
                       activeTab === 'login'
-                        ? 'bg-white text-[#1D1D1F] dark:bg-white/15 dark:text-white shadow-sm border border-black/5 dark:border-white/20'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.04]'
+                        ? 'bg-[var(--bg-surface-1)] text-[var(--text-primary)] shadow-sm border border-[var(--border-subtle)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     Iniciar Sesión
@@ -291,8 +288,8 @@ export const AuthPage: React.FC = () => {
                     }}
                     className={`touch-target w-full py-2.5 px-2.5 sm:px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center justify-center ${
                       activeTab === 'register'
-                        ? 'bg-white text-[#1D1D1F] dark:bg-white/15 dark:text-white shadow-sm border border-black/5 dark:border-white/20'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.04]'
+                        ? 'bg-[var(--bg-surface-1)] text-[var(--text-primary)] shadow-sm border border-[var(--border-subtle)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     Crear Cuenta
@@ -347,7 +344,7 @@ export const AuthPage: React.FC = () => {
                 {/* Separador "O con tu correo" */}
                 <div className="relative flex items-center py-1">
                   <div className="flex-grow border-t border-black/5 dark:border-white/[0.08]" />
-                  <span className="flex-shrink mx-4 text-xs font-medium text-[var(--text-tertiary)]">
+                  <span className="flex-shrink mx-4 text-xs font-medium text-[var(--text-secondary)]">
                     O con tu correo
                   </span>
                   <div className="flex-grow border-t border-black/5 dark:border-white/[0.08]" />
@@ -368,7 +365,7 @@ export const AuthPage: React.FC = () => {
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Ej. Dra. Sofía Ramírez"
-                          className="w-full pl-10 pr-4 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/10"
+                          className="w-full pl-10 pr-4 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/10"
                         />
                       </div>
                     </div>
@@ -386,7 +383,7 @@ export const AuthPage: React.FC = () => {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="tu.correo@universidad.edu"
-                        className="w-full pl-10 pr-4 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/10"
+                        className="w-full pl-10 pr-4 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/10"
                       />
                     </div>
                   </div>
@@ -418,12 +415,12 @@ export const AuthPage: React.FC = () => {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full pl-10 pr-11 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:outline-none focus:border-white/20 focus:ring-1 focus:ring-white/10"
+                        className="w-full pl-10 pr-11 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--border-strong)]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((p) => !p)}
-                        className="touch-target absolute right-1 top-1/2 -translate-y-1/2 px-2.5 text-[#A1A1AA] hover:text-white"
+                        className="touch-target absolute right-1 top-1/2 -translate-y-1/2 px-2.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                         aria-label={
                           showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
                         }
@@ -456,14 +453,14 @@ export const AuthPage: React.FC = () => {
                   </div>
 
                   {errorMessage && (
-                    <div className="p-3.5 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs sm:text-sm text-[#EF4444] flex items-start gap-2.5">
+                    <div className="p-3.5 rounded-2xl status-badge-error text-xs sm:text-sm flex items-start gap-2.5">
                       <AnimatedIcon name="error" className="w-5 h-5 shrink-0 mt-0.5" />
                       <span>{errorMessage}</span>
                     </div>
                   )}
 
                   {successMessage && (
-                    <div className="p-3.5 rounded-2xl bg-[#10B981]/15 border border-[#10B981]/40 text-xs sm:text-sm text-[#10B981] flex items-start gap-2.5">
+                    <div className="p-3.5 rounded-2xl status-badge-success text-xs sm:text-sm flex items-start gap-2.5">
                       <AnimatedIcon name="exito-curso" className="w-5 h-5 shrink-0 mt-0.5" />
                       <span>{successMessage}</span>
                     </div>
@@ -508,8 +505,8 @@ export const AuthPage: React.FC = () => {
                 </div>
 
                 {recoverySent ? (
-                  <div className="p-5 rounded-2xl bg-[#10B981]/15 border border-[#10B981]/40 space-y-3">
-                    <div className="flex items-center gap-2.5 text-[#10B981] font-semibold text-sm">
+                  <div className="p-5 rounded-2xl status-badge-success space-y-3">
+                    <div className="flex items-center gap-2.5 font-semibold text-sm">
                       <AnimatedIcon name="exito-subida-archivo" className="w-6 h-6 shrink-0" />
                       <span>Enlace temporal enviado</span>
                     </div>
@@ -533,13 +530,13 @@ export const AuthPage: React.FC = () => {
                           value={recoveryEmail}
                           onChange={(e) => setRecoveryEmail(e.target.value)}
                           placeholder="tu.correo@universidad.edu"
-                          className="w-full pl-10 pr-4 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:outline-none focus:border-white/25"
+                          className="w-full pl-10 pr-4 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--border-strong)]"
                         />
                       </div>
                     </div>
 
                     {errorMessage && (
-                      <div className="p-3 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs text-[#EF4444]">
+                      <div className="p-3 rounded-2xl status-badge-error text-xs">
                         {errorMessage}
                       </div>
                     )}
@@ -568,11 +565,11 @@ export const AuthPage: React.FC = () => {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-3xl bg-white/[0.05] border border-white/10 shadow-2xl overflow-hidden">
+          <div className="w-full max-w-md rounded-3xl openlms-surface-1 border border-[var(--border-strong)] shadow-2xl overflow-hidden">
             {/* Cabecera del Proveedor */}
-            <div className="p-6 border-b border-white/10 flex items-center justify-between bg-[#1E1F20]">
+            <div className="p-6 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-surface-2)]">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl glass-pill flex items-center justify-center">
                   {oauthModalProvider === 'google' ? (
                     <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
                       <path
@@ -602,10 +599,10 @@ export const AuthPage: React.FC = () => {
                   )}
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold tracking-wider text-[#A1A1AA] uppercase block">
+                  <span className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)] uppercase block">
                     OAUTH 2.0 FEDERADO · SUPABASE AUTH
                   </span>
-                  <h3 className="text-base font-bold text-white">
+                  <h3 className="text-base font-bold text-[var(--text-primary)]">
                     Continuar con{' '}
                     {oauthModalProvider === 'google' ? 'Google' : 'Microsoft'}
                   </h3>
@@ -614,17 +611,17 @@ export const AuthPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setOauthModalProvider(null)}
-                className="p-2 rounded-lg text-[#A1A1AA] hover:text-white"
+                className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Cuerpo del Modal OAuth */}
-            <form onSubmit={handleConfirmFederatedOAuth} className="p-6 space-y-4 bg-[#18191C]">
-              <p className="text-xs text-[#A1A1AA] leading-relaxed">
+            <form onSubmit={handleConfirmFederatedOAuth} className="p-6 space-y-4 bg-[var(--bg-surface-1)]">
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 Ingresa tu cuenta de{' '}
-                <strong className="text-white">
+                <strong className="text-[var(--text-primary)]">
                   {oauthModalProvider === 'google'
                     ? 'Google (@gmail.com o Workspace)'
                     : 'Microsoft (@outlook.com, @hotmail.com o Entra ID)'}
@@ -633,11 +630,11 @@ export const AuthPage: React.FC = () => {
               </p>
 
               <div>
-                <label className="block text-xs font-semibold text-[#A1A1AA] mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
                   Nombre Completo de la Cuenta
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <User className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
@@ -648,18 +645,18 @@ export const AuthPage: React.FC = () => {
                         ? 'Ej. Valeria Montes'
                         : 'Ej. Carlos Mendoza'
                     }
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl openlms-input text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#A1A1AA] mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
                   Correo de{' '}
                   {oauthModalProvider === 'google' ? 'Google' : 'Microsoft'}
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Mail className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="email"
                     required
@@ -670,7 +667,7 @@ export const AuthPage: React.FC = () => {
                         ? 'tu.cuenta@gmail.com'
                         : 'tu.cuenta@outlook.com'
                     }
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl openlms-input text-sm"
                   />
                 </div>
               </div>
@@ -679,14 +676,14 @@ export const AuthPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setOauthModalProvider(null)}
-                  className="px-4 py-2.5 rounded-full border border-white/15 text-xs font-semibold text-[#A1A1AA] hover:text-white"
+                  className="px-4 py-2.5 rounded-full apple-btn-secondary text-xs font-semibold"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 rounded-full bg-[#F5F5F7] hover:bg-white text-xs font-semibold text-[#1D1D1F] shadow-sm transition disabled:opacity-50"
+                  className="px-5 py-2.5 rounded-full apple-btn-primary text-xs font-semibold shadow-sm transition disabled:opacity-50"
                 >
                   {submitting
                     ? 'Autenticando...'

@@ -384,18 +384,8 @@ export const CatalogPage: React.FC = () => {
                   }`}
               />
               {/* Degradado lateral suave para asegurar total legibilidad del texto en el lado izquierdo */}
-              <div
-                className={`absolute inset-0 ${isLight
-                  ? 'bg-gradient-to-r from-[#F5F5F7] via-[#F5F5F7]/85 to-transparent'
-                  : 'bg-gradient-to-r from-[#111113] via-[#111113]/85 to-transparent'
-                  }`}
-              />
-              <div
-                className={`absolute inset-0 ${isLight
-                  ? 'bg-gradient-to-t from-[#F5F5F7] via-transparent to-[#F5F5F7]/40'
-                  : 'bg-gradient-to-t from-[#111113] via-transparent to-[#111113]/40'
-                  }`}
-              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[var(--bg-canvas)] via-[var(--bg-canvas)]/85 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-canvas)] via-transparent to-[var(--bg-canvas)]/40" />
             </div>
           </div>
         )}
@@ -431,7 +421,7 @@ export const CatalogPage: React.FC = () => {
                     to="/auth"
                     className="touch-target px-4 sm:px-5 py-2.5 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-md hover:scale-[1.02] active:scale-95 transition max-w-full"
                   >
-                    <Sparkles className="w-4 h-4 text-[#FF9F0A] shrink-0" />
+                    <Sparkles className="w-4 h-4 opacity-80 shrink-0" />
                     <span className="truncate">Empezar a Aprender Gratis</span>
                     <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                   </Link>
@@ -463,18 +453,18 @@ export const CatalogPage: React.FC = () => {
               )}
             </div>
 
-            {/* Badges de Valor Integrados en Línea */}
+            {/* Badges de Valor Integrados en Línea (Iconos monocromáticos neutros) */}
             <div className="flex items-center gap-x-3.5 gap-y-1.5 pt-1 flex-wrap text-[11px] sm:text-xs text-[var(--text-secondary)] font-medium">
               <span className="inline-flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
+                <BookOpen className="w-3.5 h-3.5 opacity-80 shrink-0" />
                 <span>Cursos Abiertos</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#32D74B] shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 opacity-80 shrink-0" />
                 <span>Previsualización sin Cuenta</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-[#FF9F0A] shrink-0" />
+                <Zap className="w-3.5 h-3.5 opacity-80 shrink-0" />
                 <span>Lecciones Multimedia</span>
               </span>
             </div>
@@ -484,10 +474,10 @@ export const CatalogPage: React.FC = () => {
               <div className="pt-1 sm:pt-2 max-w-full">
                 <Link
                   to={`/courses/${activeBgCourse.slug || activeBgCourse.id}`}
-                  className="inline-flex items-center gap-2.5 sm:gap-3.5 p-2 pr-3 sm:pr-4 rounded-2xl glass-card border border-black/10 dark:border-white/10 hover:border-black/25 dark:hover:border-white/25 hover:scale-[1.02] active:scale-95 transition-all shadow-lg group/preview max-w-full"
+                  className="inline-flex items-center gap-2.5 sm:gap-3.5 p-2 pr-3 sm:pr-4 rounded-2xl glass-card border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:scale-[1.02] active:scale-95 transition-all shadow-lg group/preview max-w-full"
                   title={`Ver curso: ${activeBgCourse.title}`}
                 >
-                  <div className="w-12 h-10 sm:w-16 sm:h-12 rounded-xl overflow-hidden flex-shrink-0 bg-black/10 dark:bg-black/50 border border-black/10 dark:border-white/10 shadow-inner">
+                  <div className="w-12 h-10 sm:w-16 sm:h-12 rounded-xl overflow-hidden flex-shrink-0 bg-black/10 dark:bg-black/50 border border-[var(--border-subtle)] shadow-inner">
                     <HybridImage
                       archivoId={activeBgCourse.thumbnail_archivo_id}
                       fallbackUrl={activeBgCourse.thumbnail_url}
@@ -496,8 +486,8 @@ export const CatalogPage: React.FC = () => {
                     />
                   </div>
                   <div className="min-w-0 flex-1 text-left">
-                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse shrink-0" />
+                    <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-success)] shrink-0" />
                       <span className="truncate">{activeBgCourse.area?.name || 'Tecnología'}</span>
                     </div>
                     <h4 className="text-xs font-bold text-[var(--text-primary)] truncate">
@@ -518,10 +508,10 @@ export const CatalogPage: React.FC = () => {
             {activeBgCourse && (
               <Link
                 to={`/courses/${activeBgCourse.slug || activeBgCourse.id}`}
-                className="pointer-events-auto glass-card border border-black/10 dark:border-white/15 hover:border-black/25 dark:hover:border-white/30 rounded-2xl p-3.5 sm:p-4 text-right max-w-xs shadow-xl hover:scale-[1.03] transition-all group/hero-focus"
+                className="pointer-events-auto glass-card border border-[var(--border-subtle)] hover:border-[var(--border-strong)] rounded-2xl p-3.5 sm:p-4 text-right max-w-xs shadow-xl hover:scale-[1.03] transition-all group/hero-focus"
                 title={`Explorar curso: ${activeBgCourse.title}`}
               >
-                <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold uppercase tracking-wider block mb-1">
+                <span className="text-[10px] text-[var(--text-secondary)] font-semibold uppercase tracking-wider block mb-1">
                   En Portada • {activeBgCourse.area?.name || 'Tecnología'}
                 </span>
                 <p className="text-xs font-bold text-[var(--text-primary)] line-clamp-2 transition-colors">
@@ -600,17 +590,11 @@ export const CatalogPage: React.FC = () => {
         <div className="hidden md:block relative overflow-hidden group/areas py-1 select-none">
           {/* Sombras de desvanecimiento suave a la izquierda y derecha para efecto infinito fluido */}
           <div
-            className={`pointer-events-none absolute left-0 top-0 bottom-0 w-10 z-10 bg-gradient-to-r hidden sm:block ${isLight
-              ? 'from-[#F5F5F7] to-transparent'
-              : 'from-[#111113] to-transparent'
-              }`}
+            className="pointer-events-none absolute left-0 top-0 bottom-0 w-10 z-10 bg-gradient-to-r from-[var(--bg-canvas)] to-transparent hidden sm:block"
             aria-hidden="true"
           />
           <div
-            className={`pointer-events-none absolute right-0 top-0 bottom-0 w-10 z-10 bg-gradient-to-l hidden sm:block ${isLight
-              ? 'from-[#F5F5F7] to-transparent'
-              : 'from-[#111113] to-transparent'
-              }`}
+            className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 z-10 bg-gradient-to-l from-[var(--bg-canvas)] to-transparent hidden sm:block"
             aria-hidden="true"
           />
 
@@ -660,7 +644,7 @@ export const CatalogPage: React.FC = () => {
                   ? 'Cursos Destacados y Nuevos en la Plataforma'
                   : 'Cursos Seleccionados'}
               </h2>
-              <p className="text-xs text-[var(--text-tertiary)]">
+              <p className="text-xs text-[var(--text-secondary)]">
                 {filteredCourses.length} curso(s) disponible(s) con acceso inmediato
               </p>
             </div>
@@ -737,10 +721,7 @@ export const CatalogPage: React.FC = () => {
 
             {/* Sombra de desvanecimiento editorial Apple en el borde derecho (indica carrusel continuo) */}
             <div
-              className={`pointer-events-none absolute right-0 top-0 bottom-4 w-12 sm:w-16 bg-gradient-to-l transition-opacity duration-300 hidden sm:block ${isLight
-                ? 'from-[#F5F5F7] via-[#F5F5F7]/40 to-transparent'
-                : 'from-[#111113] via-[#111113]/40 to-transparent'
-                }`}
+              className="pointer-events-none absolute right-0 top-0 bottom-4 w-12 sm:w-16 bg-gradient-to-l from-[var(--bg-canvas)] via-[var(--bg-canvas)]/40 to-transparent transition-opacity duration-300 hidden sm:block"
               aria-hidden="true"
             />
           </div>
@@ -827,12 +808,7 @@ export const CatalogPage: React.FC = () => {
             </div>
 
             {/* Flecha / Apéndice hacia Byte */}
-            <div
-              className={`absolute -bottom-1.5 right-6 w-3 h-3 rotate-45 border-r border-b ${isLight
-                  ? 'bg-[#FFFFFF]/90 border-black/10'
-                  : 'bg-[#1C1C1E]/95 border-white/15'
-                }`}
-            />
+            <div className="absolute -bottom-1.5 right-6 w-3 h-3 rotate-45 border-r border-b bg-[var(--bg-surface-1)] border-[var(--border-subtle)]" />
           </div>
         )}
 
@@ -848,12 +824,7 @@ export const CatalogPage: React.FC = () => {
             className="w-16 h-16 sm:w-20 sm:h-20 object-contain animate-mascot-float drop-shadow-xl group-hover:scale-110 group-active:scale-95 transition-transform duration-200"
           />
           {isByteCollapsed && (
-            <span
-              className={`absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border-2 animate-pulse ${isLight
-                  ? 'bg-[#1D1D1F] border-[#F5F5F7]'
-                  : 'bg-[#F5F5F7] border-[#111113]'
-                }`}
-            />
+            <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border-2 animate-pulse bg-[var(--cta-bg)] border-[var(--bg-canvas)]" />
           )}
         </div>
       </aside>

@@ -144,7 +144,8 @@ export const CourseCard: React.FC<CourseCardProps> = ({
               <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide glass-badge-overlay text-white">
                 {course.area?.name || 'Tecnología'}
               </span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide glass-badge-overlay text-[#32D74B]">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide glass-badge-overlay text-white">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-success)] mr-1.5" />
                 Preview Libre
               </span>
             </div>
@@ -191,7 +192,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
                     ev.stopPropagation();
                     navigate('/auth');
                   }}
-                  className="self-start px-2.5 py-1 rounded-full bg-white text-[#1D1D1F] font-semibold text-[11px] hover:opacity-90 transition"
+                  className="self-start px-2.5 py-1 rounded-full apple-btn-primary font-semibold text-[11px] hover:opacity-90 transition"
                 >
                   Iniciar sesión
                 </button>
@@ -214,21 +215,21 @@ export const CourseCard: React.FC<CourseCardProps> = ({
           </div>
 
           {/* Descripción en 2 líneas */}
-          <p className="text-xs text-[var(--text-tertiary)] line-clamp-2 leading-relaxed">
+          <p className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
             {course.description || 'Domina las habilidades y conceptos fundamentales con lecciones prácticas y recursos multimedia.'}
           </p>
         </div>
       </div>
 
       {/* Pie de la Tarjeta: Estado Minimalista */}
-      <div className="px-5 py-3 border-t border-black/[0.05] dark:border-white/[0.08] flex items-center justify-between text-xs text-[var(--text-secondary)] font-medium">
-        <span className="inline-flex items-center gap-1.5 text-[var(--text-tertiary)]">
+      <div className="px-5 py-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)] font-medium">
+        <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
           <BookOpen className="w-3.5 h-3.5" />
           <span>{lessonCount} lecciones</span>
         </span>
 
-        <span className="inline-flex items-center gap-1.5 font-semibold text-[#32D74B]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#32D74B]" />
+        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--status-success)]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-success)]" />
           <span>Acceso gratuito</span>
         </span>
       </div>

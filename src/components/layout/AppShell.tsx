@@ -155,26 +155,21 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const isLight = theme === 'light';
 
   return (
-    <div
-      className={`min-h-[100dvh] relative flex flex-col transition-colors duration-300 pwa-safe-x ${
-        isLight ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'bg-[#111113] text-[#F5F5F7]'
-      }`}
-    >
-      {/* ATMÓSFERA AMBIENTAL REFRACCIÓN VIDRIO APPLE (MESH GRADIENTS TITANIO Y GRAFITO) */}
+    <div className="min-h-[100dvh] relative flex flex-col transition-colors duration-300 pwa-safe-x bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* ATMÓSFERA AMBIENTAL REFRACCIÓN VIDRIO APPLE (TOKENS NEUTROS GRAFITO Y PORCELANA) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10 select-none" aria-hidden="true">
-        {isLight ? (
-          <>
-            <div className="absolute -top-32 left-1/4 w-[540px] h-[540px] rounded-full bg-[#E5E5EA] opacity-60 blur-[130px]" />
-            <div className="absolute top-1/3 -right-20 w-[480px] h-[480px] rounded-full bg-[#EFECE6] opacity-50 blur-[130px]" />
-            <div className="absolute -bottom-24 left-1/3 w-[580px] h-[580px] rounded-full bg-[#F1F5F9] opacity-70 blur-[140px]" />
-          </>
-        ) : (
-          <>
-            <div className="absolute -top-32 left-1/4 w-[540px] h-[540px] rounded-full bg-[#9A9AA0] opacity-[0.07] blur-[140px]" />
-            <div className="absolute top-1/3 -right-20 w-[480px] h-[480px] rounded-full bg-[#BFA88F] opacity-[0.06] blur-[140px]" />
-            <div className="absolute -bottom-24 left-1/3 w-[560px] h-[560px] rounded-full bg-[#D4D4D8] opacity-[0.05] blur-[140px]" />
-          </>
-        )}
+        <div
+          className="absolute -top-32 left-1/4 w-[540px] h-[540px] rounded-full blur-[140px]"
+          style={{ background: 'var(--ambient-orb-1)' }}
+        />
+        <div
+          className="absolute top-1/3 -right-20 w-[480px] h-[480px] rounded-full blur-[140px]"
+          style={{ background: 'var(--ambient-orb-2)' }}
+        />
+        <div
+          className="absolute -bottom-24 left-1/3 w-[560px] h-[560px] rounded-full blur-[140px]"
+          style={{ background: 'var(--ambient-orb-3)' }}
+        />
       </div>
 
       {/* HEADER ÚNICO FLOTANTE DE VIDRIO ESMERILADO (CON SOPORTE SAFE-AREA PWA) */}
@@ -269,7 +264,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 onClick={openTeachingModal}
                 className="px-3.5 py-1.5 rounded-full whitespace-nowrap inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-all duration-200"
               >
-                <GraduationCap className="w-3.5 h-3.5 text-[#32D74B]" />
+                <GraduationCap className="w-3.5 h-3.5 opacity-80" />
                 <span>Enseñar</span>
               </button>
             )}
@@ -301,11 +296,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     setShowSuggestions(true);
                   }}
                   placeholder="Buscar..."
-                  className={`w-full pl-8 pr-3 py-1.5 rounded-full text-xs sm:text-sm glass-pill transition-all focus:outline-none ${
-                    isLight
-                      ? 'text-[#1D1D1F] placeholder-[#86868B] focus:border-black/20 focus:ring-1 focus:ring-black/10'
-                      : 'text-[#F5F5F7] placeholder-[#6E6E73] focus:border-white/20 focus:ring-1 focus:ring-white/10'
-                  }`}
+                  className="w-full pl-8 pr-3 py-1.5 rounded-full text-xs sm:text-sm glass-pill text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] transition-all focus:outline-none focus:border-[var(--border-strong)]"
                 />
               </form>
 
@@ -346,7 +337,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                               {course.instructor?.full_name || 'Docente OpenLMS'}
                             </p>
                           </div>
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#32D74B]/15 text-[#32D74B] shrink-0">
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full status-badge-success shrink-0">
                             Gratis
                           </span>
                         </button>
@@ -361,14 +352,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <button
               type="button"
               onClick={toggleTheme}
-              className="touch-target p-2 rounded-full glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:glass-hover transition flex items-center justify-center shrink-0"
+              className="touch-target p-2 rounded-full glass-pill text-[var(--text-primary)] hover:glass-hover transition flex items-center justify-center shrink-0"
               title={theme === 'dark' ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'}
               aria-label="Conmutar tema"
             >
               {theme === 'dark' ? (
-                <Sun className="w-4 h-4 text-[#FF9F0A]" />
+                <Sun className="w-4 h-4" />
               ) : (
-                <Moon className="w-4 h-4 text-[#1D1D1F]" />
+                <Moon className="w-4 h-4" />
               )}
             </button>
 
@@ -454,7 +445,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           }}
                           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition text-left"
                         >
-                          <GraduationCap className="w-4 h-4 text-[#32D74B]" />
+                          <GraduationCap className="w-4 h-4 text-[var(--text-secondary)]" />
                           <span>Enseñar en la Plataforma</span>
                         </button>
                       )}
@@ -472,7 +463,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     </div>
 
                     {/* Cerrar Sesión */}
-                    <div className="pt-1 border-t border-black/[0.05] dark:border-white/[0.08]">
+                    <div className="pt-1 border-t border-[var(--border-subtle)]">
                       <button
                         type="button"
                         onClick={() => {
@@ -480,7 +471,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           signOut();
                           navigate('/auth');
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[#FF453A] hover:bg-[#FF453A]/10 transition text-left text-xs font-medium"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--status-error)] hover:bg-[var(--status-error-bg)] transition text-left text-xs font-medium"
                       >
                         <LogOut className="w-4 h-4" />
                         <span>Cerrar Sesión</span>
@@ -512,11 +503,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar cursos, áreas o docentes..."
-                className={`w-full pl-9 pr-4 py-2 rounded-full text-xs glass-pill focus:outline-none ${
-                  isLight
-                    ? 'text-[#1D1D1F] placeholder-[#86868B] focus:border-black/20'
-                    : 'text-[#F5F5F7] placeholder-[#6E6E73] focus:border-white/20'
-                }`}
+                className="w-full pl-9 pr-4 py-2 rounded-full text-xs glass-pill text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--border-strong)]"
               />
             </form>
             {searchQuery.trim().length > 0 && (
@@ -566,9 +553,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         <div
           role="status"
           aria-live="polite"
-          className="w-full px-3 py-2 text-center text-xs font-medium border-b border-black/10 dark:border-white/10 glass-thick flex items-center justify-center gap-2 text-[var(--text-secondary)]"
+          className="w-full px-3 py-2 text-center text-xs font-medium border-b border-[var(--border-subtle)] glass-thick flex items-center justify-center gap-2 text-[var(--text-secondary)]"
         >
-          <WifiOff className="w-3.5 h-3.5 text-[#FF9F0A] shrink-0" />
+          <WifiOff className="w-3.5 h-3.5 text-[var(--status-warning)] shrink-0" />
           <span>Sin conexión — reconectando con OpenLMS...</span>
         </div>
       )}
@@ -670,7 +657,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   }}
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition text-left"
                 >
-                  <GraduationCap className="w-5 h-5 text-[#32D74B] shrink-0" />
+                  <GraduationCap className="w-5 h-5 opacity-80 shrink-0" />
                   <span>Enseñar en la Plataforma</span>
                 </button>
               )}
@@ -724,7 +711,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     signOut();
                     navigate('/auth');
                   }}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#FF453A] hover:bg-[#FF453A]/10 transition shrink-0"
+                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--status-error)] hover:bg-[var(--status-error-bg)] transition shrink-0"
                 >
                   Cerrar Sesión
                 </button>

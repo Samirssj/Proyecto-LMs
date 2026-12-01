@@ -448,10 +448,10 @@ export const CoursePlayerPage: React.FC = () => {
         return (
           <div
             key={idx}
-            className="my-4 rounded-2xl overflow-hidden border border-white/10 bg-[#000514]"
+            className="my-4 rounded-2xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-deep)]"
           >
             {hasLang && (
-              <div className="px-4 py-1.5 bg-white/[0.05] border-b border-white/10 text-[11px] font-mono uppercase text-[#A1A1AA]">
+              <div className="px-4 py-1.5 bg-[var(--bg-surface-2)] border-b border-[var(--border-subtle)] text-[11px] font-mono uppercase text-[var(--text-secondary)]">
                 {firstLine}
               </div>
             )}
@@ -572,13 +572,13 @@ export const CoursePlayerPage: React.FC = () => {
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
                   <div
-                    className="h-full bg-[#1D1D1F] dark:bg-[#F5F5F7] transition-all duration-300 rounded-full"
+                    className="h-full bg-[var(--cta-bg)] transition-all duration-300 rounded-full"
                     style={{ width: `${enrollment.progress_percent}%` }}
                   />
                 </div>
               </div>
               {enrollment.progress_percent >= 100 && (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#30D158]/20 border border-[#30D158]/40 text-xs font-bold text-[#30D158]">
+                <span className="px-2.5 py-0.5 rounded-full status-badge-success text-xs font-bold">
                   ¡100%!
                 </span>
               )}
@@ -590,7 +590,7 @@ export const CoursePlayerPage: React.FC = () => {
               type="button"
               disabled={unenrolling}
               onClick={handleUnenrollCourse}
-              className="touch-target px-4 py-2 rounded-full glass-action-btn text-xs font-medium text-[var(--text-secondary)] hover:text-[#FF453A] hover:border-[#FF453A]/30 transition flex items-center gap-1.5 shadow-sm"
+              className="touch-target px-4 py-2 rounded-full glass-action-btn text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-error)] hover:border-[var(--status-error-border)] transition flex items-center gap-1.5 shadow-sm"
               title="Cancelar mi matrícula en este curso"
             >
               <UserMinus className="w-3.5 h-3.5" />
@@ -641,8 +641,8 @@ export const CoursePlayerPage: React.FC = () => {
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-semibold tracking-wide border flex items-center gap-1.5 shadow-sm ${
                       streamingEmbed.type === 'youtube'
-                        ? 'bg-red-500/15 border-red-500/30 text-red-400'
-                        : 'bg-sky-500/15 border-sky-500/30 text-sky-400'
+                        ? 'status-badge-error'
+                        : 'glass-pill text-[var(--text-primary)]'
                     }`}
                   >
                     <span className="w-2 h-2 rounded-full animate-pulse bg-current" />
@@ -655,7 +655,7 @@ export const CoursePlayerPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="rounded-3xl overflow-hidden bg-[#090A0F] border border-white/[0.15] shadow-2xl aspect-video relative flex items-center justify-center">
+              <div className="rounded-3xl overflow-hidden bg-black border border-[var(--border-subtle)] shadow-2xl aspect-video relative flex items-center justify-center">
                 {resolvingVideo ? (
                   <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
                     <AnimatedIcon name="exito-subida-archivo" className="w-12 h-12" />
@@ -693,7 +693,7 @@ export const CoursePlayerPage: React.FC = () => {
                         'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
                       );
                     }}
-                    className="w-full h-full object-contain bg-[#000000]"
+                    className="w-full h-full object-contain bg-black"
                   />
                 )}
               </div>
@@ -757,10 +757,10 @@ export const CoursePlayerPage: React.FC = () => {
           {activeLesson.lesson_type === 'presentation' && (
             <div
               ref={presentationRef}
-              className="openlms-card rounded-3xl overflow-hidden border border-white/10 bg-[#1E1F20]"
+              className="openlms-card rounded-3xl overflow-hidden border border-[var(--border-subtle)]"
             >
-              <div className="px-5 py-3.5 border-b border-black/10 dark:border-white/10 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-amber-700 dark:text-[#F59E0B]">
+              <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-[var(--status-warning)]">
                   <Presentation className="w-4 h-4" />
                   <span>VISOR INTERACTIVO DE PRESENTACIÓN</span>
                 </div>
@@ -785,7 +785,7 @@ export const CoursePlayerPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-6 space-y-5 bg-[#1E1F20]">
+              <div className="p-6 space-y-5 bg-[var(--bg-surface-1)]">
                 {combinedImages.length > 0 ? (
                   <div className="space-y-4">
                     <div className="rounded-2xl overflow-hidden border border-white/10 bg-white/[0.05] flex items-center justify-center min-h-[360px] max-h-[520px]">
@@ -868,7 +868,7 @@ export const CoursePlayerPage: React.FC = () => {
                           className="w-full h-56 object-cover"
                         />
                         {img.caption && (
-                          <figcaption className="px-3.5 py-2 text-xs text-[#94A3B8]">
+                          <figcaption className="px-3.5 py-2 text-xs text-[var(--text-secondary)]">
                             {img.caption}
                           </figcaption>
                         )}
@@ -970,7 +970,7 @@ export const CoursePlayerPage: React.FC = () => {
               onClick={handleToggleComplete}
               className={`touch-target w-full sm:w-auto px-6 py-2.5 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition shadow-sm ${
                 isCurrentCompleted
-                  ? 'bg-[#32D74B] text-white'
+                  ? 'status-badge-success'
                   : 'apple-btn-primary'
               }`}
             >
@@ -1048,9 +1048,9 @@ export const CoursePlayerPage: React.FC = () => {
                         >
                           <div className="mt-0.5 shrink-0">
                             {isDone ? (
-                              <CheckCircle2 className="w-4 h-4 text-[#30D158]" />
+                              <CheckCircle2 className="w-4 h-4 text-[var(--status-success)]" />
                             ) : isLocked ? (
-                              <Lock className="w-4 h-4 text-[#FF9F0A]" />
+                              <Lock className="w-4 h-4 text-[var(--status-warning)]" />
                             ) : (
                               <Circle className="w-4 h-4 text-[var(--text-secondary)]" />
                             )}
@@ -1064,9 +1064,9 @@ export const CoursePlayerPage: React.FC = () => {
                                 {lesson.lesson_type === 'video' ? (
                                   <MonitorPlay className="w-3 h-3 text-[var(--text-secondary)]" />
                                 ) : lesson.lesson_type === 'presentation' ? (
-                                  <Presentation className="w-3 h-3 text-[#F59E0B]" />
+                                  <Presentation className="w-3 h-3 text-[var(--status-warning)]" />
                                 ) : (
-                                  <FileText className="w-3 h-3 text-emerald-500" />
+                                  <FileText className="w-3 h-3 text-[var(--status-success)]" />
                                 )}
                                 {lesson.lesson_type}
                               </span>
@@ -1149,7 +1149,7 @@ export const CoursePlayerPage: React.FC = () => {
                   className="w-full p-3 rounded-xl bg-white/[0.05] border border-white/10 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:outline-none focus:border-white/30"
                 />
                 {msgFeedback && (
-                  <p className="text-xs text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/30 p-2.5 rounded-xl">
+                  <p className="text-xs status-badge-success p-2.5 rounded-xl">
                     {msgFeedback}
                   </p>
                 )}

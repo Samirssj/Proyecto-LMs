@@ -85,7 +85,7 @@ export const EnableInstructorModal: React.FC = () => {
       case 'Scale':
         return <Scale className="w-5 h-5 text-[var(--text-primary)]" />;
       default:
-        return <GraduationCap className="w-5 h-5 text-[#32D74B]" />;
+        return <GraduationCap className="w-5 h-5 text-[var(--text-primary)]" />;
     }
   };
 
@@ -177,9 +177,7 @@ export const EnableInstructorModal: React.FC = () => {
                   onClick={() => toggleArea(area.id)}
                   className={`touch-target text-left p-3.5 rounded-2xl border transition flex items-start gap-3 ${
                     isSelected
-                      ? isLight
-                        ? 'bg-black/5 border-black/20 text-[#1D1D1F] shadow-sm'
-                        : 'bg-white/10 border-white/20 text-[#F5F5F7] shadow-sm'
+                      ? 'bg-[var(--bg-surface-2)] border-[var(--border-strong)] text-[var(--text-primary)] shadow-sm'
                       : 'glass-pill hover:glass-hover text-[var(--text-primary)] border-transparent'
                   }`}
                 >
@@ -194,16 +192,14 @@ export const EnableInstructorModal: React.FC = () => {
                       <span
                         className={`w-5 h-5 rounded-full flex items-center justify-center border shrink-0 ${
                           isSelected
-                            ? isLight
-                              ? 'bg-[#1D1D1F] border-[#1D1D1F] text-white'
-                              : 'bg-[#F5F5F7] border-[#F5F5F7] text-[#1D1D1F]'
-                            : 'border-white/20'
+                            ? 'bg-[var(--cta-bg)] border-[var(--cta-bg)] text-[var(--cta-fg)]'
+                            : 'border-[var(--border-strong)]'
                         }`}
                       >
                         {isSelected && <Check className="w-3.5 h-3.5" />}
                       </span>
                     </div>
-                    <p className="text-xs text-[var(--text-tertiary)] line-clamp-2 mt-1">
+                    <p className="text-xs text-[var(--text-secondary)] line-clamp-2 mt-1">
                       {area.description}
                     </p>
                   </div>
@@ -213,7 +209,7 @@ export const EnableInstructorModal: React.FC = () => {
           </div>
 
           {errorMsg && (
-            <div className="p-3.5 rounded-2xl bg-[#FF453A]/15 border border-[#FF453A]/30 text-sm text-[#FF453A] flex items-center gap-2.5">
+            <div className="p-3.5 rounded-2xl status-badge-error text-sm flex items-center gap-2.5">
               <AnimatedIcon name="alerta" className="w-5 h-5 shrink-0" />
               <span>{errorMsg}</span>
             </div>
