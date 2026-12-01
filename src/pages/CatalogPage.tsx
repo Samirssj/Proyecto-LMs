@@ -15,7 +15,6 @@ import {
   Layers,
   Network,
   Radio,
-  RotateCw,
   Shield,
   Sparkles,
   Terminal,
@@ -485,10 +484,10 @@ export const CatalogPage: React.FC = () => {
               <div className="pt-2">
                 <Link
                   to={`/courses/${activeBgCourse.slug || activeBgCourse.id}`}
-                  className="inline-flex items-center gap-3.5 p-2 pr-4 rounded-2xl glass-card border border-white/20 dark:border-white/10 hover:border-emerald-500/50 hover:scale-[1.02] active:scale-95 transition-all shadow-xl group/preview bg-black/40 backdrop-blur-md"
+                  className="inline-flex items-center gap-3.5 p-2 pr-4 rounded-2xl glass-card border border-black/10 dark:border-white/10 hover:border-black/25 dark:hover:border-white/25 hover:scale-[1.02] active:scale-95 transition-all shadow-lg group/preview"
                   title={`Ver curso: ${activeBgCourse.title}`}
                 >
-                  <div className="w-16 h-12 rounded-xl overflow-hidden flex-shrink-0 bg-black/50 border border-white/10 shadow-inner">
+                  <div className="w-16 h-12 rounded-xl overflow-hidden flex-shrink-0 bg-black/10 dark:bg-black/50 border border-black/10 dark:border-white/10 shadow-inner">
                     <HybridImage
                       archivoId={activeBgCourse.thumbnail_archivo_id}
                       fallbackUrl={activeBgCourse.thumbnail_url}
@@ -497,8 +496,8 @@ export const CatalogPage: React.FC = () => {
                     />
                   </div>
                   <div className="min-w-0 text-left">
-                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
                       <span>{activeBgCourse.area?.name || 'Tecnología'}</span>
                     </div>
                     <h4 className="text-xs font-bold text-[var(--text-primary)] truncate max-w-[200px] sm:max-w-xs md:max-w-md">
@@ -508,7 +507,7 @@ export const CatalogPage: React.FC = () => {
                       {activeBgCourse.instructor?.full_name || 'Docente OpenLMS'}
                     </p>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-emerald-400 group-hover/preview:translate-x-1 transition-transform ml-auto flex-shrink-0" />
+                  <ArrowRight className="w-4 h-4 text-[var(--text-secondary)] group-hover/preview:text-[var(--text-primary)] group-hover/preview:translate-x-1 transition-all ml-auto flex-shrink-0" />
                 </Link>
               </div>
             )}
@@ -519,16 +518,16 @@ export const CatalogPage: React.FC = () => {
             {activeBgCourse && (
               <Link
                 to={`/courses/${activeBgCourse.slug || activeBgCourse.id}`}
-                className="pointer-events-auto glass-card bg-black/50 dark:bg-black/60 backdrop-blur-md border border-white/15 rounded-2xl p-3 sm:p-4 text-right max-w-xs shadow-2xl hover:scale-[1.03] transition-all group/hero-focus"
+                className="pointer-events-auto glass-card border border-black/10 dark:border-white/15 hover:border-black/25 dark:hover:border-white/30 rounded-2xl p-3.5 sm:p-4 text-right max-w-xs shadow-xl hover:scale-[1.03] transition-all group/hero-focus"
                 title={`Explorar curso: ${activeBgCourse.title}`}
               >
-                <span className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider block mb-1">
+                <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold uppercase tracking-wider block mb-1">
                   En Portada • {activeBgCourse.area?.name || 'Tecnología'}
                 </span>
-                <p className="text-xs font-bold text-white line-clamp-2 group-hover/hero-focus:text-emerald-300 transition-colors">
+                <p className="text-xs font-bold text-[var(--text-primary)] line-clamp-2 transition-colors">
                   {activeBgCourse.title}
                 </p>
-                <div className="inline-flex items-center gap-1.5 text-[11px] text-[#FF9F0A] font-semibold mt-2">
+                <div className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] group-hover/hero-focus:text-[var(--text-primary)] font-semibold mt-2 transition-colors">
                   <span>Ver curso completo</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover/hero-focus:translate-x-1 transition-transform" />
                 </div>
@@ -773,84 +772,59 @@ export const CatalogPage: React.FC = () => {
         aria-label="Asistente Byte"
         className="fixed bottom-5 right-5 z-40 select-none flex flex-col items-end gap-2 group/byte-widget"
       >
-        {/* Terminal Speech Bubble de Byte */}
+        {/* Terminal Speech Bubble de Byte — Adaptada al tema global Apple Graphite & Titanium */}
         {!isByteCollapsed && (
           <div
             key={terminalKey}
             onClick={() => handleNextTerminalQuote()}
-            className="relative max-w-[280px] sm:max-w-[320px] p-3 sm:p-3.5 rounded-2xl bg-[#0B101E]/95 backdrop-blur-md border border-slate-700/80 shadow-2xl cursor-pointer hover:border-emerald-500/50 hover:scale-[1.02] transition-all duration-300 animate-in fade-in slide-in-from-bottom-2 group/terminal"
+            className={`relative max-w-[280px] sm:max-w-[320px] p-3.5 sm:p-4 rounded-2xl glass-card border shadow-xl cursor-pointer hover:scale-[1.01] transition-all duration-300 animate-in fade-in slide-in-from-bottom-2 group/terminal ${isLight
+                ? 'border-black/10 hover:border-black/20'
+                : 'border-white/15 hover:border-white/25'
+              }`}
             title="Haz clic para ver otra frase motivacional o tip"
           >
-            {/* Header de la Terminal: Botón Recargar Naranja y Botón Minimizar */}
-            <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-slate-800">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#32D74B] animate-pulse" />
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400">
-                  Byte Terminal v2.4
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={(e) => handleNextTerminalQuote(e)}
-                  className="p-1 rounded-full border border-[#FF9F0A] text-[#FF9F0A] hover:bg-[#FF9F0A]/10 hover:rotate-180 transition-all duration-500 shadow-sm"
-                  title="Siguiente frase"
-                >
-                  <RotateCw className="w-3 h-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsByteCollapsed(true);
-                  }}
-                  className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
-                  title="Minimizar viñeta"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-
             {/* Contenido Terminal Monospace */}
-            <div className="font-mono text-[11px] sm:text-xs text-gray-100 leading-relaxed pr-1">
-              <span className="text-[#00FF66] font-bold mr-1.5 select-none">$</span>
+            <div className="font-mono text-[11px] sm:text-xs text-[var(--text-primary)] leading-relaxed pr-1">
+              <span className="text-[var(--text-secondary)] font-bold mr-1.5 select-none">$</span>
               <span className="break-words">
                 {TERMINAL_QUOTES[terminalQuoteIndex].quote}
               </span>
-              <span className="inline-block w-1.5 h-3.5 bg-[#00FF66] ml-1 animate-pulse align-middle" />
+              <span className="inline-block w-1.5 h-3.5 bg-[var(--text-primary)]/60 ml-1 animate-pulse align-middle rounded-[1px]" />
             </div>
 
             {/* Autor en Comentario de Terminal */}
-            <div className="mt-2 font-mono text-[10px] text-slate-400 select-none">
+            <div className="mt-2 font-mono text-[10px] text-[var(--text-secondary)] select-none">
               # {TERMINAL_QUOTES[terminalQuoteIndex].author}
             </div>
 
             {/* Flecha / Apéndice hacia Byte */}
-            <div className="absolute -bottom-1.5 right-6 w-3 h-3 rotate-45 bg-[#0B101E] border-r border-b border-slate-700/80" />
+            <div
+              className={`absolute -bottom-1.5 right-6 w-3 h-3 rotate-45 border-r border-b ${isLight
+                  ? 'bg-[#FFFFFF]/90 border-black/10'
+                  : 'bg-[#1C1C1E]/95 border-white/15'
+                }`}
+            />
           </div>
         )}
 
         {/* Mascota Laptop Byte compacta (Tamaño adecuado para lista/vista) */}
         <div
-          onClick={() => {
-            if (isByteCollapsed) {
-              setIsByteCollapsed(false);
-            } else {
-              handleNextTerminalQuote();
-            }
-          }}
+          onClick={() => setIsByteCollapsed((prev) => !prev)}
           className="relative flex items-center justify-center cursor-pointer p-1 group/mascot"
-          title={isByteCollapsed ? 'Toca a Byte para abrir consejos y frases' : 'Toca a Byte para interactuar'}
+          title={isByteCollapsed ? 'Toca a Byte para abrir consejos y frases' : 'Toca a Byte para ocultar o mostrar la viñeta'}
         >
-          <div className="absolute inset-0 rounded-full bg-emerald-500/[0.12] dark:bg-emerald-500/[0.08] blur-xl transform scale-125 pointer-events-none group-hover/mascot:scale-150 transition-transform" />
           <img
             src="/logo.png"
             alt="Byte Mascota"
-            className="w-16 h-16 sm:w-20 sm:h-20 object-contain animate-mascot-float drop-shadow-2xl group-hover:scale-110 group-active:scale-95 transition-transform duration-200"
+            className="w-16 h-16 sm:w-20 sm:h-20 object-contain animate-mascot-float drop-shadow-xl group-hover:scale-110 group-active:scale-95 transition-transform duration-200"
           />
           {isByteCollapsed && (
-            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#FF9F0A] border-2 border-[#111113] animate-pulse" />
+            <span
+              className={`absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border-2 animate-pulse ${isLight
+                  ? 'bg-[#1D1D1F] border-[#F5F5F7]'
+                  : 'bg-[#F5F5F7] border-[#111113]'
+                }`}
+            />
           )}
         </div>
       </aside>

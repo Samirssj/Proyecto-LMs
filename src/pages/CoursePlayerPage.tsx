@@ -469,7 +469,7 @@ export const CoursePlayerPage: React.FC = () => {
             if (!trimmed) return null;
             if (trimmed.startsWith('# ')) {
               return (
-                <h2 key={pIdx} className="text-xl sm:text-2xl font-bold text-white pt-2">
+                <h2 key={pIdx} className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] pt-2">
                   {trimmed.slice(2)}
                 </h2>
               );
@@ -483,7 +483,7 @@ export const CoursePlayerPage: React.FC = () => {
             }
             if (trimmed.startsWith('### ')) {
               return (
-                <h4 key={pIdx} className="text-base font-semibold text-white pt-1">
+                <h4 key={pIdx} className="text-base font-semibold text-[var(--text-primary)] pt-1">
                   {trimmed.slice(4)}
                 </h4>
               );
@@ -491,7 +491,7 @@ export const CoursePlayerPage: React.FC = () => {
             return (
               <p
                 key={pIdx}
-                className="text-sm sm:text-base text-slate-200 leading-relaxed whitespace-pre-line"
+                className="text-sm sm:text-base text-[var(--text-primary)]/90 leading-relaxed whitespace-pre-line"
               >
                 {trimmed}
               </p>
@@ -714,14 +714,14 @@ export const CoursePlayerPage: React.FC = () => {
               ref={presentationRef}
               className="openlms-card rounded-3xl overflow-hidden border border-white/10 bg-[#1E1F20]"
             >
-              <div className="px-5 py-3.5 bg-white/[0.04] border-b border-white/10 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-[#F59E0B]">
+              <div className="px-5 py-3.5 border-b border-black/10 dark:border-white/10 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-amber-700 dark:text-[#F59E0B]">
                   <Presentation className="w-4 h-4" />
                   <span>VISOR INTERACTIVO DE PRESENTACIÓN</span>
                 </div>
                 <div className="flex items-center gap-2">
                   {combinedImages.length > 1 && (
-                    <span className="text-xs tabular-nums text-[#A1A1AA]">
+                    <span className="text-xs tabular-nums text-[var(--text-secondary)]">
                       Diapositiva {slideIndex + 1} de {combinedImages.length}
                     </span>
                   )}
@@ -732,7 +732,7 @@ export const CoursePlayerPage: React.FC = () => {
                         presentationRef.current.requestFullscreen();
                       }
                     }}
-                    className="touch-target px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-white/15 text-xs font-semibold text-white hover:bg-white/[0.16] flex items-center gap-1.5 transition"
+                    className="touch-target px-3.5 py-1.5 rounded-full glass-action-btn text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5 transition"
                   >
                     <Maximize2 className="w-3.5 h-3.5" />
                     <span>Pantalla Completa</span>
