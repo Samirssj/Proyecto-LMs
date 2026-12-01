@@ -179,7 +179,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
         </div>
 
         {/* Cuerpo de la Tarjeta */}
-        <div className="p-5 space-y-2.5">
+        <div className="p-4 sm:p-5 space-y-2.5 min-w-0">
           {favError && (
             <div className="px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-[11px] text-red-400 leading-snug flex flex-col gap-1.5">
               <span>{favError}</span>

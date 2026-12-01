@@ -270,19 +270,19 @@ export const ProfilePage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <div className="max-w-5xl mx-auto px-0 sm:px-2 py-2 sm:py-4 space-y-6 sm:space-y-8">
       <div>
         <span className="text-xs font-semibold text-[var(--text-secondary)] tracking-wide">
           Gestión de Perfil y Seguridad
         </span>
-        <h1 className="text-2xl sm:text-3xl font-extrabold mt-1 text-[var(--text-primary)]">
+        <h1 className="text-xl sm:text-3xl font-extrabold mt-1 text-[var(--text-primary)]">
           Perfil Público, Áreas de Enseñanza y Seguridad
         </h1>
       </div>
 
       {/* TARJETA 1: PERFIL PÚBLICO Y AVATAR */}
       <section
-        className="glass-card rounded-3xl p-6 sm:p-8 space-y-6 shadow-xl transition-all"
+        className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-6 shadow-xl transition-all"
       >
         <div className={`flex items-center gap-3 border-b pb-4 ${isLight ? 'border-black/[0.06]' : 'border-white/[0.08]'}`}>
           <div className="w-10 h-10 rounded-2xl glass-pill flex items-center justify-center text-[var(--text-secondary)]">

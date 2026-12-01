@@ -1035,14 +1035,14 @@ export const CourseStudioPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <div className="max-w-[1360px] mx-auto px-0 sm:px-2 py-2 sm:py-4 space-y-6 sm:space-y-8">
       {/* Cabecera de Course Studio */}
-      <div className="glass-card rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 border border-black/5 dark:border-white/10 shadow-xl">
-        <div className="space-y-2">
+      <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6 border border-black/5 dark:border-white/10 shadow-xl">
+        <div className="space-y-2 min-w-0">
           <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
             <span>Course Studio · Panel Docente</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)]">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-[var(--text-primary)]">
             Course Studio — Panel de Creación y Auditoría Docente
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
@@ -1058,51 +1058,51 @@ export const CourseStudioPage: React.FC = () => {
             onClick={handleStartCreateNewCourse}
             className="touch-target px-5 py-2.5 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-sm"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>Crear Nuevo Curso (Borrador)</span>
           </button>
         </div>
       </div>
 
-      {/* Control Segmentado de Pestañas de Course Studio */}
-      <div className="flex items-center overflow-x-auto pb-1">
-        <div className="segmented-control">
+      {/* Control Segmentado de Pestañas de Course Studio (Scroll táctil horizontal en pantallas estrechas) */}
+      <div className="flex items-center overflow-x-auto scrollbar-none pb-1 max-w-full">
+        <div className="segmented-control w-max">
           <button
             type="button"
             onClick={() => setActiveStudioTab('my_courses')}
-            className={`segmented-pill ${
+            className={`segmented-pill whitespace-nowrap ${
               activeStudioTab === 'my_courses'
                 ? 'segmented-pill-active'
                 : 'segmented-pill-inactive'
             }`}
           >
-            <Layers className="w-4 h-4" />
+            <Layers className="w-4 h-4 shrink-0" />
             <span>1. Mis Cursos ({studioCourses.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveStudioTab('builder')}
-            className={`segmented-pill ${
+            className={`segmented-pill whitespace-nowrap ${
               activeStudioTab === 'builder'
                 ? 'segmented-pill-active'
                 : 'segmented-pill-inactive'
             }`}
           >
-            <Edit3 className="w-4 h-4" />
+            <Edit3 className="w-4 h-4 shrink-0" />
             <span>2. Constructor de Curso y Lecciones Polimórficas</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveStudioTab('reports')}
-            className={`segmented-pill ${
+            className={`segmented-pill whitespace-nowrap ${
               activeStudioTab === 'reports'
                 ? 'segmented-pill-active'
                 : 'segmented-pill-inactive'
             }`}
           >
-            <FileText className="w-4 h-4" />
+            <FileText className="w-4 h-4 shrink-0" />
             <span>3. Reportes Docentes y Auditoría</span>
           </button>
         </div>
@@ -1271,9 +1271,9 @@ export const CourseStudioPage: React.FC = () => {
 
       {/* PESTAÑA 2: CONSTRUCTOR DE CURSO Y EDITOR POLIMÓRFICO DE LECCIONES (RF08, RF09) */}
       {activeStudioTab === 'builder' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
           {/* Columna Izquierda: Metadatos del Curso + Portada (5 cols) */}
-          <div className="lg:col-span-5 openlms-card rounded-3xl p-6 space-y-5">
+          <div className="lg:col-span-5 openlms-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-5 min-w-0">
             <div className={`flex items-center justify-between border-b pb-3 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
               <div>
                 <span className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
@@ -1473,9 +1473,9 @@ export const CourseStudioPage: React.FC = () => {
           </div>
 
           {/* Columna Derecha: Creador de Secciones, Lecciones Polimórficas y Switch Preview Libre (7 cols) */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="lg:col-span-7 space-y-6 min-w-0">
             {!editingCourseId ? (
-              <div className="openlms-card rounded-3xl p-10 text-center space-y-3">
+              <div className="openlms-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 text-center space-y-3">
                 <FolderPlus className="w-10 h-10 text-[var(--text-secondary)] mx-auto" />
                 <h3 className="text-lg font-bold text-[var(--text-primary)]">
                   Guarda primero los datos básicos del curso
@@ -1488,11 +1488,11 @@ export const CourseStudioPage: React.FC = () => {
             ) : (
               <>
                 {/* Creador de Secciones */}
-                <div className="openlms-card rounded-3xl p-6 space-y-4">
+                <div className="openlms-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-4">
                   <h3 className="text-base font-bold text-[var(--text-primary)]">
                     Paso 2: Estructura de Secciones
                   </h3>
-                  <form onSubmit={handleAddSection} className="flex gap-3">
+                  <form onSubmit={handleAddSection} className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
                     <input
                       type="text"
                       required

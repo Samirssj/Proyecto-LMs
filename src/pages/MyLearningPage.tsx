@@ -248,7 +248,7 @@ export const MyLearningPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <div className="max-w-[1360px] mx-auto px-0 sm:px-2 py-2 sm:py-4 space-y-6 sm:space-y-8">
       {errorBanner && (
         <div
           role="alert"
@@ -266,85 +266,87 @@ export const MyLearningPage: React.FC = () => {
       )}
 
       {/* Cabecera */}
-      <div className="glass-card rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-xl">
-        <div className="space-y-2">
+      <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6 shadow-xl">
+        <div className="space-y-2 min-w-0">
           <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
             <span>Panel del Estudiante</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)]">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-[var(--text-primary)] break-words">
             Mi Aprendizaje — {user.full_name}
           </h1>
-          <p className="text-sm text-[var(--text-secondary)]">
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
             Continúa tus cursos exactamente en la lección y segundo donde los dejaste o
             exporta tus reportes académicos en PDF.
           </p>
         </div>
 
         {/* Métricas rápidas como Mini-Tarjetas de Vidrio Elegantes */}
-        <div className="grid grid-cols-3 gap-3 shrink-0">
-          <div className="p-4 rounded-2xl text-center glass-pill shadow-sm min-w-[90px]">
-            <span className="text-2xl font-bold tracking-tight text-[var(--text-primary)] block">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0 w-full lg:w-auto">
+          <div className="p-2.5 sm:p-4 rounded-2xl text-center glass-pill shadow-sm min-w-0">
+            <span className="text-lg sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] block tabular-nums">
               {inProgressEnrollments.length}
             </span>
-            <span className="text-xs font-medium text-[var(--text-secondary)]">En Curso</span>
+            <span className="text-[10px] sm:text-xs font-medium text-[var(--text-secondary)] truncate block">En Curso</span>
           </div>
-          <div className="p-4 rounded-2xl text-center glass-pill shadow-sm min-w-[90px]">
-            <span className="text-2xl font-bold tracking-tight text-[#32D74B] block">
+          <div className="p-2.5 sm:p-4 rounded-2xl text-center glass-pill shadow-sm min-w-0">
+            <span className="text-lg sm:text-2xl font-bold tracking-tight text-[#32D74B] block tabular-nums">
               {completedEnrollments.length}
             </span>
-            <span className="text-xs font-medium text-[var(--text-secondary)]">Completados</span>
+            <span className="text-[10px] sm:text-xs font-medium text-[var(--text-secondary)] truncate block">Completados</span>
           </div>
-          <div className="p-4 rounded-2xl text-center glass-pill shadow-sm min-w-[90px]">
-            <span className="text-2xl font-bold tracking-tight text-rose-500 block">
+          <div className="p-2.5 sm:p-4 rounded-2xl text-center glass-pill shadow-sm min-w-0">
+            <span className="text-lg sm:text-2xl font-bold tracking-tight text-rose-500 block tabular-nums">
               {favoriteCourses.length}
             </span>
-            <span className="text-xs font-medium text-[var(--text-secondary)]">Favoritos</span>
+            <span className="text-[10px] sm:text-xs font-medium text-[var(--text-secondary)] truncate block">Favoritos</span>
           </div>
         </div>
       </div>
 
       {/* Barra de Filtros y Acción Separada de Exportar PDF */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Control Segmentado exclusivo para filtrar vistas */}
-        <div className="segmented-control overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab('in_progress')}
-            className={`segmented-pill ${
-              activeTab === 'in_progress'
-                ? 'segmented-pill-active'
-                : 'segmented-pill-inactive'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>En Curso ({inProgressEnrollments.length})</span>
-          </button>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        {/* Control Segmentado exclusivo para filtrar vistas (scroll horizontal táctil en pantallas estrechas) */}
+        <div className="overflow-x-auto scrollbar-none max-w-full">
+          <div className="segmented-control w-max">
+            <button
+              type="button"
+              onClick={() => setActiveTab('in_progress')}
+              className={`segmented-pill whitespace-nowrap ${
+                activeTab === 'in_progress'
+                  ? 'segmented-pill-active'
+                  : 'segmented-pill-inactive'
+              }`}
+            >
+              <BookOpen className="w-4 h-4 shrink-0" />
+              <span>En Curso ({inProgressEnrollments.length})</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('completed')}
-            className={`segmented-pill ${
-              activeTab === 'completed'
-                ? 'segmented-pill-active'
-                : 'segmented-pill-inactive'
-            }`}
-          >
-            <Award className="w-4 h-4" />
-            <span>Completados ({completedEnrollments.length})</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('completed')}
+              className={`segmented-pill whitespace-nowrap ${
+                activeTab === 'completed'
+                  ? 'segmented-pill-active'
+                  : 'segmented-pill-inactive'
+              }`}
+            >
+              <Award className="w-4 h-4 shrink-0" />
+              <span>Completados ({completedEnrollments.length})</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('favorites')}
-            className={`segmented-pill ${
-              activeTab === 'favorites'
-                ? 'segmented-pill-active'
-                : 'segmented-pill-inactive'
-            }`}
-          >
-            <Heart className="w-4 h-4" />
-            <span>Favoritos ({favoriteCourses.length})</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('favorites')}
+              className={`segmented-pill whitespace-nowrap ${
+                activeTab === 'favorites'
+                  ? 'segmented-pill-active'
+                  : 'segmented-pill-inactive'
+              }`}
+            >
+              <Heart className="w-4 h-4 shrink-0" />
+              <span>Favoritos ({favoriteCourses.length})</span>
+            </button>
+          </div>
         </div>
 
         {/* Botón Independiente de Vidrio para Exportar Reportes PDF */}

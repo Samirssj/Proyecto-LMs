@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  ArrowLeft,
   CheckCheck,
   GraduationCap,
   MessageSquare,
@@ -38,6 +39,7 @@ export const MessagesPage: React.FC = () => {
   const [threads, setThreads] = useState<MessageThreadRecord[]>([]);
   const [loadingThreads, setLoadingThreads] = useState<boolean>(true);
   const [selectedThreadKey, setSelectedThreadKey] = useState<string>('');
+  const [mobileChatOpen, setMobileChatOpen] = useState<boolean>(() => Boolean(initialCourseId));
   const [messages, setMessages] = useState<DirectMessageRecord[]>([]);
   const [loadingMessages, setLoadingMessages] = useState<boolean>(false);
   const [text, setText] = useState('');
@@ -310,80 +312,52 @@ export const MessagesPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* Cabecera estilo Apple Graphite & Titanium Glass */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+    <div className="max-w-[1360px] mx-auto px-0 sm:px-2 py-2 sm:py-4 space-y-4 sm:space-y-6">
+      {/* Cabecera estilo Apple Graphite & Titanium Glass (Oculta en móvil cuando un chat está abierto a pantalla completa) */}
+      <div
+        className={`${
+          mobileChatOpen ? 'hidden md:flex' : 'flex'
+        } flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4`}
+      >
+        <div className="min-w-0">
+          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
             Mensajería en Tiempo Real · Hilos Privados 1 a 1
           </span>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] mt-1">
+          <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] mt-1">
             Mensajería Directa Estudiante ↔ Docente
           </h1>
         </div>
 
-        {/* Selector de Rol Dual (Apple Segmented Control) */}
-        <div
-          className={`p-1 rounded-full border inline-flex items-center gap-1 self-start md:self-auto ${
-            isLight
-              ? 'bg-black/[0.05] border-black/[0.08]'
-              : 'bg-white/[0.05] border-white/[0.1]'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('student');
-              setForbiddenAlert(null);
-            }}
-            className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all ${
-              activeTab === 'student'
-                ? isLight
-                  ? 'bg-[#1D1D1F] text-white shadow-sm'
-                  : 'bg-[#F5F5F7] text-[#1D1D1F] shadow-sm'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+        {/* Selector de Rol Dual (Apple Segmented Control con scroll táctil seguro) */}
+        <div className="overflow-x-auto scrollbar-none max-w-full self-start md:self-auto">
+          <div
+            className={`p-1 rounded-full border inline-flex items-center gap-1 ${
+              isLight
+                ? 'bg-black/[0.05] border-black/[0.08]'
+                : 'bg-white/[0.05] border-white/[0.1]'
             }`}
           >
-            <GraduationCap className="w-3.5 h-3.5" />
-            <span>Mis Docentes ({studentThreads.length})</span>
-            {studentUnreadTotal > 0 && (
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  activeTab === 'student'
-                    ? isLight
-                      ? 'bg-white/20 text-white'
-                      : 'bg-black/15 text-[#1D1D1F]'
-                    : isLight
-                    ? 'bg-[#1D1D1F] text-white'
-                    : 'bg-[#F5F5F7] text-[#1D1D1F]'
-                }`}
-              >
-                {studentUnreadTotal}
-              </span>
-            )}
-          </button>
-
-          {showInstructorTab && (
             <button
               type="button"
               onClick={() => {
-                setActiveTab('instructor');
+                setActiveTab('student');
+                setMobileChatOpen(false);
                 setForbiddenAlert(null);
               }}
-              className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all ${
-                activeTab === 'instructor'
+              className={`px-3 sm:px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all ${
+                activeTab === 'student'
                   ? isLight
                     ? 'bg-[#1D1D1F] text-white shadow-sm'
                     : 'bg-[#F5F5F7] text-[#1D1D1F] shadow-sm'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Users className="w-3.5 h-3.5" />
-              <span>Mis Estudiantes ({instructorThreads.length})</span>
-              {instructorUnreadTotal > 0 && (
+              <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+              <span>Mis Docentes ({studentThreads.length})</span>
+              {studentUnreadTotal > 0 && (
                 <span
                   className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                    activeTab === 'instructor'
+                    activeTab === 'student'
                       ? isLight
                         ? 'bg-white/20 text-white'
                         : 'bg-black/15 text-[#1D1D1F]'
@@ -392,48 +366,59 @@ export const MessagesPage: React.FC = () => {
                       : 'bg-[#F5F5F7] text-[#1D1D1F]'
                   }`}
                 >
-                  {instructorUnreadTotal}
+                  {studentUnreadTotal}
                 </span>
               )}
             </button>
-          )}
+
+            {showInstructorTab && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('instructor');
+                  setMobileChatOpen(false);
+                  setForbiddenAlert(null);
+                }}
+                className={`px-3 sm:px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all ${
+                  activeTab === 'instructor'
+                    ? isLight
+                      ? 'bg-[#1D1D1F] text-white shadow-sm'
+                      : 'bg-[#F5F5F7] text-[#1D1D1F] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5 shrink-0" />
+                <span>Mis Estudiantes ({instructorThreads.length})</span>
+                {instructorUnreadTotal > 0 && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                      activeTab === 'instructor'
+                        ? isLight
+                          ? 'bg-white/20 text-white'
+                          : 'bg-black/15 text-[#1D1D1F]'
+                        : isLight
+                        ? 'bg-[#1D1D1F] text-white'
+                        : 'bg-[#F5F5F7] text-[#1D1D1F]'
+                    }`}
+                  >
+                    {instructorUnreadTotal}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Selector compacto móvil */}
-      {visibleThreads.length > 0 && (
-        <div className="flex items-center gap-2 lg:hidden">
-          <label className="text-xs font-medium text-[var(--text-secondary)] shrink-0">
-            Conversación:
-          </label>
-          <select
-            value={selectedThreadKey}
-            onChange={(e) => {
-              setSelectedThreadKey(e.target.value);
-              setForbiddenAlert(null);
-            }}
-            className={`flex-1 px-3.5 py-2 rounded-2xl border text-xs transition ${
-              isLight
-                ? 'bg-white border-black/15 text-[#1D1D1F] [color-scheme:light]'
-                : 'bg-[#18191C] border-white/15 text-[#F5F5F7] [color-scheme:dark]'
-            }`}
-          >
-            {visibleThreads.map((t) => {
-              const key = makeThreadKey(t);
-              return (
-                <option key={key} value={key}>
-                  {t.counterpart_name} · {t.course_title}
-                </option>
-              );
-            })}
-          </select>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[600px]">
-        {/* Columna Izquierda: Lista de Hilos 1-a-1 (4 cols) */}
-        <div className="lg:col-span-4 glass-card rounded-3xl overflow-hidden flex flex-col shadow-sm">
-          <div className="p-4 border-b border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03]">
+      {/* PATRÓN MASTER–DETAIL NATIVO EN MÓVIL/PLEGABLE (< 768px) Y 2 COLUMNAS EN >= 768px */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6 min-h-[calc(100dvh-15rem)] md:min-h-[580px]">
+        {/* Columna Izquierda: Lista de Hilos 1-a-1 (Master) */}
+        <div
+          className={`${
+            mobileChatOpen ? 'hidden md:flex' : 'flex'
+          } md:col-span-5 lg:col-span-4 glass-card rounded-2xl sm:rounded-3xl overflow-hidden flex-col shadow-sm min-w-0`}
+        >
+          <div className="p-3.5 sm:p-4 border-b border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03]">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
               {activeTab === 'instructor'
                 ? `Mis Estudiantes (${instructorThreads.length})`
@@ -476,9 +461,10 @@ export const MessagesPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setSelectedThreadKey(key);
+                      setMobileChatOpen(true);
                       setForbiddenAlert(null);
                     }}
-                    className={`touch-target w-full text-left p-4 transition flex items-start gap-3 ${
+                    className={`touch-target w-full text-left p-3.5 sm:p-4 transition flex items-start gap-3 ${
                       isSelected
                         ? isLight
                           ? 'bg-black/[0.06] ring-1 ring-inset ring-black/15'
@@ -541,26 +527,39 @@ export const MessagesPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Columna Derecha: Hilo de Chat 1 a 1 en Tiempo Real (8 cols) */}
-        <div className="lg:col-span-8 glass-canvas-panel rounded-3xl overflow-hidden flex flex-col shadow-lg border border-black/5 dark:border-white/10">
+        {/* Columna Derecha: Hilo de Chat 1 a 1 en Tiempo Real (Detail — altura 100dvh en móvil) */}
+        <div
+          className={`${
+            mobileChatOpen ? 'flex h-[calc(100dvh-10.5rem)] md:h-auto' : 'hidden md:flex'
+          } md:col-span-7 lg:col-span-8 glass-canvas-panel rounded-2xl sm:rounded-3xl overflow-hidden flex-col shadow-lg border border-black/5 dark:border-white/10 min-w-0`}
+        >
           {activeThread ? (
             <>
-              {/* Cabecera del Hilo */}
-              <div className="px-6 py-4 border-b border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-0">
+              {/* Cabecera del Hilo con Botón "← Volver" en Móvil */}
+              <div className="px-3.5 sm:px-6 py-3 sm:py-4 border-b border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] flex items-center justify-between gap-2.5 sm:gap-4 shrink-0">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setMobileChatOpen(false)}
+                    className="md:hidden touch-target px-2 py-1.5 rounded-full glass-pill text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1 shrink-0"
+                    aria-label="Volver a la lista de conversaciones"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    <span className="hidden min-[340px]:inline">Volver</span>
+                  </button>
                   <HybridImage
                     archivoId={activeThread.counterpart_avatar_archivo_id}
                     fallbackUrl={activeThread.counterpart_avatar_url}
                     placeholderText={activeThread.counterpart_name.slice(0, 2).toUpperCase()}
-                    className="w-10 h-10 rounded-2xl object-cover shrink-0 shadow-sm border border-black/5 dark:border-white/10"
+                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl object-cover shrink-0 shadow-sm border border-black/5 dark:border-white/10"
                   />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm sm:text-base font-semibold text-[var(--text-primary)] truncate">
+                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                      <h3 className="text-xs sm:text-base font-semibold text-[var(--text-primary)] truncate">
                         {activeThread.counterpart_name}
                       </h3>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                        className={`hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                           isLight
                             ? 'bg-black/[0.05] border-black/10 text-[#6E6E73]'
                             : 'bg-white/[0.07] border-white/15 text-[#A1A1AA]'
@@ -571,10 +570,10 @@ export const MessagesPage: React.FC = () => {
                           : 'Docente Titular'}
                       </span>
                     </div>
-                    <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
-                      {activeThread.course_title} ·{' '}
-                      <span className="text-[var(--text-tertiary)]">
-                        {activeThread.area_name}
+                    <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] truncate mt-0.5">
+                      {activeThread.course_title}
+                      <span className="hidden sm:inline text-[var(--text-tertiary)]">
+                        {' '}· {activeThread.area_name}
                       </span>
                     </p>
                   </div>
@@ -582,14 +581,14 @@ export const MessagesPage: React.FC = () => {
 
                 <Link
                   to={`/courses/${activeThread.course_slug}`}
-                  className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline shrink-0"
+                  className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline shrink-0"
                 >
                   Ver Curso →
                 </Link>
               </div>
 
-              {/* Lista de Mensajes */}
-              <div className="flex-1 p-6 space-y-4 overflow-y-auto max-h-[440px] bg-black/[0.02] dark:bg-black/25">
+              {/* Lista de Mensajes (Scroll interno fluido) */}
+              <div className="flex-1 min-h-0 p-3.5 sm:p-6 space-y-3 sm:space-y-4 overflow-y-auto md:max-h-[460px] bg-black/[0.02] dark:bg-black/25">
                 {loadingMessages ? (
                   <div className="py-12 text-center text-xs text-[var(--text-secondary)] animate-pulse">
                     Cargando conversación privada...
@@ -664,26 +663,26 @@ export const MessagesPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Formulario de Envío */}
+              {/* Formulario de Envío (Sticky y cómodo con teclado virtual móvil) */}
               <form
                 onSubmit={handleSend}
-                className="p-4 border-t border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] flex items-center gap-3"
+                className="p-3 sm:p-4 border-t border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] flex items-center gap-2 sm:gap-3 shrink-0"
               >
                 <input
                   type="text"
                   required
                   value={text}
                   onChange={(e) => setText(e.target.value)}
-                  placeholder={`Escribe un mensaje privado a ${activeThread.counterpart_name}...`}
-                  className="flex-1 px-4 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:outline-none focus:border-white/25 focus:ring-1 focus:ring-white/15"
+                  placeholder={`Mensaje a ${activeThread.counterpart_name}...`}
+                  className="flex-1 min-w-0 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:outline-none focus:border-white/25 focus:ring-1 focus:ring-white/15"
                 />
                 <button
                   type="submit"
                   disabled={sending}
-                  className="touch-target px-5 py-3 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold flex items-center gap-2 shrink-0 shadow-sm disabled:opacity-50"
+                  className="touch-target px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 shrink-0 shadow-sm disabled:opacity-50"
                 >
-                  <Send className="w-4 h-4" />
-                  <span>{sending ? 'Enviando...' : 'Enviar'}</span>
+                  <Send className="w-4 h-4 shrink-0" />
+                  <span className="hidden min-[360px]:inline">{sending ? 'Enviando...' : 'Enviar'}</span>
                 </button>
               </form>
             </>

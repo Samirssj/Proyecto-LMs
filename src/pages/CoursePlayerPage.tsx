@@ -543,9 +543,9 @@ export const CoursePlayerPage: React.FC = () => {
   ];
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-6">
+    <div className="max-w-[1360px] mx-auto px-0 sm:px-2 py-2 sm:py-4 space-y-4 sm:space-y-6">
       {/* Barra superior del Aula Virtual */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-black/10 dark:border-white/[0.08]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-black/10 dark:border-white/[0.08]">
         <div className="space-y-1 min-w-0">
           <Link
             to={`/courses/${course.slug}`}
@@ -602,13 +602,14 @@ export const CoursePlayerPage: React.FC = () => {
         </div>
       </div>
 
-      {/* VISTA DIVIDIDA (72% Reproductor Polimórfico / 28% Temario Lateral en Desktop) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* COLUMNA CENTRAL: REPRODUCTOR POLIMÓRFICO (8 o 9 columnas) */}
-        <div className="xl:col-span-8 space-y-5">
-          {/* 1) MODO VIDEO */}
+      {/* VISTA DIVIDIDA (72% Reproductor Polimórfico / 28% Temario Lateral en Desktop; Reproductor Sticky + Pestañas en Móvil/Tablet) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-start">
+        {/* COLUMNA CENTRAL: REPRODUCTOR POLIMÓRFICO (8 columnas en Desktop) */}
+        <div className="xl:col-span-8 space-y-4 sm:space-y-5 min-w-0">
+          {/* 1) MODO VIDEO (Fijo arriba en móvil/plegable para ver mientras navegas Temario/Notas) */}
           {activeLesson.lesson_type === 'video' && (
             <div className="space-y-3">
+              <div className="sticky top-[3.6rem] sm:top-[4.15rem] z-20 xl:static space-y-2.5 bg-[var(--bg-canvas)]/95 xl:bg-transparent backdrop-blur-md xl:backdrop-blur-none pb-1 xl:pb-0 -mx-3 px-3 sm:mx-0 sm:px-0">
               {resumedSecondNotice !== null && (
                 <div className="px-4 py-2 rounded-full glass-pill flex items-center justify-between text-xs">
                   <span className="flex items-center gap-2 text-[var(--text-secondary)] font-medium">
@@ -696,9 +697,53 @@ export const CoursePlayerPage: React.FC = () => {
                   />
                 )}
               </div>
+              </div>
+
+              {/* Pestañas táctiles debajo del reproductor en Móvil / Plegable / Tablet (< 1280px) */}
+              <div className="xl:hidden overflow-x-auto scrollbar-none">
+                <div className="segmented-control w-full grid grid-cols-3">
+                  <button
+                    type="button"
+                    onClick={() => setMobileTab('syllabus')}
+                    className={`segmented-pill justify-center text-xs px-2 py-2 truncate ${
+                      mobileTab === 'syllabus'
+                        ? 'segmented-pill-active'
+                        : 'segmented-pill-inactive'
+                    }`}
+                  >
+                    Temario
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileTab('notes')}
+                    className={`segmented-pill justify-center text-xs px-2 py-2 truncate ${
+                      mobileTab === 'notes'
+                        ? 'segmented-pill-active'
+                        : 'segmented-pill-inactive'
+                    }`}
+                  >
+                    Notas y Materiales
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileTab('chat')}
+                    className={`segmented-pill justify-center text-xs px-2 py-2 truncate ${
+                      mobileTab === 'chat'
+                        ? 'segmented-pill-active'
+                        : 'segmented-pill-inactive'
+                    }`}
+                  >
+                    Docente
+                  </button>
+                </div>
+              </div>
 
               {activeLesson.content_markdown && (
-                <div className="openlms-card rounded-2xl p-6 space-y-3">
+                <div
+                  className={`${
+                    mobileTab === 'notes' ? 'block' : 'hidden xl:block'
+                  } openlms-card rounded-2xl p-4 sm:p-6 space-y-3`}
+                >
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Notas Técnicas de la Videoclase
                   </h3>
@@ -835,16 +880,69 @@ export const CoursePlayerPage: React.FC = () => {
             </div>
           )}
 
-          {/* MATERIALES Y RECURSOS ADJUNTOS DE LA LECCIÓN (PDF, PPT, WORD, VIDEO, EXCEL, ZIP) */}
-          {activeLesson.attachments && activeLesson.attachments.length > 0 && (
-            <LessonAttachmentsPanel
-              attachments={activeLesson.attachments}
-              isLight={isLight}
-            />
+          {/* Pestañas táctiles para Presentación o Artículo en Móvil / Plegable / Tablet (< 1280px) */}
+          {activeLesson.lesson_type !== 'video' && (
+            <div className="xl:hidden overflow-x-auto scrollbar-none">
+              <div className="segmented-control w-full grid grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => setMobileTab('syllabus')}
+                  className={`segmented-pill justify-center text-xs px-2 py-2 truncate ${
+                    mobileTab === 'syllabus'
+                      ? 'segmented-pill-active'
+                      : 'segmented-pill-inactive'
+                  }`}
+                >
+                  Temario
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileTab('notes')}
+                  className={`segmented-pill justify-center text-xs px-2 py-2 truncate ${
+                    mobileTab === 'notes'
+                      ? 'segmented-pill-active'
+                      : 'segmented-pill-inactive'
+                  }`}
+                >
+                  Notas y Materiales
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileTab('chat')}
+                  className={`segmented-pill justify-center text-xs px-2 py-2 truncate ${
+                    mobileTab === 'chat'
+                      ? 'segmented-pill-active'
+                      : 'segmented-pill-inactive'
+                  }`}
+                >
+                  Docente
+                </button>
+              </div>
+            </div>
           )}
 
+          {/* MATERIALES Y RECURSOS ADJUNTOS DE LA LECCIÓN (PDF, PPT, WORD, VIDEO, EXCEL, ZIP) */}
+          {activeLesson.attachments && activeLesson.attachments.length > 0 && (
+            <div className={mobileTab === 'notes' ? 'block' : 'hidden xl:block'}>
+              <LessonAttachmentsPanel
+                attachments={activeLesson.attachments}
+                isLight={isLight}
+              />
+            </div>
+          )}
+
+          {/* Mensaje informativo en pestaña Notas móvil si la lección de video no tiene notas ni adjuntos */}
+          {mobileTab === 'notes' &&
+            activeLesson.lesson_type === 'video' &&
+            !activeLesson.content_markdown &&
+            (!activeLesson.attachments || activeLesson.attachments.length === 0) && (
+              <div className="xl:hidden openlms-card rounded-2xl p-5 text-center text-xs text-[var(--text-secondary)]">
+                Esta lección no tiene notas técnicas ni materiales adjuntos adicionales.
+              </div>
+            )}
+
           {/* BARRA DE ACCIONES DE PROGRESO Y NAVEGACIÓN ENTRE LECCIONES (RF06 CA1 & CA3) */}
-          <div className="glass-card rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+          <div className="glass-card rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 shadow-xl">
             <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
               <button
                 type="button"
@@ -888,16 +986,20 @@ export const CoursePlayerPage: React.FC = () => {
           </div>
         </div>
 
-        {/* COLUMNA LATERAL DERECHA: TEMARIO Y MENSAJERÍA CON EL DOCENTE (4 columnas) */}
-        <div className="xl:col-span-4 space-y-4">
-          {/* Selector Segmentado Estilo Apple (Temario / Chat Docente) */}
-          <div className="w-full flex justify-center">
+        {/* COLUMNA LATERAL DERECHA: TEMARIO Y MENSAJERÍA CON EL DOCENTE (4 columnas en Desktop; controlada por pestañas en < 1280px) */}
+        <div
+          className={`xl:col-span-4 space-y-4 min-w-0 ${
+            mobileTab === 'notes' ? 'hidden xl:block' : 'block'
+          }`}
+        >
+          {/* Selector Segmentado Estilo Apple (Desktop >= 1280px) */}
+          <div className="hidden xl:flex w-full justify-center">
             <div className="segmented-control w-full grid grid-cols-2">
               <button
                 type="button"
                 onClick={() => setMobileTab('syllabus')}
                 className={`segmented-pill justify-center ${
-                  mobileTab === 'syllabus'
+                  mobileTab !== 'chat'
                     ? 'segmented-pill-active'
                     : 'segmented-pill-inactive'
                 }`}
@@ -919,7 +1021,7 @@ export const CoursePlayerPage: React.FC = () => {
             </div>
           </div>
 
-          {mobileTab === 'syllabus' ? (
+          {mobileTab !== 'chat' ? (
             <div className="glass-card rounded-3xl overflow-hidden divide-y divide-black/5 dark:divide-white/[0.06] shadow-xl max-h-[680px] overflow-y-auto">
               {(course.sections || []).map((section, sIdx) => (
                 <div key={section.id}>

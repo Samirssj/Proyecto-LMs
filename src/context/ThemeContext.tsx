@@ -26,6 +26,15 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       root.classList.add('dark');
     }
     localStorage.setItem('openlms_theme', theme);
+
+    const themeColor = theme === 'light' ? '#F5F5F7' : '#111113';
+    let metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!metaTheme) {
+      metaTheme = document.createElement('meta');
+      metaTheme.name = 'theme-color';
+      document.head.appendChild(metaTheme);
+    }
+    metaTheme.setAttribute('content', themeColor);
   }, [theme]);
 
   const toggleTheme = () => {

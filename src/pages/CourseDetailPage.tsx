@@ -293,7 +293,7 @@ export const CourseDetailPage: React.FC = () => {
   const instProfile = course.instructor?.social_profile;
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <div className="max-w-[1360px] mx-auto px-0 sm:px-2 py-2 sm:py-4 pb-20 lg:pb-6 space-y-6 sm:space-y-8">
       {/* Enlace de regreso */}
       <div>
         <Link
@@ -308,8 +308,8 @@ export const CourseDetailPage: React.FC = () => {
       {/* CABECERA DEL CURSO + PANEL DE INSCRIPCIÓN GRATUITA (RN01, RN06) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Columna Izquierda: Información del Curso y Temario (8 cols) */}
-        <div className="lg:col-span-8 space-y-8">
-          <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-5 border border-black/5 dark:border-white/10 shadow-xl">
+        <div className="lg:col-span-8 space-y-6 sm:space-y-8 min-w-0">
+          <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-4 sm:space-y-5 border border-black/5 dark:border-white/10 shadow-xl">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-full glass-pill text-xs font-semibold text-[var(--text-primary)]">
                 {course.area?.name || 'Área General'}
@@ -671,14 +671,61 @@ export const CourseDetailPage: React.FC = () => {
         </div>
       </div>
 
+      {/* BARRA INFERIOR STICKY PARA MÓVIL / PLEGABLE / TABLET VERTICAL (< 1024px) */}
+      <div className="lg:hidden fixed inset-x-0 bottom-[calc(4.35rem+env(safe-area-inset-bottom))] md:bottom-3 z-30 px-3 sm:px-6 pointer-events-none">
+        <div className="pointer-events-auto max-w-xl mx-auto rounded-2xl glass-thick border border-black/10 dark:border-white/15 shadow-2xl px-3 py-2.5 flex items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+              {course.title}
+            </p>
+            <p className="text-[10px] font-semibold text-[#30D158] truncate">
+              {isCourseOwner
+                ? 'Docente titular'
+                : myEnrollment
+                ? `${Math.round(myEnrollment.progress_percent)}% completado`
+                : 'Acceso 100% Gratuito'}
+            </p>
+          </div>
+          {isCourseOwner ? (
+            <button
+              type="button"
+              onClick={() => navigate('/studio')}
+              className="touch-target px-4 py-2 rounded-full apple-btn-primary text-xs font-semibold flex items-center gap-1.5 shrink-0"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Course Studio</span>
+            </button>
+          ) : myEnrollment ? (
+            <button
+              type="button"
+              onClick={() => navigate(`/learn/${course.slug}`)}
+              className="touch-target px-4 py-2 rounded-full apple-btn-primary text-xs font-semibold flex items-center gap-1.5 shrink-0"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Continuar Curso</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={enrolling}
+              onClick={handleFreeEnroll}
+              className="touch-target px-4 py-2 rounded-full apple-btn-primary text-xs font-semibold flex items-center gap-1.5 shrink-0"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>{enrolling ? 'Inscribiendo...' : 'Inscribirme Gratis'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* VISOR MODAL DE PREVISUALIZACIÓN LIBRE (RN04, RF09 — Sin exigir sesión) */}
       {previewModalLesson && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-4xl rounded-3xl bg-[#1E1F20] border border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="w-full max-w-4xl rounded-2xl sm:rounded-3xl bg-[#1E1F20] border border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
             <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-4 bg-white/[0.02]">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">

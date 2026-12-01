@@ -331,34 +331,35 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
         </div>
       </div>
 
-      {/* Modal limpio de previsualización de adjunto */}
+      {/* Modal limpio de previsualización de adjunto (Pantalla completa fluida en móvil/plegable) */}
       {previewItem && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setPreviewItem(null)}
         >
           <div
-            className="w-full max-w-5xl rounded-3xl bg-[#18191C] border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+            className="w-[96vw] h-[88dvh] sm:h-auto sm:max-h-[92dvh] max-w-5xl rounded-2xl sm:rounded-3xl bg-[#18191C] border border-white/15 shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-4 bg-white/[0.03]">
+            <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-white/10 flex items-center justify-between gap-2 sm:gap-4 bg-white/[0.03] shrink-0">
               <div className="min-w-0">
-                <p className="text-xs font-medium text-[#A1A1AA]">
+                <p className="text-[11px] sm:text-xs font-medium text-[#A1A1AA] truncate">
                   Vista previa de recurso adjunto ·{' '}
                   {formatFileSizeBytes(previewItem.file_size_bytes)}
                 </p>
-                <h4 className="text-sm sm:text-base font-semibold text-[#F5F5F7] truncate">
+                <h4 className="text-xs sm:text-base font-semibold text-[#F5F5F7] truncate">
                   {previewItem.file_name}
                 </h4>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <a
                   href={previewItem.file_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-semibold text-[#F5F5F7] inline-flex items-center gap-1.5 transition"
+                  className="touch-target px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-semibold text-[#F5F5F7] inline-flex items-center justify-center gap-1.5 transition"
+                  aria-label="Abrir en pestaña"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Abrir en pestaña</span>
@@ -366,15 +367,15 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => handleDownload(previewItem)}
-                  className="px-3.5 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-white text-xs font-semibold text-[#1D1D1F] inline-flex items-center gap-1.5 transition"
+                  className="touch-target px-3 sm:px-3.5 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-white text-xs font-semibold text-[#1D1D1F] inline-flex items-center justify-center gap-1.5 transition"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Descargar</span>
+                  <span className="hidden min-[380px]:inline">Descargar</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPreviewItem(null)}
-                  className="p-2 rounded-full text-[#A1A1AA] hover:text-white hover:bg-white/10 transition"
+                  className="touch-target p-2 rounded-full text-[#A1A1AA] hover:text-white hover:bg-white/10 transition flex items-center justify-center"
                   aria-label="Cerrar vista previa"
                 >
                   <X className="w-5 h-5" />
@@ -382,7 +383,7 @@ export const LessonAttachmentsPanel: React.FC<LessonAttachmentsPanelProps> = ({
               </div>
             </div>
 
-            <div className="p-5 overflow-y-auto">{renderPreviewBody(previewItem)}</div>
+            <div className="p-3 sm:p-5 flex-1 overflow-y-auto">{renderPreviewBody(previewItem)}</div>
           </div>
         </div>
       )}

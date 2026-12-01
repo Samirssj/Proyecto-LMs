@@ -105,8 +105,14 @@ body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  overflow-x: clip;
 }
 
 h1, h2, h3, h4 {
@@ -144,12 +150,45 @@ html.light .glass-canvas-panel, html.light .glass-thick {
 }
 
 /* Utilidad para ocultar barras de desplazamiento nativas en carruseles Apple */
-.no-scrollbar::-webkit-scrollbar {
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
   display: none;
 }
-.no-scrollbar {
+.no-scrollbar,
+.scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Utilidades PWA Safe Area & Scroll Snap Universal */
+.pwa-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.pwa-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pwa-safe-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.snap-carousel {
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: 0.75rem;
+}
+.snap-carousel-item {
+  scroll-snap-align: start;
+}
+
+/* Tipografía fluida para pantallas plegables cerradas / ultra-estrechas (280px–359px) */
+@media (max-width: 359px) {
+  .fluid-hero-title {
+    font-size: clamp(1.2rem, 6.2vw, 1.5rem) !important;
+    line-height: 1.2 !important;
+  }
+  .touch-target {
+    min-width: 38px;
+  }
 }
 
 /* Nivel 1.5: Menús Desplegables Flotantes y Popovers (Apple Dense Solid Surface - Elimina 100% conflictos de transparencia) */

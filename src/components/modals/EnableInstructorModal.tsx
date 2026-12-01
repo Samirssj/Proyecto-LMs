@@ -115,23 +115,23 @@ export const EnableInstructorModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-2.5 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-teaching-title"
     >
-      <div className="w-full max-w-2xl rounded-3xl glass-canvas-panel shadow-2xl overflow-hidden">
+      <div className="w-full max-w-2xl max-h-[90dvh] rounded-2xl sm:rounded-3xl glass-canvas-panel shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className={`p-6 border-b flex items-start justify-between gap-4 ${isLight ? 'border-black/5 bg-black/[0.01]' : 'border-white/[0.08] bg-white/[0.02]'}`}>
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl glass-pill flex items-center justify-center p-1.5 shrink-0 shadow-sm">
-              <AnimatedIcon name="acceso" className="w-9 h-9 shrink-0" />
+        <div className={`p-4 sm:p-6 border-b flex items-start justify-between gap-3 sm:gap-4 shrink-0 ${isLight ? 'border-black/5 bg-black/[0.01]' : 'border-white/[0.08] bg-white/[0.02]'}`}>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl glass-pill flex items-center justify-center p-1.5 shrink-0 shadow-sm">
+              <AnimatedIcon name="acceso" className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold mb-0.5 text-[var(--text-secondary)]">
                 <span>Habilitar Rol Docente</span>
               </div>
-              <h2 id="modal-teaching-title" className="text-xl font-bold text-[var(--text-primary)]">
+              <h2 id="modal-teaching-title" className="text-base sm:text-xl font-bold text-[var(--text-primary)] leading-snug">
                 Enseñar en la Plataforma OpenLMS
               </h2>
             </div>
@@ -139,7 +139,7 @@ export const EnableInstructorModal: React.FC = () => {
           <button
             type="button"
             onClick={closeTeachingModal}
-            className="touch-target flex items-center justify-center rounded-full p-2 glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
+            className="touch-target flex items-center justify-center rounded-full p-2 glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition shrink-0"
             aria-label="Cerrar modal"
           >
             <X className="w-5 h-5" />
@@ -147,7 +147,7 @@ export const EnableInstructorModal: React.FC = () => {
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 flex-1 overflow-y-auto">
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
             Activa tu acceso a <strong className="text-[var(--text-primary)]">Course Studio</strong> conservando
             íntegramente tu historial y cursos como estudiante. Busca y selecciona una o varias{' '}

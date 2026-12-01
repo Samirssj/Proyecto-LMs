@@ -367,14 +367,14 @@ export const CatalogPage: React.FC = () => {
       )}
 
       {/* 1. HERO COMPACTO Y DINÁMICO CON FONDO DE CURSOS ALEATORIOS E IMÁGENES NÍTIDAS Y TERMINAL DE BYTE */}
-      <section className="relative overflow-hidden rounded-[28px] glass-card p-6 sm:p-8 lg:p-10 shadow-xl border border-black/5 dark:border-white/10">
-        {/* FONDO CINEMÁTICO: CURSO ALEATORIO CON IMAGEN DESTACADA Y NÍTIDA */}
+      <section className="relative overflow-hidden rounded-[22px] sm:rounded-[28px] glass-card p-4 sm:p-8 lg:p-10 shadow-xl border border-black/5 dark:border-white/10">
+        {/* FONDO CINEMÁTICO: CURSO ALEATORIO CON IMAGEN DESTACADA Y NÍTIDA (Oculto en móviles ultra-compactos para prioridad de lectura) */}
         {activeBgCourse && (
-          <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-[28px] select-none -z-0">
+          <div className="hidden sm:block absolute inset-0 pointer-events-none overflow-hidden rounded-[28px] select-none -z-0">
             {/* Imagen del curso aleatorio visible y nítida en el lateral derecho/central */}
             <div
               key={activeBgCourse.id}
-              className="absolute right-0 top-0 bottom-0 w-full sm:w-2/3 lg:w-7/12 overflow-hidden transition-all duration-1000 ease-in-out animate-in fade-in"
+              className="absolute right-0 top-0 bottom-0 w-2/3 lg:w-7/12 overflow-hidden transition-all duration-1000 ease-in-out animate-in fade-in"
             >
               <HybridImage
                 archivoId={activeBgCourse.thumbnail_archivo_id}
@@ -400,12 +400,12 @@ export const CatalogPage: React.FC = () => {
           </div>
         )}
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-center">
           {/* Columna Izquierda: Mensaje Editorial, Animación Motivacional, Botones y Ficha de Curso Aleatorio */}
-          <div className="lg:col-span-8 xl:col-span-8 space-y-4">
+          <div className="lg:col-span-8 xl:col-span-8 space-y-3 sm:space-y-4 min-w-0">
             {/* H1 Principal con Animación Cíclica de Palabras Motivacionales (2 líneas balanceadas sin recorte) */}
             <div className="space-y-1">
-              <h1 className="text-2xl sm:text-3xl lg:text-[2rem] xl:text-[2.25rem] font-extrabold leading-[1.18] tracking-tight text-[var(--text-primary)] text-balance">
+              <h1 className="fluid-hero-title text-xl sm:text-3xl lg:text-[2rem] xl:text-[2.25rem] font-extrabold leading-[1.18] tracking-tight text-[var(--text-primary)] text-balance">
                 <span className="block">Desarrolla tus habilidades y</span>
                 <span className="block mt-1 min-h-[2.4em] sm:min-h-[1.25em]">
                   <span
@@ -424,16 +424,16 @@ export const CatalogPage: React.FC = () => {
             </p>
 
             {/* Botones de Acción para Visitantes y Estudiantes */}
-            <div className="flex items-center gap-3 pt-1 flex-wrap">
+            <div className="flex items-center gap-2.5 sm:gap-3 pt-1 flex-wrap">
               {!user ? (
                 <>
                   <Link
                     to="/auth"
-                    className="touch-target px-5 py-2.5 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-md hover:scale-[1.02] active:scale-95 transition"
+                    className="touch-target px-4 sm:px-5 py-2.5 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-md hover:scale-[1.02] active:scale-95 transition max-w-full"
                   >
-                    <Sparkles className="w-4 h-4 text-[#FF9F0A]" />
-                    <span>Empezar a Aprender Gratis</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <Sparkles className="w-4 h-4 text-[#FF9F0A] shrink-0" />
+                    <span className="truncate">Empezar a Aprender Gratis</span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                   </Link>
                   <button
                     type="button"
@@ -448,10 +448,10 @@ export const CatalogPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => carouselRef.current?.scrollIntoView({ behavior: 'smooth' })}
-                    className="touch-target px-5 py-2.5 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-md hover:scale-[1.02] active:scale-95 transition"
+                    className="touch-target px-4 sm:px-5 py-2.5 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-md hover:scale-[1.02] active:scale-95 transition"
                   >
                     <span>Explorar Catálogo</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                   </button>
                   <Link
                     to="/my-learning"
@@ -464,30 +464,30 @@ export const CatalogPage: React.FC = () => {
             </div>
 
             {/* Badges de Valor Integrados en Línea */}
-            <div className="flex items-center gap-4 pt-1 flex-wrap text-xs text-[var(--text-secondary)] font-medium">
+            <div className="flex items-center gap-x-3.5 gap-y-1.5 pt-1 flex-wrap text-[11px] sm:text-xs text-[var(--text-secondary)] font-medium">
               <span className="inline-flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-[var(--text-primary)]" />
+                <BookOpen className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
                 <span>Cursos Abiertos</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#32D74B]" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#32D74B] shrink-0" />
                 <span>Previsualización sin Cuenta</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-[#FF9F0A]" />
+                <Zap className="w-3.5 h-3.5 text-[#FF9F0A] shrink-0" />
                 <span>Lecciones Multimedia</span>
               </span>
             </div>
 
             {/* Ficha Visual Interactiva del Curso Aleatorio en Exhibición */}
             {activeBgCourse && (
-              <div className="pt-2">
+              <div className="pt-1 sm:pt-2 max-w-full">
                 <Link
                   to={`/courses/${activeBgCourse.slug || activeBgCourse.id}`}
-                  className="inline-flex items-center gap-3.5 p-2 pr-4 rounded-2xl glass-card border border-black/10 dark:border-white/10 hover:border-black/25 dark:hover:border-white/25 hover:scale-[1.02] active:scale-95 transition-all shadow-lg group/preview"
+                  className="inline-flex items-center gap-2.5 sm:gap-3.5 p-2 pr-3 sm:pr-4 rounded-2xl glass-card border border-black/10 dark:border-white/10 hover:border-black/25 dark:hover:border-white/25 hover:scale-[1.02] active:scale-95 transition-all shadow-lg group/preview max-w-full"
                   title={`Ver curso: ${activeBgCourse.title}`}
                 >
-                  <div className="w-16 h-12 rounded-xl overflow-hidden flex-shrink-0 bg-black/10 dark:bg-black/50 border border-black/10 dark:border-white/10 shadow-inner">
+                  <div className="w-12 h-10 sm:w-16 sm:h-12 rounded-xl overflow-hidden flex-shrink-0 bg-black/10 dark:bg-black/50 border border-black/10 dark:border-white/10 shadow-inner">
                     <HybridImage
                       archivoId={activeBgCourse.thumbnail_archivo_id}
                       fallbackUrl={activeBgCourse.thumbnail_url}
@@ -495,15 +495,15 @@ export const CatalogPage: React.FC = () => {
                       className="w-full h-full object-cover group-hover/preview:scale-110 transition-transform duration-500"
                     />
                   </div>
-                  <div className="min-w-0 text-left">
+                  <div className="min-w-0 flex-1 text-left">
                     <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
-                      <span>{activeBgCourse.area?.name || 'Tecnología'}</span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse shrink-0" />
+                      <span className="truncate">{activeBgCourse.area?.name || 'Tecnología'}</span>
                     </div>
-                    <h4 className="text-xs font-bold text-[var(--text-primary)] truncate max-w-[200px] sm:max-w-xs md:max-w-md">
+                    <h4 className="text-xs font-bold text-[var(--text-primary)] truncate">
                       {activeBgCourse.title}
                     </h4>
-                    <p className="text-[11px] text-[var(--text-secondary)] truncate max-w-[200px] sm:max-w-xs md:max-w-md">
+                    <p className="text-[11px] text-[var(--text-secondary)] truncate">
                       {activeBgCourse.instructor?.full_name || 'Docente OpenLMS'}
                     </p>
                   </div>
@@ -567,8 +567,37 @@ export const CatalogPage: React.FC = () => {
           )}
         </div>
 
-        {/* Carrusel con Movimiento Continuo Infinito y Pausa al Hover */}
-        <div className="relative overflow-hidden group/areas py-1 select-none">
+        {/* Chips de áreas: Scroll horizontal táctil en móvil/plegable + Marquee continuo en desktop */}
+        <div className="md:hidden overflow-x-auto scrollbar-none -mx-1 px-1 py-1">
+          <div className="flex items-center gap-2 w-max">
+            {areas.map((area) => {
+              const isSelected = selectedAreaId === area.id || selectedAreaId === area.slug;
+              const icon = renderAreaIcon(area, isSelected);
+              return (
+                <button
+                  key={`touch-${area.id}`}
+                  type="button"
+                  onClick={() =>
+                    setSelectedAreaId((prev) =>
+                      prev === area.id || prev === area.slug ? 'all' : area.id
+                    )
+                  }
+                  className={`touch-target shrink-0 px-3.5 py-2 rounded-full text-xs font-medium transition-all duration-200 flex items-center gap-1.5 shadow-sm ${
+                    isSelected
+                      ? 'apple-chip-active'
+                      : 'glass-pill hover:glass-hover text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-95'
+                  }`}
+                >
+                  {icon}
+                  <span className="whitespace-nowrap">{area.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Carrusel con Movimiento Continuo Infinito y Pausa al Hover (Tablet/Desktop) */}
+        <div className="hidden md:block relative overflow-hidden group/areas py-1 select-none">
           {/* Sombras de desvanecimiento suave a la izquierda y derecha para efecto infinito fluido */}
           <div
             className={`pointer-events-none absolute left-0 top-0 bottom-0 w-10 z-10 bg-gradient-to-r hidden sm:block ${isLight
@@ -637,8 +666,8 @@ export const CatalogPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Botones Circulares de Vidrio Esmerilado Apple (< y >) */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Botones Circulares de Vidrio Esmerilado Apple (< y >) visibles en tablet/desktop */}
+          <div className="hidden md:flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => handleScrollCarousel('left')}
@@ -662,16 +691,16 @@ export const CatalogPage: React.FC = () => {
 
         {/* Carrusel Desplazable Horizontalmente Estilo Apple Editorial */}
         {loading && filteredCourses.length === 0 ? (
-          <div className="flex gap-6 overflow-hidden py-2 no-scrollbar">
+          <div className="flex gap-4 sm:gap-6 overflow-hidden py-2 no-scrollbar">
             {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
-                className="shrink-0 w-[310px] sm:w-[350px] md:w-[380px] lg:w-[400px] h-84 rounded-[24px] glass-card animate-pulse"
+                className="shrink-0 w-[84vw] max-w-[340px] sm:w-[320px] md:w-[340px] h-84 rounded-[24px] glass-card animate-pulse"
               />
             ))}
           </div>
         ) : filteredCourses.length === 0 ? (
-          <div className="glass-card rounded-[24px] p-10 text-center space-y-3">
+          <div className="glass-card rounded-[24px] p-6 sm:p-10 text-center space-y-3">
             <p className="text-sm font-semibold text-[var(--text-primary)]">
               No se encontraron cursos publicados con este filtro.
             </p>
@@ -690,12 +719,12 @@ export const CatalogPage: React.FC = () => {
           <div className="relative group/carousel">
             <div
               ref={carouselRef}
-              className="flex gap-6 overflow-x-auto pb-4 pt-1 snap-x snap-mandatory scroll-smooth no-scrollbar"
+              className="flex gap-4 sm:gap-6 overflow-x-auto pb-4 pt-1 snap-carousel scroll-smooth no-scrollbar"
             >
               {filteredCourses.map((course) => (
                 <div
                   key={course.id}
-                  className="snap-start shrink-0 w-[310px] sm:w-[350px] md:w-[380px] lg:w-[400px] transition-transform duration-300 hover:scale-[1.01]"
+                  className="snap-carousel-item shrink-0 w-[84vw] max-w-[340px] sm:w-[320px] md:w-[340px] transition-transform duration-300 hover:scale-[1.01]"
                 >
                   <CourseCard
                     course={course}
@@ -767,17 +796,17 @@ export const CatalogPage: React.FC = () => {
         </section>
       )}
 
-      {/* 6. MASCOTA BYTE EN UN CANTO DE LA PÁGINA (WIDGET FLOTANTE COMPACTO Y ADECUADO PARA LA VISTA) */}
+      {/* 6. MASCOTA BYTE EN UN CANTO DE LA PÁGINA (POR ENCIMA DE LA BARRA INFERIOR EN MÓVIL) */}
       <aside
         aria-label="Asistente Byte"
-        className="fixed bottom-5 right-5 z-40 select-none flex flex-col items-end gap-2 group/byte-widget"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5 right-3 md:right-5 z-30 select-none flex flex-col items-end gap-2 group/byte-widget max-w-[calc(100vw-1.5rem)]"
       >
         {/* Terminal Speech Bubble de Byte — Adaptada al tema global Apple Graphite & Titanium */}
         {!isByteCollapsed && (
           <div
             key={terminalKey}
             onClick={() => handleNextTerminalQuote()}
-            className={`relative max-w-[280px] sm:max-w-[320px] p-3.5 sm:p-4 rounded-2xl glass-card border shadow-xl cursor-pointer hover:scale-[1.01] transition-all duration-300 animate-in fade-in slide-in-from-bottom-2 group/terminal ${isLight
+            className={`relative max-w-[230px] sm:max-w-[300px] p-3 sm:p-4 rounded-2xl glass-card border shadow-xl cursor-pointer hover:scale-[1.01] transition-all duration-300 animate-in fade-in slide-in-from-bottom-2 group/terminal ${isLight
                 ? 'border-black/10 hover:border-black/20'
                 : 'border-white/15 hover:border-white/25'
               }`}

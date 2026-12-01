@@ -171,7 +171,7 @@ export const AuthPage: React.FC = () => {
   };
 
   return (
-    <div className={`min-h-screen relative overflow-hidden flex items-center justify-center p-4 sm:p-6 lg:p-10 transition-colors ${
+    <div className={`min-h-[100dvh] pwa-safe-top pwa-safe-bottom relative overflow-x-clip flex items-center justify-center px-3 py-5 sm:p-6 lg:p-10 transition-colors ${
       isLight ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'bg-[#111113] text-[#F5F5F7]'
     }`}>
       {/* Esferas ambientales difusas multicapa estilo Apple Titanium */}
@@ -204,9 +204,9 @@ export const AuthPage: React.FC = () => {
         </div>
 
         {/* Tarjeta dividida de 12 columnas estilo Apple Liquid Glass */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden glass-canvas-panel shadow-2xl">
+        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-2xl sm:rounded-3xl overflow-hidden glass-canvas-panel shadow-2xl">
           {/* PANEL IZQUIERDO HERO (5 COLUMNAS) */}
-          <div className="lg:col-span-5 p-8 sm:p-10 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-black/5 dark:border-white/[0.1] bg-black/[0.01] dark:bg-white/[0.02]">
+          <div className="lg:col-span-5 p-5 sm:p-10 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-black/5 dark:border-white/[0.1] bg-black/[0.01] dark:bg-white/[0.02]">
             <div className="space-y-6">
               {/* Logo OpenLMS */}
               <div className="flex items-center justify-between gap-3">
@@ -264,9 +264,9 @@ export const AuthPage: React.FC = () => {
           </div>
 
           {/* PANEL DERECHO DE FORMULARIO (7 COLUMNAS) */}
-          <div className="lg:col-span-7 p-8 sm:p-10 bg-white/[0.01] flex flex-col justify-center">
+          <div className="lg:col-span-7 p-5 sm:p-10 bg-white/[0.01] flex flex-col justify-center min-w-0">
             {!showRecoveryModal ? (
-              <div className="max-w-md mx-auto w-full space-y-6">
+              <div className="max-w-md mx-auto w-full space-y-5 sm:space-y-6">
                 {/* Control Segmentado Superior Estilo Apple macOS / iOS (100% Ancho Simétrico 50/50) */}
                 <div className="w-full p-1 rounded-full bg-black/10 dark:bg-black/40 border border-black/5 dark:border-white/10 grid grid-cols-2 gap-1 backdrop-blur-xl">
                   <button
@@ -275,7 +275,7 @@ export const AuthPage: React.FC = () => {
                       setActiveTab('login');
                       setErrorMessage(null);
                     }}
-                    className={`w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center justify-center ${
+                    className={`touch-target w-full py-2.5 px-2.5 sm:px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center justify-center ${
                       activeTab === 'login'
                         ? 'bg-white text-[#1D1D1F] dark:bg-white/15 dark:text-white shadow-sm border border-black/5 dark:border-white/20'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.04]'
@@ -289,7 +289,7 @@ export const AuthPage: React.FC = () => {
                       setActiveTab('register');
                       setErrorMessage(null);
                     }}
-                    className={`w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center justify-center ${
+                    className={`touch-target w-full py-2.5 px-2.5 sm:px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center justify-center ${
                       activeTab === 'register'
                         ? 'bg-white text-[#1D1D1F] dark:bg-white/15 dark:text-white shadow-sm border border-black/5 dark:border-white/20'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.04]'
@@ -299,12 +299,12 @@ export const AuthPage: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Botones OAuth 2.0 Oficiales (Grid de 2 columnas con SVG multicolor) */}
-                <div className="grid grid-cols-2 gap-3">
+                {/* Botones OAuth 2.0 Oficiales (1 col en plegables ultra-estrechos, 2 cols desde 340px, altura táctil >= 44px) */}
+                <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2.5 sm:gap-3">
                   <button
                     type="button"
                     onClick={() => handleOAuthClick('google')}
-                    className="touch-target flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-2xl glass-pill hover:glass-hover text-sm font-semibold text-[var(--text-primary)] transition shadow-sm"
+                    className="touch-target min-h-[44px] flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-2xl glass-pill hover:glass-hover text-sm font-semibold text-[var(--text-primary)] transition shadow-sm"
                   >
                     {/* SVG Oficial Multicolor de Google */}
                     <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -331,7 +331,7 @@ export const AuthPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleOAuthClick('azure')}
-                    className="touch-target flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-2xl glass-pill hover:glass-hover text-sm font-semibold text-[var(--text-primary)] transition shadow-sm"
+                    className="touch-target min-h-[44px] flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-2xl glass-pill hover:glass-hover text-sm font-semibold text-[var(--text-primary)] transition shadow-sm"
                   >
                     {/* SVG Oficial Multicolor de Microsoft */}
                     <svg className="w-5 h-5 shrink-0" viewBox="0 0 23 23" aria-hidden="true">

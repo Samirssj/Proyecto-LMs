@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronDown,
   Compass,
+  Download,
   GraduationCap,
   LayoutDashboard,
   LogIn,
@@ -12,12 +13,15 @@ import {
   MessageSquare,
   Moon,
   Search,
+  Share,
   Sun,
   User,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { fetchPublishedCourses } from '../../services/openLmsApi';
 import type { CourseRecord } from '../../types/database';
 import { HybridImage } from '../common/HybridImage';
@@ -37,11 +41,26 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     signOut,
   } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const {
+    canInstall,
+    showIosGuide,
+    setShowIosGuide,
+    promptInstall,
+  } = usePwaInstall();
   const navigate = useNavigate();
   const location = useLocation();
 
+  // Estado de conectividad offline (PWA Fallback amigable)
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+
   // Menú móvil / tablet estilo Apple sheet
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Buscador expandible en móviles y plegables (< 640px)
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const mobileSearchInputRef = useRef<HTMLInputElement>(null);
 
   // Menú desplegable del Perfil de Usuario
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -54,13 +73,36 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetchPublishedCourses({ currentUserId: user?.id }).then(setAllPublishedCourses);
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    fetchPublishedCourses({ currentUserId: user?.id })
+      .then(setAllPublishedCourses)
+      .catch(() => {
+        // Silencioso en modo offline; conserva cursos en caché si existían
+      });
   }, [user?.id, location.pathname]);
 
   useEffect(() => {
     setMobileMenuOpen(false);
     setProfileMenuOpen(false);
+    setMobileSearchOpen(false);
+    setShowSuggestions(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (mobileSearchOpen) {
+      setTimeout(() => mobileSearchInputRef.current?.focus(), 60);
+    }
+  }, [mobileSearchOpen]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -100,14 +142,21 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setShowSuggestions(false);
+    setMobileSearchOpen(false);
     navigate(`/catalog?q=${encodeURIComponent(searchQuery.trim())}`);
+  };
+
+  const handleInstallClick = async () => {
+    setProfileMenuOpen(false);
+    setMobileMenuOpen(false);
+    await promptInstall();
   };
 
   const isLight = theme === 'light';
 
   return (
     <div
-      className={`min-h-screen relative flex flex-col transition-colors duration-300 ${
+      className={`min-h-[100dvh] relative flex flex-col transition-colors duration-300 pwa-safe-x ${
         isLight ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'bg-[#111113] text-[#F5F5F7]'
       }`}
     >
@@ -128,11 +177,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         )}
       </div>
 
-      {/* HEADER ÚNICO FLOTANTE DE VIDRIO ESMERILADO (FUSIÓN MENÚ LATERAL + HEADER) */}
-      <header className="sticky top-0 z-50 h-16 w-full glass-thick border-b border-black/[0.05] dark:border-white/[0.08] transition-colors">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-4">
+      {/* HEADER ÚNICO FLOTANTE DE VIDRIO ESMERILADO (CON SOPORTE SAFE-AREA PWA) */}
+      <header className="sticky top-0 z-50 w-full glass-thick border-b border-black/[0.05] dark:border-white/[0.08] transition-colors pwa-safe-top">
+        <div className="max-w-[1360px] mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* 1. Izquierda: Marca y Logotipo Oficial */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
             {/* Botón Hamburguesa en Mobile / Tablet */}
             <button
               type="button"
@@ -140,31 +189,31 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               className="lg:hidden touch-target p-2 rounded-full glass-pill text-[var(--text-primary)] hover:glass-hover transition flex items-center justify-center"
               aria-label="Abrir menú de navegación"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
 
             <Link
               to="/catalog"
-              className="flex items-center gap-2.5 select-none group"
+              className="flex items-center gap-2 sm:gap-2.5 select-none group min-w-0"
               aria-label="Ir al Catálogo de OpenLMS"
             >
               <img
                 src="/logo.png"
                 alt="OpenLMS Mascota"
-                className="w-8 h-8 sm:w-9 sm:h-9 object-contain animate-mascot-float drop-shadow-sm transition-transform group-hover:scale-105"
+                className="w-7 h-7 sm:w-9 sm:h-9 object-contain animate-mascot-float drop-shadow-sm transition-transform group-hover:scale-105 shrink-0"
               />
-              <span className="font-semibold text-base sm:text-lg tracking-tight text-[var(--text-primary)]">
+              <span className="font-semibold text-sm sm:text-lg tracking-tight text-[var(--text-primary)] truncate">
                 OpenLMS
               </span>
             </Link>
           </div>
 
           {/* 2. Centro: Navegación Principal Fusionada (Desktop >= 1024px) */}
-          <nav className="hidden lg:flex items-center gap-1.5 text-sm font-medium">
+          <nav className="hidden lg:flex items-center gap-1.5 text-sm font-medium shrink-0">
             <NavLink
               to="/catalog"
               className={({ isActive }) =>
-                `px-3.5 py-1.5 rounded-full transition-all duration-200 ${
+                `px-3.5 py-1.5 rounded-full whitespace-nowrap transition-all duration-200 ${
                   isActive
                     ? 'glass-nav-active'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -177,7 +226,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <NavLink
               to="/my-learning"
               className={({ isActive }) =>
-                `px-3.5 py-1.5 rounded-full transition-all duration-200 ${
+                `px-3.5 py-1.5 rounded-full whitespace-nowrap transition-all duration-200 ${
                   isActive
                     ? 'glass-nav-active'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -190,7 +239,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <NavLink
               to="/messages"
               className={({ isActive }) =>
-                `px-3.5 py-1.5 rounded-full transition-all duration-200 ${
+                `px-3.5 py-1.5 rounded-full whitespace-nowrap transition-all duration-200 ${
                   isActive
                     ? 'glass-nav-active'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -204,7 +253,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <NavLink
                 to="/studio"
                 className={({ isActive }) =>
-                  `px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 transition-all duration-200 ${
+                  `px-3.5 py-1.5 rounded-full whitespace-nowrap inline-flex items-center gap-1.5 transition-all duration-200 ${
                     isActive
                       ? 'glass-nav-active'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -218,7 +267,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={openTeachingModal}
-                className="px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-all duration-200"
+                className="px-3.5 py-1.5 rounded-full whitespace-nowrap inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-all duration-200"
               >
                 <GraduationCap className="w-3.5 h-3.5 text-[#32D74B]" />
                 <span>Enseñar</span>
@@ -227,9 +276,20 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           </nav>
 
           {/* 3. Derecha: Utilidades Compactas (Spotlight Search + Theme Toggle + Perfil) */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Buscador Tipo Spotlight Apple (RF11) */}
-            <div ref={searchContainerRef} className="relative w-44 sm:w-60 md:w-72">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            {/* Botón Buscador Expandible para Móviles y Plegables (< 640px) */}
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((prev) => !prev)}
+              className="sm:hidden touch-target p-2 rounded-full glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:glass-hover transition flex items-center justify-center shrink-0"
+              aria-label={mobileSearchOpen ? 'Cerrar buscador' : 'Buscar cursos'}
+              aria-expanded={mobileSearchOpen}
+            >
+              {mobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+            </button>
+
+            {/* Buscador Tipo Spotlight Apple (>= 640px) */}
+            <div ref={searchContainerRef} className="hidden sm:block relative sm:w-52 md:w-64 lg:w-60 xl:w-72">
               <form onSubmit={handleSearchSubmit} className="relative">
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-secondary)]" />
                 <input
@@ -318,9 +378,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 <button
                   type="button"
                   onClick={() => setProfileMenuOpen((prev) => !prev)}
-                  className="touch-target flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full glass-pill hover:glass-hover transition cursor-pointer"
+                  className="touch-target flex items-center gap-1.5 sm:gap-2 p-1 sm:pl-1 sm:pr-2.5 rounded-full glass-pill hover:glass-hover transition cursor-pointer"
                   aria-expanded={profileMenuOpen}
                   aria-haspopup="true"
+                  aria-label="Menú de perfil"
                 >
                   <HybridImage
                     archivoId={socialProfile?.avatar_archivo_id}
@@ -331,12 +392,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   <span className="hidden sm:inline text-xs font-medium max-w-[100px] truncate text-[var(--text-primary)]">
                     {user.full_name.split(' ')[0]}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+                  <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-[var(--text-secondary)]" />
                 </button>
 
-                {/* Dropdown de Vidrio Esmerilado Opaco (Evita conflicto de transparencia con texto detrás) */}
+                {/* Dropdown de Vidrio Esmerilado Opaco */}
                 {profileMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-64 rounded-2xl glass-dropdown shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                  <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl glass-dropdown shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                     {/* Encabezado del usuario */}
                     <div className="px-3 py-2.5 border-b border-black/[0.05] dark:border-white/[0.08]">
                       <p className="text-xs font-semibold truncate text-[var(--text-primary)]">
@@ -397,6 +458,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           <span>Enseñar en la Plataforma</span>
                         </button>
                       )}
+
+                      {canInstall && (
+                        <button
+                          type="button"
+                          onClick={handleInstallClick}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition text-left"
+                        >
+                          <Download className="w-4 h-4 text-[var(--text-secondary)]" />
+                          <span>Instalar App</span>
+                        </button>
+                      )}
                     </div>
 
                     {/* Cerrar Sesión */}
@@ -420,15 +492,86 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             ) : (
               <Link
                 to="/auth"
-                className="touch-target px-4 py-1.5 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold transition flex items-center gap-1.5"
+                className="touch-target px-3 sm:px-4 py-1.5 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 shrink-0"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                <span>Acceder</span>
+                <span className="hidden min-[340px]:inline">Acceder</span>
               </Link>
             )}
           </div>
         </div>
+
+        {/* Barra de Búsqueda Expandible para Móviles y Plegables (< 640px) */}
+        {mobileSearchOpen && (
+          <div className="sm:hidden px-3 pb-3 pt-1 border-t border-black/[0.05] dark:border-white/[0.08] animate-in fade-in slide-in-from-top-1 duration-150">
+            <form onSubmit={handleSearchSubmit} className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-secondary)]" />
+              <input
+                ref={mobileSearchInputRef}
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar cursos, áreas o docentes..."
+                className={`w-full pl-9 pr-4 py-2 rounded-full text-xs glass-pill focus:outline-none ${
+                  isLight
+                    ? 'text-[#1D1D1F] placeholder-[#86868B] focus:border-black/20'
+                    : 'text-[#F5F5F7] placeholder-[#6E6E73] focus:border-white/20'
+                }`}
+              />
+            </form>
+            {searchQuery.trim().length > 0 && (
+              <div className="mt-2 rounded-2xl glass-dropdown shadow-xl overflow-hidden max-h-60 overflow-y-auto">
+                {suggestions.length === 0 ? (
+                  <div className="p-3 text-xs text-[var(--text-secondary)] text-center">
+                    No se encontraron cursos para "{searchQuery}"
+                  </div>
+                ) : (
+                  <div className="divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+                    {suggestions.map((course) => (
+                      <button
+                        key={course.id}
+                        type="button"
+                        onClick={() => {
+                          setMobileSearchOpen(false);
+                          navigate(`/courses/${course.slug}`);
+                        }}
+                        className="w-full text-left px-3 py-2.5 transition flex items-center gap-2.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                      >
+                        <HybridImage
+                          archivoId={course.thumbnail_archivo_id}
+                          fallbackUrl={course.thumbnail_url}
+                          placeholderText={course.area?.name || 'Curso'}
+                          className="w-9 h-6 rounded-md object-cover shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold truncate text-[var(--text-primary)]">
+                            {course.title}
+                          </p>
+                          <p className="text-[10px] truncate text-[var(--text-secondary)]">
+                            {course.instructor?.full_name || 'Docente OpenLMS'}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </header>
+
+      {/* AVISO DISCRETO OFFLINE (PWA SIN CONEXIÓN) */}
+      {!isOnline && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full px-3 py-2 text-center text-xs font-medium border-b border-black/10 dark:border-white/10 glass-thick flex items-center justify-center gap-2 text-[var(--text-secondary)]"
+        >
+          <WifiOff className="w-3.5 h-3.5 text-[#FF9F0A] shrink-0" />
+          <span>Sin conexión — reconectando con OpenLMS...</span>
+        </div>
+      )}
 
       {/* OVERLAY / SHEET MÓVIL ESTILO APPLE (< 1024px) */}
       {mobileMenuOpen && (
@@ -437,7 +580,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             className="fixed inset-0 bg-black/60 backdrop-blur-md transition-opacity"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative w-full max-h-[85vh] glass-dropdown border-b border-black/10 dark:border-white/10 rounded-b-3xl p-6 flex flex-col z-10 shadow-2xl overflow-y-auto">
+          <div className="relative w-full max-h-[88dvh] glass-dropdown border-b border-black/10 dark:border-white/10 rounded-b-3xl p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top))] flex flex-col z-10 shadow-2xl overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-black/[0.06] dark:border-white/[0.08]">
               <div className="flex items-center gap-2.5">
                 <img
@@ -469,7 +612,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   }`
                 }
               >
-                <Compass className="w-5 h-5" />
+                <Compass className="w-5 h-5 shrink-0" />
                 <span>Explorar Catálogo</span>
               </NavLink>
 
@@ -484,7 +627,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   }`
                 }
               >
-                <BookOpen className="w-5 h-5" />
+                <BookOpen className="w-5 h-5 shrink-0" />
                 <span>Mi Aprendizaje</span>
               </NavLink>
 
@@ -499,7 +642,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   }`
                 }
               >
-                <MessageSquare className="w-5 h-5" />
+                <MessageSquare className="w-5 h-5 shrink-0" />
                 <span>Mensajes Directos</span>
               </NavLink>
 
@@ -515,7 +658,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     }`
                   }
                 >
-                  <LayoutDashboard className="w-5 h-5" />
+                  <LayoutDashboard className="w-5 h-5 shrink-0" />
                   <span>Course Studio (Docente)</span>
                 </NavLink>
               ) : (
@@ -527,7 +670,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   }}
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition text-left"
                 >
-                  <GraduationCap className="w-5 h-5 text-[#32D74B]" />
+                  <GraduationCap className="w-5 h-5 text-[#32D74B] shrink-0" />
                   <span>Enseñar en la Plataforma</span>
                 </button>
               )}
@@ -544,22 +687,33 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     }`
                   }
                 >
-                  <User className="w-5 h-5" />
+                  <User className="w-5 h-5 shrink-0" />
                   <span>Mi Perfil y Seguridad</span>
                 </NavLink>
+              )}
+
+              {canInstall && (
+                <button
+                  type="button"
+                  onClick={handleInstallClick}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium glass-pill text-[var(--text-primary)] hover:glass-hover transition text-left mt-2"
+                >
+                  <Download className="w-5 h-5 text-[var(--text-secondary)] shrink-0" />
+                  <span>Instalar App</span>
+                </button>
               )}
             </nav>
 
             {user ? (
-              <div className="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
+              <div className="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <HybridImage
                     archivoId={socialProfile?.avatar_archivo_id}
                     fallbackUrl={socialProfile?.avatar_url}
                     placeholderText={user.full_name.slice(0, 2)}
-                    className="w-8 h-8 rounded-full object-cover ring-1 ring-black/10 dark:ring-white/20"
+                    className="w-8 h-8 rounded-full object-cover ring-1 ring-black/10 dark:ring-white/20 shrink-0"
                   />
-                  <span className="text-xs font-medium text-[var(--text-primary)]">
+                  <span className="text-xs font-medium text-[var(--text-primary)] truncate">
                     {user.full_name}
                   </span>
                 </div>
@@ -570,7 +724,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     signOut();
                     navigate('/auth');
                   }}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#FF453A] hover:bg-[#FF453A]/10 transition"
+                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#FF453A] hover:bg-[#FF453A]/10 transition shrink-0"
                 >
                   Cerrar Sesión
                 </button>
@@ -591,10 +745,139 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </div>
       )}
 
-      {/* CONTENIDO PRINCIPAL (APROVECHANDO 100% DEL ANCHO DE PANTALLA) */}
-      <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 py-6 pb-20 lg:pb-12">
+      {/* CONTENIDO PRINCIPAL (PADDING COMPACTO EN PLEGABLES Y MARGEN INFERIOR PARA NAV MÓVIL) */}
+      <main className="flex-1 w-full max-w-[1360px] mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-12">
         {children}
       </main>
+
+      {/* BARRA DE NAVEGACIÓN INFERIOR FLOTANTE ESTILO iOS (< 768px) */}
+      <nav
+        aria-label="Navegación principal móvil"
+        className="fixed bottom-0 inset-x-0 z-40 md:hidden pointer-events-none px-2.5 sm:px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      >
+        <div className="pointer-events-auto max-w-md mx-auto rounded-2xl glass-thick border border-black/10 dark:border-white/15 shadow-2xl px-1 py-1 grid grid-cols-4 gap-0.5">
+          <NavLink
+            to="/catalog"
+            className={({ isActive }) =>
+              `min-h-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all min-w-0 ${
+                isActive
+                  ? 'glass-nav-active'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`
+            }
+          >
+            <Compass className="w-4 h-4 shrink-0" />
+            <span className="text-[10px] font-medium truncate max-w-full">Explorar</span>
+          </NavLink>
+
+          <NavLink
+            to="/my-learning"
+            className={({ isActive }) =>
+              `min-h-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all min-w-0 ${
+                isActive
+                  ? 'glass-nav-active'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`
+            }
+          >
+            <BookOpen className="w-4 h-4 shrink-0" />
+            <span className="text-[10px] font-medium truncate max-w-full">Aprendizaje</span>
+          </NavLink>
+
+          <NavLink
+            to="/messages"
+            className={({ isActive }) =>
+              `min-h-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all min-w-0 ${
+                isActive
+                  ? 'glass-nav-active'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`
+            }
+          >
+            <MessageSquare className="w-4 h-4 shrink-0" />
+            <span className="text-[10px] font-medium truncate max-w-full">Mensajes</span>
+          </NavLink>
+
+          {user?.is_instructor ? (
+            <NavLink
+              to="/studio"
+              className={({ isActive }) =>
+                `min-h-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all min-w-0 ${
+                  isActive
+                    ? 'glass-nav-active'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`
+              }
+            >
+              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              <span className="text-[10px] font-medium truncate max-w-full">Studio</span>
+            </NavLink>
+          ) : (
+            <NavLink
+              to={user ? '/profile' : '/auth'}
+              className={({ isActive }) =>
+                `min-h-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all min-w-0 ${
+                  isActive
+                    ? 'glass-nav-active'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`
+              }
+            >
+              <User className="w-4 h-4 shrink-0" />
+              <span className="text-[10px] font-medium truncate max-w-full">
+                {user ? 'Perfil' : 'Acceder'}
+              </span>
+            </NavLink>
+          )}
+        </div>
+      </nav>
+
+      {/* GUÍA BREVE DE INSTALACIÓN PARA iOS SAFARI (SOLO BAJO SOLICITUD DEL USUARIO) */}
+      {showIosGuide && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md"
+          onClick={() => setShowIosGuide(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl glass-dropdown p-5 sm:p-6 space-y-4 shadow-2xl max-h-[90dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <img src="/icons/icon-192x192.png" alt="OpenLMS" className="w-9 h-9 rounded-xl" />
+                <div>
+                  <h2 className="text-sm font-bold text-[var(--text-primary)]">Instalar OpenLMS</h2>
+                  <p className="text-[11px] text-[var(--text-secondary)]">iOS y iPadOS (Safari)</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowIosGuide(false)}
+                className="p-2 rounded-full glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                aria-label="Cerrar guía"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl glass-pill text-xs text-[var(--text-primary)] leading-relaxed flex items-start gap-2.5">
+              <Share className="w-4 h-4 text-[var(--text-secondary)] shrink-0 mt-0.5" />
+              <span>
+                Toca <strong>Compartir</strong> en la barra de Safari y selecciona{' '}
+                <strong>«Añadir a pantalla de inicio»</strong> para usar OpenLMS como aplicación nativa.
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowIosGuide(false)}
+              className="touch-target w-full py-2.5 rounded-full apple-btn-primary text-xs font-semibold"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modal Global de Activación de Rol Docente */}
       <EnableInstructorModal />
