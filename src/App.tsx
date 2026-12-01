@@ -1,10 +1,19 @@
-import React, { Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import React, { Suspense, useEffect, useState } from 'react';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+import { AlertCircle, X } from 'lucide-react';
 import { AppShell } from './components/layout/AppShell';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AnimatedIcon } from './components/common/AnimatedIcon';
 import { invalidateAllCache } from './services/apiCache';
+import { consumeOAuthErrorFromUrl } from './lib/supabase';
 
 // Lazy loading de rutas para acelerar radicalmente la carga inicial (Code-Splitting)
 const AuthPage = React.lazy(() =>
@@ -147,7 +156,17 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
 const AppRoutes: React.FC = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const isAuthRoute = location.pathname.startsWith('/auth');
+  const [oauthErrorBanner, setOauthErrorBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isAuthRoute) return;
+    const oauthErr = consumeOAuthErrorFromUrl();
+    if (oauthErr) {
+      setOauthErrorBanner(oauthErr.message);
+    }
+  }, [isAuthRoute, location.search, location.hash]);
 
   if (isAuthRoute) {
     return (
@@ -161,6 +180,36 @@ const AppRoutes: React.FC = () => {
 
   return (
     <AppShell>
+      {oauthErrorBanner && (
+        <div role="alert" className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+          <div className="status-badge-error rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 text-xs sm:text-sm min-w-0">
+              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="leading-relaxed break-words">{oauthErrorBanner}</p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setOauthErrorBanner(null);
+                  navigate('/auth');
+                }}
+                className="touch-target px-4 py-2 rounded-full apple-btn-primary text-xs font-semibold transition"
+              >
+                Reintentar acceso
+              </button>
+              <button
+                type="button"
+                onClick={() => setOauthErrorBanner(null)}
+                aria-label="Cerrar alerta de autenticación"
+                className="touch-target p-2 rounded-full apple-btn-secondary transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <ErrorBoundary isInner>
         <Suspense fallback={<RouteLoadingSkeleton />}>
           <Routes>

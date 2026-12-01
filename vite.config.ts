@@ -10,6 +10,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
+      useCredentials: true,
       manifest: {
         name: 'OpenLMS — Plataforma LMS Abierta Multimedia',
         short_name: 'OpenLMS',

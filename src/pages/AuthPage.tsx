@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
+import { consumeOAuthErrorFromUrl } from '../lib/supabase';
 
 export const AuthPage: React.FC = () => {
   const {
@@ -26,6 +27,7 @@ export const AuthPage: React.FC = () => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
   const [showRecoveryModal, setShowRecoveryModal] = useState(false);
@@ -48,6 +50,14 @@ export const AuthPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Capturar errores de redirección OAuth (?error=... / ?error_code=bad_oauth_state) y limpiar URL
+  useEffect(() => {
+    const oauthErr = consumeOAuthErrorFromUrl();
+    if (oauthErr) {
+      setErrorMessage(oauthErr.message);
+    }
+  }, [location.search, location.hash]);
 
   // Fortaleza de contraseña para Crear Cuenta
   const passwordStrength = useMemo(() => {

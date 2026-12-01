@@ -483,7 +483,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             redirectTo: `${window.location.origin}/catalog`,
           },
         });
-        if (!error && data?.url) {
+        if (error) {
+          throw new Error(
+            `No se pudo iniciar el acceso con ${
+              mappedProvider === 'google' ? 'Google' : 'Microsoft'
+            }: ${error.message}`
+          );
+        }
+        if (data?.url) {
           window.location.href = data.url;
           return { needsAccountPrompt: false };
         }
