@@ -36,49 +36,49 @@ export function getAttachmentCategoryMeta(category: LessonAttachmentCategory, fi
       return {
         label: ext || 'VIDEO',
         Icon: Film,
-        badgeClass: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
+        badgeClass: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-200 border-zinc-500/30',
       };
     case 'pdf':
       return {
         label: 'PDF',
         Icon: FileText,
-        badgeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+        badgeClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
       };
     case 'presentation':
       return {
         label: ext || 'PPT',
         Icon: Presentation,
-        badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+        badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30',
       };
     case 'document':
       return {
         label: ext || 'DOC',
         Icon: FileText,
-        badgeClass: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+        badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30',
       };
     case 'spreadsheet':
       return {
         label: ext || 'XLSX',
         Icon: FileSpreadsheet,
-        badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+        badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
       };
     case 'archive':
       return {
         label: ext || 'ZIP',
         Icon: FileArchive,
-        badgeClass: 'bg-zinc-500/20 text-zinc-300 border-zinc-500/35',
+        badgeClass: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/35',
       };
     case 'image':
       return {
         label: ext || 'IMG',
         Icon: ImageIcon,
-        badgeClass: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
+        badgeClass: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30',
       };
     default:
       return {
         label: ext || 'ARCHIVO',
         Icon: Paperclip,
-        badgeClass: 'bg-white/10 text-zinc-300 border-white/15',
+        badgeClass: 'bg-black/5 dark:bg-white/10 text-zinc-700 dark:text-zinc-300 border-black/10 dark:border-white/15',
       };
   }
 }

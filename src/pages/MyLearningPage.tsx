@@ -229,17 +229,17 @@ export const MyLearningPage: React.FC = () => {
   if (!user) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-4">
-        <div className="w-14 h-14 rounded-2xl bg-[#00BCFF]/20 border border-white/10 flex items-center justify-center mx-auto text-[#00BCFF]">
+        <div className="w-14 h-14 rounded-2xl glass-pill flex items-center justify-center mx-auto text-[var(--text-primary)]">
           <BookOpen className="w-7 h-7" />
         </div>
-        <h1 className="text-2xl font-bold">Inicia sesión para ver Mi Aprendizaje</h1>
-        <p className="text-sm text-[#94A3B8] max-w-md mx-auto">
+        <h1 className="text-2xl font-bold text-[var(--text-primary)]">Inicia sesión para ver Mi Aprendizaje</h1>
+        <p className="text-sm text-[var(--text-secondary)] max-w-md mx-auto">
           Guarda tu progreso lección por lección, marca tus cursos favoritos y descarga
           tus reportes oficiales en PDF.
         </p>
         <Link
           to="/auth"
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl openlms-btn-primary text-sm font-bold text-white"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-full apple-btn-primary text-sm font-semibold"
         >
           <span>Iniciar Sesión o Crear Cuenta Gratis</span>
         </Link>
@@ -353,7 +353,7 @@ export const MyLearningPage: React.FC = () => {
           onClick={() => setActiveTab('reports')}
           className={`touch-target px-4 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all ${
             activeTab === 'reports'
-              ? 'apple-btn-primary shadow-sm text-white'
+              ? 'apple-btn-primary shadow-sm'
               : 'apple-btn-secondary text-[var(--text-primary)] hover:glass-hover'
           }`}
         >
@@ -395,7 +395,7 @@ export const MyLearningPage: React.FC = () => {
                 </p>
                 <Link
                   to="/catalog"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl openlms-btn-primary text-xs font-bold text-white"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full apple-btn-primary text-xs font-semibold"
                 >
                   <span>Explorar Catálogo Público Gratis</span>
                 </Link>
@@ -508,7 +508,7 @@ export const MyLearningPage: React.FC = () => {
             </p>
             <Link
               to="/catalog"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl openlms-btn-primary text-xs font-bold text-white"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full apple-btn-primary text-xs font-semibold"
             >
               <span>Explorar Cursos y Marcar Favoritos</span>
             </Link>
@@ -534,15 +534,15 @@ export const MyLearningPage: React.FC = () => {
         <div className="space-y-8">
           {/* REPORTE RP01 */}
           <div className="openlms-card rounded-3xl p-6 sm:p-8 space-y-5">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-black/10 dark:border-white/10 pb-4">
               <div>
-                <span className="text-xs font-mono text-[#00BCFF] uppercase">
+                <span className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
                   REPORTE ACADÉMICO
                 </span>
-                <h2 className="text-xl font-bold mt-0.5">
+                <h2 className="text-xl font-bold mt-0.5 text-[var(--text-primary)]">
                   Progreso del Estudiante
                 </h2>
-                <p className="text-xs text-[#94A3B8]">
+                <p className="text-xs text-[var(--text-secondary)]">
                   Filtra por curso y estado académico, y exporta el documento oficial en
                   PDF o CSV.
                 </p>
@@ -554,7 +554,7 @@ export const MyLearningPage: React.FC = () => {
                   onChange={(e) => setRp01CourseFilter(e.target.value)}
                   className={`px-3.5 py-2 rounded-xl text-xs ${
                     isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm'
+                      ? 'bg-white border border-black/15 text-[#1D1D1F]'
                       : 'bg-white/[0.05] border border-white/10 text-white'
                   }`}
                 >
@@ -575,7 +575,7 @@ export const MyLearningPage: React.FC = () => {
                   }
                   className={`px-3.5 py-2 rounded-xl text-xs ${
                     isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm'
+                      ? 'bg-white border border-black/15 text-[#1D1D1F]'
                       : 'bg-white/[0.05] border border-white/10 text-white'
                   }`}
                 >
@@ -587,7 +587,7 @@ export const MyLearningPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleExportRp01Pdf}
-                  className="touch-target px-4 py-2 rounded-xl openlms-btn-primary text-xs font-bold text-white flex items-center gap-2"
+                  className="touch-target px-4 py-2 rounded-full apple-btn-primary text-xs font-semibold flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>Exportar PDF</span>
@@ -616,11 +616,7 @@ export const MyLearningPage: React.FC = () => {
                       fileName: 'OpenLMS_RP01_Progreso.csv',
                     })
                   }
-                  className={`touch-target px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition ${
-                    isLight
-                      ? 'border-slate-300 bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 shadow-sm'
-                      : 'border-white/10 text-[#00BCFF] hover:bg-[#00BCFF] hover:text-white'
-                  }`}
+                  className="touch-target px-3.5 py-2 rounded-full apple-btn-secondary text-xs font-semibold flex items-center gap-1.5 transition"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
                   <span>CSV</span>
@@ -631,8 +627,8 @@ export const MyLearningPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className={`border-b font-mono text-xs uppercase ${
-                    isLight ? 'border-slate-200 text-slate-500' : 'border-white/10 text-[#94A3B8]'
+                  <tr className={`border-b text-xs font-semibold uppercase tracking-wider ${
+                    isLight ? 'border-black/10 text-[#6E6E73]' : 'border-white/10 text-[#A1A1AA]'
                   }`}>
                     <th className="py-3 px-4">Curso</th>
                     <th className="py-3 px-4">Área</th>
@@ -642,24 +638,24 @@ export const MyLearningPage: React.FC = () => {
                     <th className="py-3 px-4">Última Actividad</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-black/5 dark:divide-white/5">
                   {rp01Rows.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-6 text-center text-[#94A3B8]">
+                      <td colSpan={6} className="py-6 text-center text-[var(--text-secondary)]">
                         No hay registros de progreso para el filtro actual.
                       </td>
                     </tr>
                   ) : (
                     rp01Rows.map((row, idx) => (
-                      <tr key={idx} className="hover:bg-white/[0.02]">
+                      <tr key={idx} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
                         <td className="py-3 px-4 font-semibold">{row.course_title}</td>
-                        <td className="py-3 px-4 text-[#00BCFF]">
+                        <td className="py-3 px-4 text-[var(--text-secondary)]">
                           {row.area_name || 'General'}
                         </td>
-                        <td className="py-3 px-4 font-mono font-bold">
+                        <td className="py-3 px-4 tabular-nums font-semibold">
                           {Math.round(row.progress_percent)}%
                         </td>
-                        <td className="py-3 px-4 font-mono">
+                        <td className="py-3 px-4 tabular-nums">
                           {row.completed_lessons ?? 0}
                         </td>
                         <td className="py-3 px-4">
@@ -673,7 +669,7 @@ export const MyLearningPage: React.FC = () => {
                             {row.progress_percent >= 100 ? 'Completado' : 'En curso'}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono text-xs text-[#94A3B8]">
+                        <td className="py-3 px-4 tabular-nums text-xs text-[var(--text-secondary)]">
                           {row.last_activity_at
                             ? new Date(row.last_activity_at).toLocaleString('es-ES')
                             : '—'}
@@ -688,15 +684,15 @@ export const MyLearningPage: React.FC = () => {
 
           {/* REPORTE RP02 */}
           <div className="openlms-card rounded-3xl p-6 sm:p-8 space-y-5">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-black/10 dark:border-white/10 pb-4">
               <div>
-                <span className="text-xs font-mono text-[#00BCFF] uppercase">
+                <span className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
                   REPORTE DE CURSOS
                 </span>
-                <h2 className="text-xl font-bold mt-0.5">
+                <h2 className="text-xl font-bold mt-0.5 text-[var(--text-primary)]">
                   Cursos Inscritos y Favoritos
                 </h2>
-                <p className="text-xs text-[#94A3B8]">
+                <p className="text-xs text-[var(--text-secondary)]">
                   Filtra por área temática y estado de relación (inscrito / favorito) y
                   exporta en PDF.
                 </p>
@@ -708,7 +704,7 @@ export const MyLearningPage: React.FC = () => {
                   onChange={(e) => setRp02AreaFilter(e.target.value)}
                   className={`px-3.5 py-2 rounded-xl text-xs ${
                     isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm'
+                      ? 'bg-white border border-black/15 text-[#1D1D1F]'
                       : 'bg-white/[0.05] border border-white/10 text-white'
                   }`}
                 >
@@ -729,7 +725,7 @@ export const MyLearningPage: React.FC = () => {
                   }
                   className={`px-3.5 py-2 rounded-xl text-xs ${
                     isLight
-                      ? 'bg-white border border-slate-300 text-slate-900 shadow-sm'
+                      ? 'bg-white border border-black/15 text-[#1D1D1F]'
                       : 'bg-white/[0.05] border border-white/10 text-white'
                   }`}
                 >
@@ -742,7 +738,7 @@ export const MyLearningPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleExportRp02Pdf}
-                  className="touch-target px-4 py-2 rounded-xl openlms-btn-primary text-xs font-bold text-white flex items-center gap-2"
+                  className="touch-target px-4 py-2 rounded-full apple-btn-primary text-xs font-semibold flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>Exportar PDF</span>
@@ -753,8 +749,8 @@ export const MyLearningPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className={`border-b font-mono text-xs uppercase ${
-                    isLight ? 'border-slate-200 text-slate-500' : 'border-white/10 text-[#94A3B8]'
+                  <tr className={`border-b text-xs font-semibold uppercase tracking-wider ${
+                    isLight ? 'border-black/10 text-[#6E6E73]' : 'border-white/10 text-[#A1A1AA]'
                   }`}>
                     <th className="py-3 px-4">Curso</th>
                     <th className="py-3 px-4">Docente</th>
@@ -764,22 +760,22 @@ export const MyLearningPage: React.FC = () => {
                     <th className="py-3 px-4">Estado</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-black/5 dark:divide-white/5">
                   {rp02Rows.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-6 text-center text-[#94A3B8]">
+                      <td colSpan={6} className="py-6 text-center text-[var(--text-secondary)]">
                         No hay registros para el filtro seleccionado.
                       </td>
                     </tr>
                   ) : (
                     rp02Rows.map((row, idx) => (
-                      <tr key={idx} className="hover:bg-white/[0.02]">
+                      <tr key={idx} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
                         <td className="py-3 px-4 font-semibold">{row.course_title}</td>
-                        <td className="py-3 px-4 text-[#94A3B8]">
+                        <td className="py-3 px-4 text-[var(--text-secondary)]">
                           {row.instructor_name}
                         </td>
-                        <td className="py-3 px-4 text-[#00BCFF]">{row.area_name}</td>
-                        <td className="py-3 px-4 font-mono">
+                        <td className="py-3 px-4 text-[var(--text-secondary)]">{row.area_name}</td>
+                        <td className="py-3 px-4 tabular-nums">
                           {Math.round(row.progress_percent)}%
                         </td>
                         <td className="py-3 px-4">
@@ -788,15 +784,11 @@ export const MyLearningPage: React.FC = () => {
                               ♥ Favorito
                             </span>
                           ) : (
-                            <span className="text-[#94A3B8]">—</span>
+                            <span className="text-[var(--text-secondary)]">—</span>
                           )}
                         </td>
                         <td className="py-3 px-4">
-                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                            isLight
-                              ? 'bg-[#00BCFF]/15 text-[#008dbf]'
-                              : 'bg-[#00BCFF]/20 text-white'
-                          }`}>
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-black/[0.06] dark:bg-white/[0.1] text-[var(--text-primary)]">
                             {row.status}
                           </span>
                         </td>

@@ -116,7 +116,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <button
               type="button"
               onClick={this.handleResetAndClearCache}
-              className="touch-target px-5 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white font-semibold text-xs transition shadow-md shadow-[#0071E3]/25 active:scale-[0.98]"
+              className="touch-target px-5 py-2.5 rounded-full apple-btn-primary font-semibold text-xs transition active:scale-[0.98]"
             >
               Reintentar vista
             </button>

@@ -216,6 +216,23 @@ export interface DirectMessageRecord {
   course?: Pick<CourseRecord, 'id' | 'title' | 'slug'>;
 }
 
+export type MessageThreadRole = 'student_to_instructor' | 'instructor_to_student';
+
+export interface MessageThreadRecord {
+  thread_role: MessageThreadRole;
+  course_id: string;
+  course_title: string;
+  course_slug: string;
+  area_name: string;
+  counterpart_id: string;
+  counterpart_name: string;
+  counterpart_avatar_url: string | null;
+  counterpart_avatar_archivo_id: string | null;
+  last_message_text: string | null;
+  last_message_at: string | null;
+  unread_count: number;
+}
+
 export interface AccessAuditLogRecord {
   id: string;
   user_id: string | null;

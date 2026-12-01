@@ -261,7 +261,7 @@ export const ProfilePage: React.FC = () => {
         <h1 className="text-2xl font-bold">Inicia sesión para gestionar tu Perfil</h1>
         <Link
           to="/auth"
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl openlms-btn-primary text-sm font-bold text-white"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-full apple-btn-primary text-sm font-semibold"
         >
           <span>Ir a Autenticación</span>
         </Link>
@@ -487,9 +487,7 @@ export const ProfilePage: React.FC = () => {
       >
         <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4 ${isLight ? 'border-black/[0.06]' : 'border-white/[0.08]'}`}>
           <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-2xl glass-pill flex items-center justify-center ${
-              isLight ? 'text-[#0071E3]' : 'text-[#0A84FF]'
-            }`}>
+            <div className="w-10 h-10 rounded-2xl glass-pill flex items-center justify-center text-[var(--text-primary)]">
               <GraduationCap className="w-5 h-5" />
             </div>
             <div>
@@ -513,15 +511,13 @@ export const ProfilePage: React.FC = () => {
         </div>
 
         <div className="relative">
-          <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
-            isLight ? 'text-[#0071E3]' : 'text-[#0A84FF]'
-          }`} />
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
           <input
             type="text"
             value={areaSearch}
             onChange={(e) => setAreaSearch(e.target.value)}
             placeholder="Buscar y filtrar áreas de enseñanza..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-2xl glass-pill text-sm transition focus:outline-none text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] border border-black/10 dark:border-white/10 focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 shadow-sm"
+            className="w-full pl-10 pr-4 py-2.5 rounded-2xl glass-pill text-sm transition focus:outline-none text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] border border-black/10 dark:border-white/10 focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20"
           />
         </div>
 
@@ -542,13 +538,13 @@ export const ProfilePage: React.FC = () => {
                 className={`touch-target p-3.5 rounded-2xl border text-left text-xs font-semibold flex items-center justify-between gap-2 transition ${
                   isSelected
                     ? isLight
-                      ? 'bg-[#0071E3]/15 border-[#0071E3] text-[#0071E3] shadow-sm'
-                      : 'bg-[#0A84FF]/20 border-[#0A84FF] text-white shadow-sm'
+                      ? 'bg-[#1D1D1F] border-[#1D1D1F] text-white shadow-sm'
+                      : 'bg-[#F5F5F7] border-[#F5F5F7] text-[#1D1D1F] shadow-sm'
                     : 'glass-pill hover:glass-hover text-[var(--text-primary)] border-transparent'
                 }`}
               >
                 <span className="truncate">{area.name}</span>
-                {isSelected && <Check className={`w-4 h-4 shrink-0 stroke-[2.5] ${isLight ? 'text-[#0071E3]' : 'text-[#0A84FF]'}`} />}
+                {isSelected && <Check className="w-4 h-4 shrink-0 stroke-[2.5]" />}
               </button>
             );
           })}
@@ -581,9 +577,7 @@ export const ProfilePage: React.FC = () => {
         className="glass-card rounded-3xl p-6 sm:p-8 space-y-5 shadow-xl transition-all"
       >
         <div className={`flex items-center gap-3 border-b pb-4 ${isLight ? 'border-black/[0.06]' : 'border-white/[0.08]'}`}>
-          <div className={`w-10 h-10 rounded-2xl glass-pill flex items-center justify-center ${
-            isLight ? 'text-[#0071E3]' : 'text-[#0A84FF]'
-          }`}>
+          <div className="w-10 h-10 rounded-2xl glass-pill flex items-center justify-center text-[var(--text-primary)]">
             <Lock className="w-5 h-5" />
           </div>
           <div>
@@ -592,7 +586,7 @@ export const ProfilePage: React.FC = () => {
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
               Método de acceso:{' '}
-              <span className={`font-semibold ${isLight ? 'text-[#0071E3]' : 'text-[#0A84FF]'}`}>
+              <span className="font-semibold text-[var(--text-primary)]">
                 {user.auth_provider === 'local' ? 'Correo y Contraseña' : user.auth_provider}
               </span>
             </p>

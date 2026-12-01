@@ -86,79 +86,35 @@ const TERMINAL_QUOTES: TerminalQuote[] = [
 
 const renderAreaIcon = (area: AreaRecord, isSelected: boolean) => {
   const s = `${area.slug || ''} ${area.name || ''}`.toLowerCase();
+  const iconClass = `w-3.5 h-3.5 ${isSelected ? 'opacity-100' : 'text-[var(--text-secondary)]'}`;
   if (s.includes('seguridad') || s.includes('hack')) {
-    return (
-      <Shield
-        className={`w-3.5 h-3.5 ${isSelected ? 'text-[#1D1D1F] dark:text-[#111113]' : 'text-[#32D74B]'
-          }`}
-      />
-    );
+    return <Shield className={iconClass} />;
   }
   if (s.includes('intel') || s.includes('ia')) {
-    return (
-      <Cpu
-        className={`w-3.5 h-3.5 ${isSelected ? 'text-[#1D1D1F] dark:text-[#111113]' : 'text-[#0A84FF]'
-          }`}
-      />
-    );
+    return <Cpu className={iconClass} />;
   }
   if (s.includes('software') || (s.includes('sistemas') && !s.includes('operativo'))) {
-    return (
-      <Code
-        className={`w-3.5 h-3.5 ${isSelected ? 'text-[#1D1D1F] dark:text-[#111113]' : 'text-[#BF5AF2]'
-          }`}
-      />
-    );
+    return <Code className={iconClass} />;
   }
   if (s.includes('prog') || s.includes('python')) {
-    return (
-      <Terminal
-        className={`w-3.5 h-3.5 ${isSelected ? 'text-[#1D1D1F] dark:text-[#111113]' : 'text-[#FF9F0A]'
-          }`}
-      />
-    );
+    return <Terminal className={iconClass} />;
   }
   if (s.includes('redes') || s.includes('network')) {
-    return (
-      <Network
-        className={`w-3.5 h-3.5 ${isSelected ? 'text-[#1D1D1F] dark:text-[#111113]' : 'text-[#30D158]'
-          }`}
-      />
-    );
+    return <Network className={iconClass} />;
   }
   if (s.includes('dato') || s.includes('data')) {
-    return (
-      <BarChart3
-        className={`w-3.5 h-3.5 ${isSelected ? 'text-[#1D1D1F] dark:text-[#111113]' : 'text-[#64D2FF]'
-          }`}
-      />
-    );
+    return <BarChart3 className={iconClass} />;
   }
   if (s.includes('operativo') || s.includes('os') || s.includes('linux')) {
-    return (
-      <Layers
-        className={`w-3.5 h-3.5 ${isSelected ? 'text-[#1D1D1F] dark:text-[#111113]' : 'text-[#FFD60A]'
-          }`}
-      />
-    );
+    return <Layers className={iconClass} />;
   }
   if (s.includes('cosas') || s.includes('iot')) {
-    return (
-      <Radio
-        className={`w-3.5 h-3.5 ${isSelected ? 'text-[#1D1D1F] dark:text-[#111113]' : 'text-[#FF375F]'
-          }`}
-      />
-    );
+    return <Radio className={iconClass} />;
   }
   if (s.includes('ofimatica') || s.includes('office') || s.includes('excel')) {
-    return (
-      <FileSpreadsheet
-        className={`w-3.5 h-3.5 ${isSelected ? 'text-[#1D1D1F] dark:text-[#111113]' : 'text-[#FF9F0A]'
-          }`}
-      />
-    );
+    return <FileSpreadsheet className={iconClass} />;
   }
-  return <Sparkles className="w-3.5 h-3.5 text-[var(--text-secondary)]" />;
+  return <Sparkles className={iconClass} />;
 };
 
 export const CatalogPage: React.FC = () => {
@@ -566,7 +522,7 @@ export const CatalogPage: React.FC = () => {
                 className="pointer-events-auto glass-card bg-black/50 dark:bg-black/60 backdrop-blur-md border border-white/15 rounded-2xl p-3 sm:p-4 text-right max-w-xs shadow-2xl hover:scale-[1.03] transition-all group/hero-focus"
                 title={`Explorar curso: ${activeBgCourse.title}`}
               >
-                <span className="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-wider block mb-1">
+                <span className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider block mb-1">
                   En Portada • {activeBgCourse.area?.name || 'Tecnología'}
                 </span>
                 <p className="text-xs font-bold text-white line-clamp-2 group-hover/hero-focus:text-emerald-300 transition-colors">
@@ -593,7 +549,7 @@ export const CatalogPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedAreaId('all')}
-                className="inline-flex items-center gap-1 ml-2 text-[11px] font-medium text-[#0A84FF] hover:underline transition"
+                className="inline-flex items-center gap-1 ml-2 text-[11px] font-semibold text-[var(--text-primary)] hover:underline underline-offset-4 transition"
               >
                 <X className="w-3 h-3" />
                 <span>Ver todas</span>

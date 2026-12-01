@@ -155,7 +155,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
               onClick={handleFavoriteClick}
               className={`touch-target w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 ${
                 isFavorite
-                  ? 'bg-rose-500 border border-rose-400 text-white shadow-md shadow-rose-500/30'
+                  ? 'bg-rose-500 border border-rose-400 text-white shadow-sm'
                   : 'glass-badge-overlay hover:bg-white/20 text-white'
               }`}
               title={isFavorite ? 'Quitar de Favoritos' : 'Guardar en Favoritos'}
@@ -199,7 +199,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
             </div>
           )}
           {/* Título Principal en 2 líneas máximo */}
-          <h3 className="text-base font-semibold leading-snug line-clamp-2 text-[var(--text-primary)] group-hover:text-[#0071E3] dark:group-hover:text-white transition-colors">
+          <h3 className="text-base font-semibold leading-snug line-clamp-2 text-[var(--text-primary)] group-hover:opacity-80 transition-opacity">
             {course.title}
           </h3>
 

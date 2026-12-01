@@ -26,6 +26,7 @@ import type {
   LessonAttachmentInput,
   LessonProgressRecord,
   LessonRecord,
+  MessageThreadRecord,
   SectionRecord,
   SocialProfileRecord,
   UserRecord,
@@ -936,6 +937,14 @@ export async function enrollInCourseFree(params: {
   const { courseId } = params;
   const authUid = await requireSupabaseAuthUid();
 
+  // Verificar autoría del curso: un docente titular no puede matricularse como estudiante en su propio curso
+  const course = await fetchCourseBySlugOrId(courseId, authUid);
+  if (course && course.instructor_id === authUid) {
+    throw new Error(
+      'Eres el docente titular de este curso; ya tienes acceso completo desde Course Studio.'
+    );
+  }
+
   const { data: existing, error: checkErr } = await supabase
     .from('enrollments')
     .select('*')
@@ -960,7 +969,6 @@ export async function enrollInCourseFree(params: {
     .maybeSingle();
 
   // Buscar primera lección del curso para asignarla como last_lesson_id inicial
-  const course = await fetchCourseBySlugOrId(courseId, authUid);
   const firstLessonId = course?.sections?.[0]?.lessons?.[0]?.id || null;
   const nowIso = new Date().toISOString();
 
@@ -1979,8 +1987,283 @@ export async function toggleLessonFreePreview(
 }
 
 /**
- * RN05 & RF07 — Envía un mensaje directo exclusivamente en public.direct_messages,
- * validando que el emisor esté matriculado en el curso o sea el docente titular.
+ * Obtiene todos los hilos de mensajería 1-a-1 válidos para el usuario autenticado
+ * en 1 sola consulta ligera (< 200 ms) usando `public.get_user_message_threads()`.
+ * Nunca devuelve hilos donde counterpart_id === auth.uid().
+ */
+export async function fetchUserMessageThreads(): Promise<MessageThreadRecord[]> {
+  const authUid = await requireSupabaseAuthUid();
+
+  return dedupeInFlight(`msg-threads:${authUid}`, async () => {
+    const { data: rpcData, error: rpcErr } = await supabase.rpc(
+      'get_user_message_threads'
+    );
+
+    if (!rpcErr && Array.isArray(rpcData)) {
+      return (rpcData as MessageThreadRecord[]).filter(
+        (t) => t.counterpart_id && t.counterpart_id !== authUid
+      );
+    }
+
+    if (rpcErr && rpcErr.code !== 'PGRST202' && rpcErr.code !== '42883') {
+      logAndThrowSupabaseError('public.get_user_message_threads (RPC)', rpcErr);
+    }
+
+    // Respaldo relacional multiusuario si aún no se ejecutó supabase_messaging_fix.sql
+    const [myEnrollsRes, myOwnedCoursesRes, myMessagesRes, areasRes] = await Promise.all([
+      supabase
+        .from('enrollments')
+        .select('course_id, enrolled_at')
+        .eq('student_id', authUid),
+      supabase
+        .from('courses')
+        .select('id, title, slug, area_id, instructor_id, created_at')
+        .eq('instructor_id', authUid),
+      supabase
+        .from('direct_messages')
+        .select('id, course_id, sender_id, receiver_id, message_text, is_read, sent_at')
+        .or(`sender_id.eq.${authUid},receiver_id.eq.${authUid}`)
+        .order('sent_at', { ascending: false })
+        .limit(300),
+      supabase.from('areas').select('id, name'),
+    ]);
+
+    const areaMap = new Map<string, string>(
+      ((areasRes.data || []) as Array<{ id: string; name: string }>).map((a) => [
+        a.id,
+        a.name,
+      ])
+    );
+
+    const enrolledCourseIds = Array.from(
+      new Set((myEnrollsRes.data || []).map((e) => String(e.course_id)))
+    );
+    const ownedCourses = (myOwnedCoursesRes.data || []) as Array<{
+      id: string;
+      title: string;
+      slug: string;
+      area_id: string;
+      instructor_id: string;
+      created_at: string;
+    }>;
+    const ownedCourseIds = ownedCourses.map((c) => c.id);
+
+    const [enrolledCoursesRes, studentsEnrollsRes] = await Promise.all([
+      enrolledCourseIds.length > 0
+        ? supabase
+            .from('courses')
+            .select('id, title, slug, area_id, instructor_id, created_at')
+            .in('id', enrolledCourseIds)
+        : Promise.resolve({ data: [] as typeof ownedCourses, error: null }),
+      ownedCourseIds.length > 0
+        ? supabase
+            .from('enrollments')
+            .select('course_id, student_id, enrolled_at')
+            .in('course_id', ownedCourseIds)
+        : Promise.resolve({
+            data: [] as Array<{ course_id: string; student_id: string; enrolled_at: string }>,
+            error: null,
+          }),
+    ]);
+
+    const allMsgs = (myMessagesRes.data || []) as DirectMessageRecord[];
+    const enrolledCourseMap = new Map(
+      (enrolledCoursesRes.data || []).map((c) => [c.id, c])
+    );
+    const ownedCourseMap = new Map(ownedCourses.map((c) => [c.id, c]));
+
+    type RawThreadSeed = {
+      thread_role: MessageThreadRecord['thread_role'];
+      course_id: string;
+      course_title: string;
+      course_slug: string;
+      area_id: string;
+      counterpart_id: string;
+      sort_anchor_at: string;
+    };
+
+    const threadMap = new Map<string, RawThreadSeed>();
+
+    // 1) Hilos como Estudiante -> Docente (solo cursos de OTROS docentes)
+    for (const e of myEnrollsRes.data || []) {
+      const c = enrolledCourseMap.get(String(e.course_id));
+      if (!c || c.instructor_id === authUid) continue;
+      const key = `student_to_instructor::${c.id}::${c.instructor_id}`;
+      threadMap.set(key, {
+        thread_role: 'student_to_instructor',
+        course_id: c.id,
+        course_title: c.title,
+        course_slug: c.slug,
+        area_id: c.area_id,
+        counterpart_id: c.instructor_id,
+        sort_anchor_at: e.enrolled_at || c.created_at,
+      });
+    }
+
+    // 2) Hilos como Docente -> Estudiantes distintos (agrupados por course_id + student_id)
+    for (const se of studentsEnrollsRes.data || []) {
+      if (se.student_id === authUid) continue;
+      const c = ownedCourseMap.get(String(se.course_id));
+      if (!c) continue;
+      const key = `instructor_to_student::${c.id}::${se.student_id}`;
+      threadMap.set(key, {
+        thread_role: 'instructor_to_student',
+        course_id: c.id,
+        course_title: c.title,
+        course_slug: c.slug,
+        area_id: c.area_id,
+        counterpart_id: se.student_id,
+        sort_anchor_at: se.enrolled_at || c.created_at,
+      });
+    }
+    for (const m of allMsgs) {
+      const c = ownedCourseMap.get(m.course_id);
+      if (!c) continue;
+      const counterpart = m.sender_id === authUid ? m.receiver_id : m.sender_id;
+      if (!counterpart || counterpart === authUid) continue;
+      const key = `instructor_to_student::${c.id}::${counterpart}`;
+      if (!threadMap.has(key)) {
+        threadMap.set(key, {
+          thread_role: 'instructor_to_student',
+          course_id: c.id,
+          course_title: c.title,
+          course_slug: c.slug,
+          area_id: c.area_id,
+          counterpart_id: counterpart,
+          sort_anchor_at: m.sent_at,
+        });
+      }
+    }
+
+    const seeds = Array.from(threadMap.values());
+    const counterpartIds = Array.from(new Set(seeds.map((s) => s.counterpart_id)));
+
+    const [usersRes, profilesRes] = await Promise.all([
+      counterpartIds.length > 0
+        ? supabase.from('users').select('id, full_name, email').in('id', counterpartIds)
+        : Promise.resolve({
+            data: [] as Array<{ id: string; full_name: string | null; email: string | null }>,
+            error: null,
+          }),
+      counterpartIds.length > 0
+        ? supabase
+            .from('social_profiles')
+            .select('user_id, avatar_url, avatar_archivo_id')
+            .in('user_id', counterpartIds)
+        : Promise.resolve({
+            data: [] as Array<{
+              user_id: string;
+              avatar_url: string | null;
+              avatar_archivo_id: string | null;
+            }>,
+            error: null,
+          }),
+    ]);
+
+    const userMap = new Map((usersRes.data || []).map((u) => [u.id, u]));
+    const profMap = new Map((profilesRes.data || []).map((p) => [p.user_id, p]));
+
+    const result: MessageThreadRecord[] = seeds.map((s) => {
+      const u = userMap.get(s.counterpart_id);
+      const p = profMap.get(s.counterpart_id);
+      const pairMsgs = allMsgs.filter(
+        (m) =>
+          m.course_id === s.course_id &&
+          ((m.sender_id === authUid && m.receiver_id === s.counterpart_id) ||
+            (m.sender_id === s.counterpart_id && m.receiver_id === authUid))
+      );
+      const latest = pairMsgs[0] || null;
+      const unread = pairMsgs.filter(
+        (m) => m.sender_id === s.counterpart_id && m.receiver_id === authUid && !m.is_read
+      ).length;
+
+      const displayName =
+        u?.full_name?.trim() ||
+        (u?.email ? u.email.split('@')[0] : '') ||
+        'Usuario';
+
+      return {
+        thread_role: s.thread_role,
+        course_id: s.course_id,
+        course_title: s.course_title,
+        course_slug: s.course_slug,
+        area_name: areaMap.get(s.area_id) || 'General',
+        counterpart_id: s.counterpart_id,
+        counterpart_name: displayName,
+        counterpart_avatar_url: p?.avatar_url || null,
+        counterpart_avatar_archivo_id: p?.avatar_archivo_id || null,
+        last_message_text: latest?.message_text || null,
+        last_message_at: latest?.sent_at || null,
+        unread_count: unread,
+      };
+    });
+
+    result.sort((a, b) => {
+      const ta = new Date(a.last_message_at || 0).getTime();
+      const tb = new Date(b.last_message_at || 0).getTime();
+      return tb - ta;
+    });
+
+    return result;
+  });
+}
+
+/**
+ * Carga únicamente los últimos 50 mensajes de un par 1-a-1 específico (course_id, counterpart_id).
+ */
+export async function fetchDirectMessagesForThread(
+  courseId: string,
+  counterpartId: string,
+  limit = 50
+): Promise<DirectMessageRecord[]> {
+  const authUid = await requireSupabaseAuthUid();
+  if (!courseId || !counterpartId || counterpartId === authUid) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from('direct_messages')
+    .select('id, course_id, sender_id, receiver_id, message_text, is_read, sent_at')
+    .eq('course_id', courseId)
+    .or(
+      `and(sender_id.eq.${authUid},receiver_id.eq.${counterpartId}),and(sender_id.eq.${counterpartId},receiver_id.eq.${authUid})`
+    )
+    .order('sent_at', { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    logAndThrowSupabaseError('public.direct_messages (SELECT hilo 1-a-1)', error);
+  }
+
+  return ((data || []) as DirectMessageRecord[]).reverse();
+}
+
+/**
+ * Marca como leídos únicamente los mensajes recibidos de una contraparte específica en un curso.
+ */
+export async function markThreadMessagesAsRead(
+  courseId: string,
+  counterpartId: string
+): Promise<void> {
+  const authUid = await requireSupabaseAuthUid();
+  if (!courseId || !counterpartId || counterpartId === authUid) return;
+
+  const { error } = await supabase
+    .from('direct_messages')
+    .update({ is_read: true })
+    .eq('course_id', courseId)
+    .eq('sender_id', counterpartId)
+    .eq('receiver_id', authUid)
+    .eq('is_read', false);
+
+  if (error) {
+    console.warn('[OpenLMS Messages] Error marcando mensajes como leídos:', error.message);
+  }
+}
+
+/**
+ * RN05 & RF07 — Envía un mensaje directo 1-a-1 en public.direct_messages,
+ * prohibiendo auto-mensajes (sender_id === receiver_id) y validando matrícula activa en ambos sentidos.
  */
 export async function sendCourseDirectMessage(params: {
   courseId: string;
@@ -1991,10 +2274,54 @@ export async function sendCourseDirectMessage(params: {
   const { courseId, receiverId, messageText } = params;
   const authUid = await requireSupabaseAuthUid();
 
-  const course = await fetchCourseBySlugOrId(courseId, authUid);
-  const isCourseInstructor = course?.instructor_id === authUid;
+  if (!receiverId || receiverId === authUid) {
+    throw new Error('No puedes enviarte mensajes directos a ti mismo.');
+  }
 
-  if (!isCourseInstructor) {
+  const course = await fetchCourseBySlugOrId(courseId, authUid);
+  if (!course) {
+    throw new Error('No se encontró el curso especificado.');
+  }
+
+  const isCourseInstructor = course.instructor_id === authUid;
+
+  if (isCourseInstructor) {
+    // Docente -> Estudiante: verificar que el destinatario esté matriculado en este curso
+    const { data: studentEnrollment, error: enrErr } = await supabase
+      .from('enrollments')
+      .select('id')
+      .eq('course_id', courseId)
+      .eq('student_id', receiverId)
+      .maybeSingle();
+
+    if (enrErr) {
+      logAndThrowSupabaseError('public.enrollments (verificación RN05 docente)', enrErr);
+    }
+
+    if (!studentEnrollment) {
+      await logAccessAudit({
+        userId: authUid,
+        endpoint: `/api/v1/messages`,
+        httpMethod: 'POST',
+        httpStatus: 403,
+        reason: 'RN05: Intento de envío de mensaje directo a usuario sin matrícula activa en el curso',
+      });
+      const err = new Error(
+        '403 Forbidden: Solo puedes responder a estudiantes matriculados en este curso (RN05).'
+      );
+      (err as Error & { status?: number }).status = 403;
+      throw err;
+    }
+  } else {
+    // Estudiante -> Docente titular: verificar receptor y matrícula activa
+    if (receiverId !== course.instructor_id) {
+      const err = new Error(
+        '403 Forbidden: Como estudiante solo puedes enviar mensajes directos al docente titular del curso (RN05).'
+      );
+      (err as Error & { status?: number }).status = 403;
+      throw err;
+    }
+
     const { data: enrollment, error: enrErr } = await supabase
       .from('enrollments')
       .select('id')

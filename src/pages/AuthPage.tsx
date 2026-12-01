@@ -60,8 +60,8 @@ export const AuthPage: React.FC = () => {
 
     if (s <= 1) return { score: 25, label: 'Débil', color: 'bg-[#EF4444]' };
     if (s === 2) return { score: 50, label: 'Moderada', color: 'bg-[#F59E0B]' };
-    if (s === 3) return { score: 75, label: 'Segura', color: 'bg-[#00BCFF]' };
-    return { score: 100, label: 'Fuerte (Nivel OWASP)', color: 'bg-[#10B981]' };
+    if (s === 3) return { score: 75, label: 'Segura', color: 'bg-[#8E8E93]' };
+    return { score: 100, label: 'Fuerte (Nivel OWASP)', color: 'bg-[#30D158]' };
   }, [password]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -253,7 +253,7 @@ export const AuthPage: React.FC = () => {
             {/* Pie del panel con los dos indicadores obligatorios */}
             <div className="pt-8 mt-8 border-t border-black/5 dark:border-white/[0.08] space-y-3.5">
               <div className="flex items-center gap-3 text-xs sm:text-sm text-[var(--text-secondary)]">
-                <ShieldCheck className="w-5 h-5 text-[#0071E3] dark:text-[#0A84FF] shrink-0" />
+                <ShieldCheck className="w-5 h-5 text-[var(--text-primary)] shrink-0" />
                 <span>Autenticación federada segura y stateless</span>
               </div>
               <div className="flex items-center gap-3 text-xs sm:text-sm text-[var(--text-secondary)]">
@@ -445,9 +445,9 @@ export const AuthPage: React.FC = () => {
                             style={{ width: `${passwordStrength.score}%` }}
                           />
                         </div>
-                        <div className="flex items-center justify-between text-[11px] text-[#A1A1AA]">
+                        <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
                           <span>Seguridad de contraseña:</span>
-                          <span className="font-mono text-white">
+                          <span className="font-semibold text-[var(--text-primary)]">
                             {passwordStrength.label}
                           </span>
                         </div>
@@ -488,58 +488,58 @@ export const AuthPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowRecoveryModal(false)}
-                  className="inline-flex items-center gap-2 text-xs font-semibold text-[#00BCFF] hover:underline"
+                  className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Volver a Iniciar Sesión</span>
                 </button>
 
                 <div>
-                  <span className="text-xs font-mono text-[#00BCFF] uppercase">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     RECUPERACIÓN DE ACCESO
                   </span>
-                  <h2 className="text-2xl font-bold text-white mt-1">
+                  <h2 className="text-2xl font-bold text-[var(--text-primary)] mt-1">
                     Restablecer Contraseña
                   </h2>
-                  <p className="text-sm text-[#94A3B8] mt-1">
+                  <p className="text-sm text-[var(--text-secondary)] mt-1">
                     Ingresa el correo electrónico asociado a tu cuenta y te enviaremos un
                     enlace temporal de recuperación.
                   </p>
                 </div>
 
                 {recoverySent ? (
-                  <div className="p-5 rounded-2xl bg-[#10B981]/15 border border-[#10B981] space-y-3">
+                  <div className="p-5 rounded-2xl bg-[#10B981]/15 border border-[#10B981]/40 space-y-3">
                     <div className="flex items-center gap-2.5 text-[#10B981] font-semibold text-sm">
                       <AnimatedIcon name="exito-subida-archivo" className="w-6 h-6 shrink-0" />
                       <span>Enlace temporal enviado</span>
                     </div>
-                    <p className="text-xs text-white/90 leading-relaxed">
+                    <p className="text-xs text-[var(--text-primary)]/90 leading-relaxed">
                       Hemos enviado las instrucciones de recuperación a{' '}
-                      <strong className="font-mono">{recoveryEmail}</strong>. Revisa tu
+                      <strong className="font-semibold">{recoveryEmail}</strong>. Revisa tu
                       bandeja de entrada o spam.
                     </p>
                   </div>
                 ) : (
                   <form onSubmit={handlePasswordRecovery} className="space-y-4">
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">
+                      <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
                         Correo Electrónico Registrado
                       </label>
                       <div className="relative">
-                        <Mail className="w-4 h-4 text-[#00BCFF] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <Mail className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                           type="email"
                           required
                           value={recoveryEmail}
                           onChange={(e) => setRecoveryEmail(e.target.value)}
                           placeholder="tu.correo@universidad.edu"
-                          className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder-[#94A3B8] focus:outline-none focus:border-[#00BCFF]"
+                          className="w-full pl-10 pr-4 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:outline-none focus:border-white/25"
                         />
                       </div>
                     </div>
 
                     {errorMessage && (
-                      <div className="p-3 rounded-xl bg-[#EF4444]/15 border border-[#EF4444] text-xs text-[#EF4444]">
+                      <div className="p-3 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs text-[#EF4444]">
                         {errorMessage}
                       </div>
                     )}
@@ -547,7 +547,7 @@ export const AuthPage: React.FC = () => {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="touch-target w-full py-3.5 px-6 rounded-xl bg-[#00BCFF] hover:bg-[#0030C8] text-white font-semibold text-sm transition"
+                      className="touch-target w-full py-3.5 px-6 rounded-full apple-btn-primary font-semibold text-sm transition"
                     >
                       {submitting
                         ? 'Enviando enlace...'
@@ -602,7 +602,7 @@ export const AuthPage: React.FC = () => {
                   )}
                 </div>
                 <div>
-                  <span className="text-[11px] font-mono text-[#00BCFF] uppercase block">
+                  <span className="text-[11px] font-semibold tracking-wider text-[#A1A1AA] uppercase block">
                     OAUTH 2.0 FEDERADO · SUPABASE AUTH
                   </span>
                   <h3 className="text-base font-bold text-white">
@@ -614,15 +614,15 @@ export const AuthPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setOauthModalProvider(null)}
-                className="p-2 rounded-lg text-[#94A3B8] hover:text-white"
+                className="p-2 rounded-lg text-[#A1A1AA] hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Cuerpo del Modal OAuth */}
-            <form onSubmit={handleConfirmFederatedOAuth} className="p-6 space-y-4">
-              <p className="text-xs text-[#94A3B8] leading-relaxed">
+            <form onSubmit={handleConfirmFederatedOAuth} className="p-6 space-y-4 bg-[#18191C]">
+              <p className="text-xs text-[#A1A1AA] leading-relaxed">
                 Ingresa tu cuenta de{' '}
                 <strong className="text-white">
                   {oauthModalProvider === 'google'
@@ -633,11 +633,11 @@ export const AuthPage: React.FC = () => {
               </p>
 
               <div>
-                <label className="block text-xs font-semibold uppercase text-[#94A3B8] mb-1.5">
+                <label className="block text-xs font-semibold text-[#A1A1AA] mb-1.5">
                   Nombre Completo de la Cuenta
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-[#00BCFF] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <User className="w-4 h-4 text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
@@ -648,18 +648,18 @@ export const AuthPage: React.FC = () => {
                         ? 'Ej. Valeria Montes'
                         : 'Ej. Carlos Mendoza'
                     }
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#1E1F20] border border-white/10 text-sm text-white"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase text-[#94A3B8] mb-1.5">
+                <label className="block text-xs font-semibold text-[#A1A1AA] mb-1.5">
                   Correo de{' '}
                   {oauthModalProvider === 'google' ? 'Google' : 'Microsoft'}
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-[#00BCFF] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Mail className="w-4 h-4 text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="email"
                     required
@@ -670,7 +670,7 @@ export const AuthPage: React.FC = () => {
                         ? 'tu.cuenta@gmail.com'
                         : 'tu.cuenta@outlook.com'
                     }
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#1E1F20] border border-white/10 text-sm text-white"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white"
                   />
                 </div>
               </div>
@@ -679,14 +679,14 @@ export const AuthPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setOauthModalProvider(null)}
-                  className="px-4 py-2.5 rounded-xl border border-white/10 text-xs font-semibold text-[#94A3B8] hover:text-white"
+                  className="px-4 py-2.5 rounded-full border border-white/15 text-xs font-semibold text-[#A1A1AA] hover:text-white"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 rounded-xl bg-[#00BCFF] hover:bg-[#0030C8] text-xs font-bold text-white shadow-lg transition disabled:opacity-50"
+                  className="px-5 py-2.5 rounded-full bg-[#F5F5F7] hover:bg-white text-xs font-semibold text-[#1D1D1F] shadow-sm transition disabled:opacity-50"
                 >
                   {submitting
                     ? 'Autenticando...'

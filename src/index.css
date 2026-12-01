@@ -73,11 +73,32 @@ html {
   font-family: var(--font-sans);
   background-color: var(--bg-canvas);
   color: var(--text-primary);
+  caret-color: var(--text-primary);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   scrollbar-width: thin;
   letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(245, 245, 247, 0.22);
+  color: #FFFFFF;
+}
+
+html.light ::selection {
+  background: rgba(29, 29, 31, 0.14);
+  color: #1D1D1F;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(245, 245, 247, 0.45);
+  outline-offset: 2px;
+}
+
+html.light :focus-visible {
+  outline: 2px solid rgba(29, 29, 31, 0.45);
+  outline-offset: 2px;
 }
 
 body {
@@ -90,6 +111,11 @@ body {
 
 h1, h2, h3, h4 {
   letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+table, td, th {
+  font-variant-numeric: tabular-nums;
 }
 
 code, pre, .font-mono {
@@ -467,17 +493,9 @@ html.light .apple-chip-active {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
-/* Degradado Metálico Apple Titanium para Títulos */
+/* Énfasis limpio Apple Titanium para títulos (sin texto degradado artificial) */
 .apple-titanium-gradient {
-  background: linear-gradient(135deg, #FFFFFF 0%, #D1D1D6 50%, #8E8E93 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-html.light .apple-titanium-gradient {
-  background: linear-gradient(135deg, #1D1D1F 0%, #48484A 50%, #86868B 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text-primary);
 }
 
 /* Infinite Slow Carousel Marquee for Thematic Areas */

@@ -253,8 +253,10 @@ export const CoursePlayerPage: React.FC = () => {
         let progMap: Record<string, LessonProgressRecord> = {};
 
         if (user) {
-          // Si el usuario autenticado entra al aula virtual sin matrícula previa, aseguramos su matrícula gratuita (RN01)
-          if (!currentEnrollment) {
+          const isCourseOwner = courseData.instructor_id === user.id;
+          // Si el usuario autenticado NO es el docente titular y entra al aula virtual sin matrícula previa,
+          // aseguramos su matrícula gratuita (RN01). El docente nunca se auto-matricula en su propio curso.
+          if (!currentEnrollment && !isCourseOwner) {
             const enrolledRes = await enrollInCourseFree({
               courseId: courseData.id,
               studentId: user.id,
@@ -449,7 +451,7 @@ export const CoursePlayerPage: React.FC = () => {
             className="my-4 rounded-2xl overflow-hidden border border-white/10 bg-[#000514]"
           >
             {hasLang && (
-              <div className="px-4 py-1.5 bg-white/[0.05] border-b border-white/10 text-[11px] font-mono uppercase text-[#00BCFF]">
+              <div className="px-4 py-1.5 bg-white/[0.05] border-b border-white/10 text-[11px] font-mono uppercase text-[#A1A1AA]">
                 {firstLine}
               </div>
             )}
@@ -474,7 +476,7 @@ export const CoursePlayerPage: React.FC = () => {
             }
             if (trimmed.startsWith('## ')) {
               return (
-                <h3 key={pIdx} className="text-lg font-bold text-[#00BCFF] pt-2">
+                <h3 key={pIdx} className="text-lg font-bold text-[var(--text-primary)] pt-2">
                   {trimmed.slice(3)}
                 </h3>
               );
@@ -514,7 +516,7 @@ export const CoursePlayerPage: React.FC = () => {
         <h1 className="text-2xl font-bold">Aula Virtual no disponible</h1>
         <Link
           to="/catalog"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl openlms-btn-primary text-sm font-semibold text-white"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full apple-btn-primary text-sm font-semibold"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Volver al Catálogo</span>
@@ -543,11 +545,11 @@ export const CoursePlayerPage: React.FC = () => {
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-6">
       {/* Barra superior del Aula Virtual */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/[0.08]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-black/10 dark:border-white/[0.08]">
         <div className="space-y-1 min-w-0">
           <Link
             to={`/courses/${course.slug}`}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0071E3] dark:text-[#0A84FF] hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Detalle del Curso: {course.title}</span>
@@ -564,13 +566,13 @@ export const CoursePlayerPage: React.FC = () => {
               <div className="w-32 sm:w-40">
                 <div className="flex items-center justify-between text-[11px] font-medium mb-1">
                   <span className="text-[var(--text-secondary)]">Progreso</span>
-                  <span className="text-[var(--text-primary)] font-bold">
+                  <span className="text-[var(--text-primary)] font-bold tabular-nums">
                     {Math.round(enrollment.progress_percent)}%
                   </span>
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
                   <div
-                    className="h-full bg-[#0071E3] dark:bg-[#0A84FF] transition-all duration-300 rounded-full"
+                    className="h-full bg-[#1D1D1F] dark:bg-[#F5F5F7] transition-all duration-300 rounded-full"
                     style={{ width: `${enrollment.progress_percent}%` }}
                   />
                 </div>
@@ -608,12 +610,12 @@ export const CoursePlayerPage: React.FC = () => {
           {activeLesson.lesson_type === 'video' && (
             <div className="space-y-3">
               {resumedSecondNotice !== null && (
-                <div className="px-4 py-2 rounded-full glass-ultra-thin border border-white/[0.1] flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-2 text-[#2997FF] font-medium">
-                    <Clock className="w-4 h-4" />
+                <div className="px-4 py-2 rounded-full glass-pill flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-2 text-[var(--text-secondary)] font-medium">
+                    <Clock className="w-4 h-4 text-[var(--text-primary)]" />
                     <span>
                       Reanudado en el segundo (
-                      <strong className="font-mono text-white">
+                      <strong className="tabular-nums text-[var(--text-primary)]">
                         {formatTime(resumedSecondNotice)}
                       </strong>
                       )
@@ -625,7 +627,7 @@ export const CoursePlayerPage: React.FC = () => {
                       if (videoRef.current) videoRef.current.currentTime = 0;
                       setResumedSecondNotice(null);
                     }}
-                    className="text-white hover:underline font-mono text-[11px]"
+                    className="text-[var(--text-primary)] hover:underline font-medium text-[11px]"
                   >
                     Reiniciar a 0:00
                   </button>
@@ -656,7 +658,7 @@ export const CoursePlayerPage: React.FC = () => {
                 {resolvingVideo ? (
                   <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
                     <AnimatedIcon name="exito-subida-archivo" className="w-12 h-12" />
-                    <span className="text-xs font-mono text-[#00BCFF]">
+                    <span className="text-xs font-medium text-[var(--text-secondary)]">
                       Sincronizando y cargando video...
                     </span>
                   </div>
@@ -697,7 +699,7 @@ export const CoursePlayerPage: React.FC = () => {
 
               {activeLesson.content_markdown && (
                 <div className="openlms-card rounded-2xl p-6 space-y-3">
-                  <h3 className="text-sm font-mono uppercase text-[#00BCFF]">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Notas Técnicas de la Videoclase
                   </h3>
                   {renderMarkdownContent(activeLesson.content_markdown)}
@@ -712,14 +714,14 @@ export const CoursePlayerPage: React.FC = () => {
               ref={presentationRef}
               className="openlms-card rounded-3xl overflow-hidden border border-white/10 bg-[#1E1F20]"
             >
-              <div className="px-5 py-3.5 bg-white/[0.05] border-b border-white/10 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-mono text-[#F59E0B]">
+              <div className="px-5 py-3.5 bg-white/[0.04] border-b border-white/10 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-[#F59E0B]">
                   <Presentation className="w-4 h-4" />
                   <span>VISOR INTERACTIVO DE PRESENTACIÓN</span>
                 </div>
                 <div className="flex items-center gap-2">
                   {combinedImages.length > 1 && (
-                    <span className="text-xs font-mono text-[#94A3B8]">
+                    <span className="text-xs tabular-nums text-[#A1A1AA]">
                       Diapositiva {slideIndex + 1} de {combinedImages.length}
                     </span>
                   )}
@@ -730,7 +732,7 @@ export const CoursePlayerPage: React.FC = () => {
                         presentationRef.current.requestFullscreen();
                       }
                     }}
-                    className="touch-target px-3 py-1.5 rounded-lg bg-[#00BCFF]/20 border border-white/10 text-xs font-semibold text-white hover:bg-[#00BCFF] flex items-center gap-1.5"
+                    className="touch-target px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-white/15 text-xs font-semibold text-white hover:bg-white/[0.16] flex items-center gap-1.5 transition"
                   >
                     <Maximize2 className="w-3.5 h-3.5" />
                     <span>Pantalla Completa</span>
@@ -767,7 +769,7 @@ export const CoursePlayerPage: React.FC = () => {
                               Math.min(combinedImages.length - 1, i + 1)
                             )
                           }
-                          className="touch-target px-4 py-2 rounded-xl bg-[#00BCFF] text-xs font-semibold text-white disabled:opacity-40 flex items-center gap-1.5"
+                          className="touch-target px-4 py-2 rounded-full apple-btn-primary text-xs font-semibold disabled:opacity-40 flex items-center gap-1.5"
                         >
                           <span>Siguiente Diapositiva</span>
                           <ChevronRight className="w-4 h-4" />
@@ -795,7 +797,7 @@ export const CoursePlayerPage: React.FC = () => {
           {/* 3) MODO ARTÍCULO EDITORIAL MARKDOWN + IMÁGENES BINARIAS BYTEA */}
           {activeLesson.lesson_type === 'article' && (
             <div className="openlms-card rounded-3xl p-6 sm:p-8 space-y-6">
-              <div className="flex items-center gap-2 text-xs font-mono text-[#10B981]">
+              <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-emerald-600 dark:text-emerald-400">
                 <FileText className="w-4 h-4" />
                 <span>LECTOR EDITORIAL MARKDOWN + GALERÍA BINARIA BYTEA</span>
               </div>
@@ -806,7 +808,7 @@ export const CoursePlayerPage: React.FC = () => {
 
               {combinedImages.length > 0 && (
                 <div className="pt-4 border-t border-white/10 space-y-3">
-                  <h4 className="text-xs font-mono uppercase text-[#00BCFF]">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Figuras y Diagramas Técnicos de la Lección ({combinedImages.length})
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -921,7 +923,7 @@ export const CoursePlayerPage: React.FC = () => {
             <div className="glass-card rounded-3xl overflow-hidden divide-y divide-black/5 dark:divide-white/[0.06] shadow-xl max-h-[680px] overflow-y-auto">
               {(course.sections || []).map((section, sIdx) => (
                 <div key={section.id}>
-                  <div className="px-4 py-2.5 bg-black/[0.02] dark:bg-white/[0.03] text-xs font-semibold text-[#0071E3] dark:text-[#0A84FF]">
+                  <div className="px-4 py-2.5 bg-black/[0.02] dark:bg-white/[0.03] text-xs font-semibold text-[var(--text-secondary)]">
                     Sección {sIdx + 1}: {section.title}
                   </div>
                   <div className="divide-y divide-black/5 dark:divide-white/[0.04]">
@@ -938,7 +940,7 @@ export const CoursePlayerPage: React.FC = () => {
                           onClick={() => handleSelectLesson(lesson)}
                           className={`touch-target w-full text-left px-4 py-3.5 transition flex items-start gap-3 ${
                             isCurrent
-                              ? 'bg-[#0071E3]/15 dark:bg-[#0A84FF]/20 border-l-4 border-[#0071E3] dark:border-[#0A84FF]'
+                              ? 'bg-black/[0.06] dark:bg-white/[0.09] ring-1 ring-inset ring-black/15 dark:ring-white/20'
                               : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.03]'
                           }`}
                         >
@@ -948,25 +950,21 @@ export const CoursePlayerPage: React.FC = () => {
                             ) : isLocked ? (
                               <Lock className="w-4 h-4 text-[#FF9F0A]" />
                             ) : (
-                              <Circle className="w-4 h-4 text-[#0071E3] dark:text-[#0A84FF]" />
+                              <Circle className="w-4 h-4 text-[var(--text-secondary)]" />
                             )}
                           </div>
                           <div className="min-w-0 flex-1 space-y-1">
-                            <p
-                              className={`text-xs sm:text-sm font-semibold leading-snug ${
-                                isCurrent ? 'text-white' : 'text-[#F5F5F7]'
-                              }`}
-                            >
+                            <p className="text-xs sm:text-sm font-semibold leading-snug text-[var(--text-primary)]">
                               {lesson.title}
                             </p>
-                            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#A1A1AA]">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)] tabular-nums">
                               <span className="inline-flex items-center gap-1">
                                 {lesson.lesson_type === 'video' ? (
-                                  <MonitorPlay className="w-3 h-3 text-[#2997FF]" />
+                                  <MonitorPlay className="w-3 h-3 text-[var(--text-secondary)]" />
                                 ) : lesson.lesson_type === 'presentation' ? (
-                                  <Presentation className="w-3 h-3 text-[#FBBF24]" />
+                                  <Presentation className="w-3 h-3 text-[#F59E0B]" />
                                 ) : (
-                                  <FileText className="w-3 h-3 text-emerald-400" />
+                                  <FileText className="w-3 h-3 text-emerald-500" />
                                 )}
                                 {lesson.lesson_type}
                               </span>
@@ -975,7 +973,7 @@ export const CoursePlayerPage: React.FC = () => {
                                 {formatTime(lesson.duration_seconds)}
                               </span>
                               {savedSec > 0 && !isDone && (
-                                <span className="text-[#2997FF]">
+                                <span className="font-medium text-[var(--text-primary)]">
                                   En {formatTime(savedSec)}
                                 </span>
                               )}
@@ -989,7 +987,29 @@ export const CoursePlayerPage: React.FC = () => {
               ))}
             </div>
           ) : (
-            /* Pestaña de Mensajería Contextual Privada al Docente (RN05, RF07) */
+            /* Pestaña de Mensajería Contextual Privada (RN05, RF07) */
+            user && course.instructor_id === user.id ? (
+              <div className="openlms-card rounded-2xl p-5 space-y-4">
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] block">
+                    Docente Titular del Curso
+                  </span>
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)] mt-0.5">
+                    Bandeja de Estudiantes
+                  </h3>
+                </div>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                  Eres el docente creador de este curso. Para responder dudas privadas de tus alumnos matriculados, abre tu bandeja en la pestaña <strong className="text-[var(--text-primary)]">Mis Estudiantes</strong>.
+                </p>
+                <Link
+                  to={`/messages?tab=instructor&courseId=${course.id}`}
+                  className="touch-target w-full py-2.5 px-4 rounded-full apple-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Ir a Mensajes con Mis Estudiantes</span>
+                </Link>
+              </div>
+            ) : (
             <div className="openlms-card rounded-2xl p-5 space-y-4">
               <div className="flex items-center gap-3">
                 <HybridImage
@@ -1003,17 +1023,17 @@ export const CoursePlayerPage: React.FC = () => {
                   className="w-10 h-10 rounded-xl object-cover"
                 />
                 <div>
-                  <span className="text-[10px] font-mono uppercase text-[#00BCFF] block">
-                    CONSULTA DIRECTA AL DOCENTE
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] block">
+                    Consulta Directa al Docente
                   </span>
-                  <h3 className="text-sm font-bold">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                     {course.instructor?.full_name || 'Docente Titular'}
                   </h3>
                 </div>
               </div>
 
-              <p className="text-xs text-[#94A3B8] leading-relaxed">
-                Envía una duda sobre <strong className="text-white">{activeLesson.title}</strong>.
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                Envía una duda sobre <strong className="text-[var(--text-primary)]">{activeLesson.title}</strong>.
                 El docente recibirá tu mensaje en tiempo real en su bandeja de mensajería.
               </p>
 
@@ -1024,7 +1044,7 @@ export const CoursePlayerPage: React.FC = () => {
                   value={quickMessage}
                   onChange={(e) => setQuickMessage(e.target.value)}
                   placeholder="Escribe tu consulta técnica al docente..."
-                  className="w-full p-3 rounded-xl bg-white/[0.05] border border-white/10 text-xs sm:text-sm text-white placeholder-[#94A3B8] focus:outline-none focus:border-[#00BCFF]"
+                  className="w-full p-3 rounded-xl bg-white/[0.05] border border-white/10 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:outline-none focus:border-white/30"
                 />
                 {msgFeedback && (
                   <p className="text-xs text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/30 p-2.5 rounded-xl">
@@ -1034,14 +1054,14 @@ export const CoursePlayerPage: React.FC = () => {
                 <div className="flex items-center justify-between gap-2">
                   <Link
                     to={`/messages?courseId=${course.id}`}
-                    className="text-xs font-semibold text-[#00BCFF] hover:underline"
+                    className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
                   >
                     Abrir chat completo →
                   </Link>
                   <button
                     type="submit"
                     disabled={sendingMsg}
-                    className="touch-target px-4 py-2 rounded-xl openlms-btn-primary text-xs font-bold text-white flex items-center gap-1.5"
+                    className="touch-target px-4 py-2 rounded-full apple-btn-primary text-xs font-semibold flex items-center gap-1.5"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>{sendingMsg ? 'Enviando...' : 'Enviar'}</span>
@@ -1049,6 +1069,7 @@ export const CoursePlayerPage: React.FC = () => {
                 </div>
               </form>
             </div>
+            )
           )}
         </div>
       </div>

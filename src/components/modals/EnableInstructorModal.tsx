@@ -128,7 +128,7 @@ export const EnableInstructorModal: React.FC = () => {
               <AnimatedIcon name="acceso" className="w-9 h-9 shrink-0" />
             </div>
             <div>
-              <div className={`inline-flex items-center gap-1.5 text-xs font-semibold mb-0.5 ${isLight ? 'text-[#0071E3]' : 'text-[#0A84FF]'}`}>
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold mb-0.5 text-[var(--text-secondary)]">
                 <span>Habilitar Rol Docente</span>
               </div>
               <h2 id="modal-teaching-title" className="text-xl font-bold text-[var(--text-primary)]">
@@ -156,13 +156,13 @@ export const EnableInstructorModal: React.FC = () => {
 
           {/* Buscador con autocompletado */}
           <div className="relative">
-            <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${isLight ? 'text-[#0071E3]' : 'text-[#0A84FF]'}`} />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-secondary)]" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar área temática (ej. Ciberseguridad, IA, Programación)..."
-              className="w-full pl-10 pr-4 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] border border-black/10 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-[#0A84FF]/40 shadow-sm"
+              className="w-full pl-10 pr-4 py-3 rounded-2xl glass-pill text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] border border-black/10 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-black/15 dark:focus:ring-white/20"
             />
           </div>
 
