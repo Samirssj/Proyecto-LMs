@@ -527,6 +527,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })
       .eq('id', user.id);
 
+    const existingLinks =
+      socialProfile?.social_links && typeof socialProfile.social_links === 'object'
+        ? (socialProfile.social_links as Record<string, unknown>)
+        : {};
+    const preservedMeta: Record<string, unknown> = {};
+    if (Array.isArray(existingLinks._openlms_favorites)) {
+      preservedMeta._openlms_favorites = existingLinks._openlms_favorites;
+    }
+    if (Array.isArray(existingLinks._openlms_enrollments)) {
+      preservedMeta._openlms_enrollments = existingLinks._openlms_enrollments;
+    }
+
     const nextProfile: SocialProfileRecord = {
       user_id: user.id,
       headline: params.headline.trim() || null,
@@ -541,7 +553,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           : socialProfile?.avatar_archivo_id || null,
       website_url: params.websiteUrl.trim() || null,
       github_url: params.githubUrl.trim() || null,
-      social_links: params.socialLinks,
+      social_links: {
+        ...preservedMeta,
+        ...params.socialLinks,
+      } as SocialProfileRecord['social_links'],
       updated_at: new Date().toISOString(),
     };
 

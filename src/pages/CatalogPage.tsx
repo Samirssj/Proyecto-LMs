@@ -335,7 +335,7 @@ export const CatalogPage: React.FC = () => {
   }, [user, myEnrollments, courses]);
 
   const handleFavoriteToggled = (courseId: string, nextFav: boolean) => {
-    updateCourseFavoriteInCache(courseId, nextFav);
+    updateCourseFavoriteInCache(courseId, nextFav, user?.id);
     setCourses((prev) =>
       prev.map((c) => (c.id === courseId ? { ...c, is_favorite: nextFav } : c))
     );
@@ -469,7 +469,7 @@ export const CatalogPage: React.FC = () => {
             {activeBgCourse && (
               <div className="pt-2">
                 <Link
-                  to={`/courses/${activeBgCourse.id}`}
+                  to={`/courses/${activeBgCourse.slug || activeBgCourse.id}`}
                   className="inline-flex items-center gap-3.5 p-2 pr-4 rounded-2xl glass-card border border-white/20 dark:border-white/10 hover:border-emerald-500/50 hover:scale-[1.02] active:scale-95 transition-all shadow-xl group/preview bg-black/40 backdrop-blur-md"
                   title={`Ver curso: ${activeBgCourse.title}`}
                 >
@@ -503,7 +503,7 @@ export const CatalogPage: React.FC = () => {
           <div className="hidden lg:flex lg:col-span-4 xl:col-span-5 items-end justify-end pr-2 pb-2 pointer-events-none">
             {activeBgCourse && (
               <Link
-                to={`/courses/${activeBgCourse.id}`}
+                to={`/courses/${activeBgCourse.slug || activeBgCourse.id}`}
                 className="pointer-events-auto glass-card bg-black/50 dark:bg-black/60 backdrop-blur-md border border-white/15 rounded-2xl p-3 sm:p-4 text-right max-w-xs shadow-2xl hover:scale-[1.03] transition-all group/hero-focus"
                 title={`Explorar curso: ${activeBgCourse.title}`}
               >

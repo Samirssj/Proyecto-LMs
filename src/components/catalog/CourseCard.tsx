@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, Clock, Gift, Heart, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -16,6 +16,10 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, onFavoriteToggle
   const navigate = useNavigate();
   const [isFavorite, setIsFavorite] = useState(Boolean(course.is_favorite));
   const [toggling, setToggling] = useState(false);
+
+  useEffect(() => {
+    setIsFavorite(Boolean(course.is_favorite));
+  }, [course.is_favorite, course.id]);
 
   const handleFavoriteClick = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -121,10 +125,10 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, onFavoriteToggle
             <button
               type="button"
               onClick={handleFavoriteClick}
-              className={`touch-target w-8 h-8 rounded-full flex items-center justify-center glass-badge-overlay transition-all duration-200 active:scale-95 ${
+              className={`touch-target w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 ${
                 isFavorite
-                  ? 'bg-rose-500/80 border-rose-400 text-white shadow-sm'
-                  : 'hover:bg-white/20 text-white'
+                  ? 'bg-rose-500 border border-rose-400 text-white shadow-md shadow-rose-500/30'
+                  : 'glass-badge-overlay hover:bg-white/20 text-white'
               }`}
               title={isFavorite ? 'Quitar de Favoritos' : 'Guardar en Favoritos'}
               aria-label={isFavorite ? 'Quitar de Favoritos' : 'Guardar en Favoritos'}
@@ -149,7 +153,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, onFavoriteToggle
         {/* Cuerpo de la Tarjeta */}
         <div className="p-5 space-y-2.5">
           {/* Título Principal en 2 líneas máximo */}
-          <h3 className="text-base font-semibold leading-snug line-clamp-2 text-[var(--text-primary)] group-hover:text-white dark:group-hover:text-white transition-colors">
+          <h3 className="text-base font-semibold leading-snug line-clamp-2 text-[var(--text-primary)] group-hover:text-[#0071E3] dark:group-hover:text-white transition-colors">
             {course.title}
           </h3>
 

@@ -23,6 +23,275 @@ import type {
 } from '../types/database';
 
 /**
+ * Ejecutor seguro para consultas Supabase (PostgrestFilterBuilder solo implementa .then, NO .catch)
+ */
+async function safeQuery<T>(
+  query: PromiseLike<{ data: T | null; error?: unknown }>,
+  fallbackData: T
+): Promise<{ data: T }> {
+  try {
+    const res = await query;
+    return { data: (res?.data ?? fallbackData) as T };
+  } catch {
+    return { data: fallbackData };
+  }
+}
+
+/**
+ * Constantes y funciones de persistencia permanente local para Cursos Favoritos (Wishlist) y Matrículas
+ */
+const FAVORITES_STORAGE_PREFIX = 'openlms_user_favorites_';
+const ENROLLMENTS_STORAGE_PREFIX = 'openlms_user_enrollments_';
+const PROGRESS_STORAGE_PREFIX = 'openlms_lesson_progress_';
+
+export function getLocalUserFavorites(userId: string): Set<string> {
+  if (!userId) return new Set<string>();
+  try {
+    const key = `${FAVORITES_STORAGE_PREFIX}${userId}`;
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return new Set(parsed.filter((id) => typeof id === 'string' && id.trim().length > 0));
+      }
+    }
+  } catch {
+    // Manejo seguro de errores en localStorage
+  }
+  return new Set<string>();
+}
+
+export function saveLocalUserFavorites(userId: string, favs: Set<string>): void {
+  if (!userId) return;
+  try {
+    const key = `${FAVORITES_STORAGE_PREFIX}${userId}`;
+    localStorage.setItem(key, JSON.stringify(Array.from(favs)));
+  } catch {
+    // Prevenir excepciones por cuota
+  }
+}
+
+export function getLocalUserEnrollments(userId: string): EnrollmentRecord[] {
+  if (!userId) return [];
+  try {
+    const raw = localStorage.getItem(`${ENROLLMENTS_STORAGE_PREFIX}${userId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed as EnrollmentRecord[];
+    }
+  } catch {
+    // Ignore storage issues
+  }
+  return [];
+}
+
+export function saveLocalUserEnrollments(userId: string, enrollments: EnrollmentRecord[]): void {
+  if (!userId) return;
+  try {
+    // Guardar sin el objeto course completo para mantener localStorage ligero
+    const compact = enrollments.map(({ course: _c, ...rest }) => rest);
+    localStorage.setItem(`${ENROLLMENTS_STORAGE_PREFIX}${userId}`, JSON.stringify(compact));
+  } catch {
+    // Ignore quota issues
+  }
+}
+
+function getLocalLessonProgress(enrollmentId: string): Record<string, LessonProgressRecord> {
+  if (!enrollmentId) return {};
+  try {
+    const raw = localStorage.getItem(`${PROGRESS_STORAGE_PREFIX}${enrollmentId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed as Record<string, LessonProgressRecord>;
+    }
+  } catch {
+    // Ignore
+  }
+  return {};
+}
+
+function saveLocalLessonProgress(
+  enrollmentId: string,
+  map: Record<string, LessonProgressRecord>
+): void {
+  if (!enrollmentId) return;
+  try {
+    localStorage.setItem(`${PROGRESS_STORAGE_PREFIX}${enrollmentId}`, JSON.stringify(map));
+  } catch {
+    // Ignore
+  }
+}
+
+/**
+ * Sincronización en la nube (Supabase public.social_profiles.social_links) para garantizar
+ * que Favoritos y Matrículas de TODOS los cursos (incluyendo cursos del catálogo inicial)
+ * persistan en la base de datos en línea y se sincronicen automáticamente entre múltiples PCs.
+ */
+interface CloudUserSyncState {
+  hasCloudFavorites: boolean;
+  favoriteIds: string[];
+  hasCloudEnrollments: boolean;
+  enrollments: EnrollmentRecord[];
+}
+
+export async function fetchCloudUserSync(userId: string): Promise<CloudUserSyncState> {
+  if (!userId) {
+    return {
+      hasCloudFavorites: false,
+      favoriteIds: [],
+      hasCloudEnrollments: false,
+      enrollments: [],
+    };
+  }
+  const { data } = await safeQuery<{ social_links?: Record<string, unknown> | null } | null>(
+    supabase
+      .from('social_profiles')
+      .select('social_links')
+      .eq('user_id', userId)
+      .maybeSingle(),
+    null
+  );
+  const links =
+    data?.social_links && typeof data.social_links === 'object'
+      ? (data.social_links as Record<string, unknown>)
+      : null;
+
+  const hasCloudFavorites = Array.isArray(links?._openlms_favorites);
+  const favoriteIds = hasCloudFavorites
+    ? (links!._openlms_favorites as unknown[]).filter(
+        (id): id is string => typeof id === 'string' && id.trim().length > 0
+      )
+    : [];
+
+  const hasCloudEnrollments = Array.isArray(links?._openlms_enrollments);
+  const enrollments = hasCloudEnrollments
+    ? ((links!._openlms_enrollments as unknown[]) as EnrollmentRecord[]).filter(
+        (e) => e && typeof e.course_id === 'string'
+      )
+    : [];
+
+  return {
+    hasCloudFavorites,
+    favoriteIds,
+    hasCloudEnrollments,
+    enrollments,
+  };
+}
+
+async function saveCloudUserSync(
+  userId: string,
+  patch: { favoriteIds?: string[]; enrollments?: EnrollmentRecord[] }
+): Promise<boolean> {
+  if (!userId) return false;
+  try {
+    const { data: existing } = await safeQuery<SocialProfileRecord | null>(
+      supabase
+        .from('social_profiles')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle(),
+      null
+    );
+
+    const currentLinks =
+      existing?.social_links && typeof existing.social_links === 'object'
+        ? { ...(existing.social_links as Record<string, unknown>) }
+        : {};
+
+    if (patch.favoriteIds !== undefined) {
+      currentLinks._openlms_favorites = Array.from(new Set(patch.favoriteIds));
+    }
+    if (patch.enrollments !== undefined) {
+      // Guardar versión compacta sin el objeto course para mantener JSONB ligero
+      currentLinks._openlms_enrollments = patch.enrollments.map(
+        ({ course: _c, ...rest }) => rest
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    if (existing) {
+      const { error } = await supabase
+        .from('social_profiles')
+        .update({
+          social_links: currentLinks,
+          updated_at: nowIso,
+        })
+        .eq('user_id', userId);
+      return !error;
+    } else {
+      const { error } = await supabase.from('social_profiles').upsert({
+        user_id: userId,
+        headline: null,
+        bio: '',
+        avatar_url: null,
+        avatar_archivo_id: null,
+        website_url: null,
+        github_url: null,
+        social_links: currentLinks,
+        updated_at: nowIso,
+      });
+      return !error;
+    }
+  } catch {
+    return false;
+  }
+}
+
+export async function resolveMergedUserFavorites(userId: string): Promise<Set<string>> {
+  if (!userId) return new Set<string>();
+  const [{ data: dbFavs }, cloud] = await Promise.all([
+    safeQuery<Array<{ course_id: string }>>(
+      supabase.from('course_favorites').select('course_id').eq('user_id', userId),
+      []
+    ),
+    fetchCloudUserSync(userId),
+  ]);
+
+  const dbFavIds = (dbFavs || []).map((f) => f.course_id);
+  let merged: Set<string>;
+  if (cloud.hasCloudFavorites) {
+    // La nube (Supabase) es la fuente autoritativa multi-PC
+    merged = new Set([...cloud.favoriteIds, ...dbFavIds]);
+    saveLocalUserFavorites(userId, merged);
+  } else {
+    merged = new Set([...getLocalUserFavorites(userId), ...dbFavIds]);
+    if (dbFavIds.length > 0) {
+      saveLocalUserFavorites(userId, merged);
+    }
+  }
+  return merged;
+}
+
+/**
+ * Resuelve un area_id válido existente en public.areas de Supabase para evitar
+ * violaciones de clave foránea (courses_area_id_fkey / instructor_teaching_areas_area_id_fkey)
+ * cuando el usuario selecciona alguna de las áreas extendidas del catálogo.
+ */
+async function resolveValidDbAreaId(areaId: string): Promise<string> {
+  const { data: allDbAreas } = await safeQuery<AreaRecord[]>(
+    supabase.from('areas').select('id, slug, name'),
+    []
+  );
+  if (!allDbAreas || allDbAreas.length === 0) return areaId;
+
+  const byId = allDbAreas.find((a) => a.id === areaId);
+  if (byId) return byId.id;
+
+  const fallbackArea = OFFICIAL_AREAS_FALLBACK.find(
+    (a) => a.id === areaId || a.slug === areaId
+  );
+  if (fallbackArea) {
+    const bySlug = allDbAreas.find((a) => a.slug === fallbackArea.slug);
+    if (bySlug) return bySlug.id;
+  }
+
+  const techFallback =
+    allDbAreas.find((a) => a.slug === 'ingenieria-sistemas-software') ||
+    allDbAreas[0];
+  return techFallback ? techFallback.id : areaId;
+}
+
+/**
  * Obtiene el catálogo oficial de las 4 Áreas Temáticas tecnológicas de OpenLMS
  */
 export async function fetchAreas(): Promise<AreaRecord[]> {
@@ -57,7 +326,7 @@ async function enrichCoursesFromDb(
 
   const [areas, { data: allDbAreas }] = await Promise.all([
     fetchAreas(),
-    supabase.from('areas').select('*').catch(() => ({ data: [] })),
+    safeQuery<AreaRecord[]>(supabase.from('areas').select('*'), []),
   ]);
 
   const areaMap = new Map<string, AreaRecord>();
@@ -65,7 +334,7 @@ async function enrichCoursesFromDb(
     areaMap.set(String(a.id), a);
     areaMap.set(a.slug, a);
   });
-  areas.forEach((a) => {
+  areas.forEach((a: AreaRecord) => {
     areaMap.set(String(a.id), a);
     areaMap.set(a.slug, a);
   });
@@ -79,39 +348,37 @@ async function enrichCoursesFromDb(
     { data: usersData },
     { data: profilesData },
     { data: sectionsData },
-    { data: favsData },
+    favSet,
     { data: enrollsData },
   ] = await Promise.all([
-    (instructorIds.length > 0
-      ? supabase.from('users').select('*').in('id', instructorIds)
-      : Promise.resolve({ data: [] })
-    ).catch(() => ({ data: [] })),
-    (instructorIds.length > 0
-      ? supabase.from('social_profiles').select('*').in('user_id', instructorIds)
-      : Promise.resolve({ data: [] })
-    ).catch(() => ({ data: [] })),
-    supabase
-      .from('sections')
-      .select('id, course_id, title, sort_order, lessons(id, section_id, is_free_preview, sort_order)')
-      .in('course_id', courseIds)
-      .order('sort_order', { ascending: true })
-      .catch(() => ({ data: [] })),
-    (currentUserId
-      ? supabase.from('course_favorites').select('course_id').eq('user_id', currentUserId)
-      : Promise.resolve({ data: [] })
-    ).catch(() => ({ data: [] })),
-    supabase
-      .from('enrollments')
-      .select('course_id')
-      .in('course_id', courseIds)
-      .catch(() => ({ data: [] })),
+    instructorIds.length > 0
+      ? safeQuery<UserRecord[]>(supabase.from('users').select('*').in('id', instructorIds), [])
+      : Promise.resolve({ data: [] as UserRecord[] }),
+    instructorIds.length > 0
+      ? safeQuery<SocialProfileRecord[]>(
+          supabase.from('social_profiles').select('*').in('user_id', instructorIds),
+          []
+        )
+      : Promise.resolve({ data: [] as SocialProfileRecord[] }),
+    safeQuery<SectionRecord[]>(
+      supabase
+        .from('sections')
+        .select('id, course_id, title, sort_order, created_at, lessons(*)')
+        .in('course_id', courseIds)
+        .order('sort_order', { ascending: true }),
+      []
+    ),
+    currentUserId ? resolveMergedUserFavorites(currentUserId) : Promise.resolve(new Set<string>()),
+    safeQuery<Array<{ course_id: string }>>(
+      supabase.from('enrollments').select('course_id').in('course_id', courseIds),
+      []
+    ),
   ]);
 
-  const userMap = new Map((usersData || []).map((u: UserRecord) => [u.id, u]));
-  const profileMap = new Map(
-    (profilesData || []).map((p: SocialProfileRecord) => [p.user_id, p])
+  const userMap = new Map<string, UserRecord>((usersData || []).map((u) => [u.id, u]));
+  const profileMap = new Map<string, SocialProfileRecord>(
+    (profilesData || []).map((p) => [p.user_id, p])
   );
-  const favSet = new Set((favsData || []).map((f: { course_id: string }) => f.course_id));
 
   const enrollCountMap = new Map<string, number>();
   for (const e of enrollsData || []) {
@@ -204,15 +471,10 @@ export async function fetchPublishedCourses(params?: {
 
   const enrichedDb = await enrichCoursesFromDb(dbCourses || [], currentUserId);
 
-  // Obtenemos favoritos locales/DB para los cursos de demostración si aún no están materializados
-  let favSet = new Set<string>();
-  if (currentUserId) {
-    const { data: favs } = await supabase
-      .from('course_favorites')
-      .select('course_id')
-      .eq('user_id', currentUserId);
-    favSet = new Set((favs || []).map((f) => f.course_id));
-  }
+  // Obtenemos favoritos sincronizados (Supabase course_favorites + nube social_profiles + localStorage)
+  const favSet = currentUserId
+    ? await resolveMergedUserFavorites(currentUserId)
+    : new Set<string>();
 
   const existingSlugs = new Set(enrichedDb.map((c) => c.slug));
   const combined: CourseRecord[] = [
@@ -293,104 +555,27 @@ export async function fetchCourseBySlugOrId(
 
   let isFav = false;
   if (currentUserId) {
-    const { data: fav } = await supabase
-      .from('course_favorites')
-      .select('course_id')
-      .eq('user_id', currentUserId)
-      .eq('course_id', showcase.id)
-      .maybeSingle();
-    isFav = Boolean(fav);
+    const mergedFavs = await resolveMergedUserFavorites(currentUserId);
+    isFav = mergedFavs.has(showcase.id) || mergedFavs.has(showcase.slug);
   }
 
   return { ...showcase, is_favorite: isFav };
 }
 
 /**
- * Materializa un curso de demostración en public.courses, public.sections y public.lessons
- * cuando un usuario real interactúa con él (inscripción, favorito o mensaje) si aún no existe en la BD.
+ * Verifica si un curso existe físicamente en public.courses de Supabase (sin secuestrar cursos demo con otro instructor).
  */
-async function ensureCourseExistsInDb(
-  courseIdOrSlug: string,
-  actingUserId: string
-): Promise<CourseRecord | null> {
-  const existing = await supabase
-    .from('courses')
-    .select('*')
-    .or(`id.eq.${courseIdOrSlug},slug.eq.${courseIdOrSlug}`)
-    .maybeSingle();
-
-  if (existing.data) {
-    const enriched = await enrichCoursesFromDb([existing.data], actingUserId);
-    return enriched[0] || null;
-  }
-
-  const showcase = SHOWCASE_COURSES.find(
-    (c) => c.id === courseIdOrSlug || c.slug === courseIdOrSlug
+async function courseExistsInDb(courseIdOrSlug: string): Promise<boolean> {
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    courseIdOrSlug
   );
-  if (!showcase) return null;
-
-  // Asegurar que el usuario actual exista en public.users para poder asignarlo como instructor semilla si el demo instructor no existe
-  const { data: anyInstructor } = await supabase
-    .from('users')
-    .select('id')
-    .limit(1)
-    .maybeSingle();
-
-  const instructorIdToUse = anyInstructor?.id || actingUserId;
-
-  const { data: insertedCourse, error: cErr } = await supabase
-    .from('courses')
-    .insert({
-      id: showcase.id,
-      instructor_id: instructorIdToUse,
-      area_id: showcase.area_id,
-      title: showcase.title,
-      slug: showcase.slug,
-      description: showcase.description,
-      thumbnail_url: showcase.thumbnail_url,
-      is_published: true,
-    })
-    .select('*')
-    .maybeSingle();
-
-  if (cErr || !insertedCourse) {
-    return showcase;
-  }
-
-  // Insertar secciones y lecciones
-  for (const sec of showcase.sections || []) {
-    const { data: insSec } = await supabase
-      .from('sections')
-      .insert({
-        id: sec.id,
-        course_id: insertedCourse.id,
-        title: sec.title,
-        sort_order: sec.sort_order,
-      })
-      .select('*')
-      .maybeSingle();
-
-    const sectionId = insSec?.id || sec.id;
-    for (const les of sec.lessons || []) {
-      await supabase.from('lessons').insert({
-        id: les.id,
-        section_id: sectionId,
-        title: les.title,
-        lesson_type: les.lesson_type,
-        content_url: les.content_url,
-        content_markdown: les.content_markdown,
-        image_urls: les.image_urls || [],
-        duration_seconds: les.duration_seconds,
-        is_free_preview: les.is_free_preview,
-        sort_order: les.sort_order,
-      });
-    }
-  }
-
-  const enriched = await enrichCoursesFromDb([insertedCourse], actingUserId);
-  const result = enriched[0] || showcase;
-  if (result) setCachedCourse(result);
-  return result;
+  const { data } = await safeQuery<{ id: string } | null>(
+    isUuid
+      ? supabase.from('courses').select('id').eq('id', courseIdOrSlug).maybeSingle()
+      : supabase.from('courses').select('id').eq('slug', courseIdOrSlug).maybeSingle(),
+    null
+  );
+  return Boolean(data?.id);
 }
 
 /**
@@ -403,58 +588,84 @@ export async function enrollInCourseFree(params: {
 }): Promise<{ status: 201 | 409; enrollment: EnrollmentRecord }> {
   const { courseId, studentId } = params;
 
-  await ensureCourseExistsInDb(courseId, studentId);
+  const existsInDb = await courseExistsInDb(courseId);
 
-  const { data: existing } = await supabase
-    .from('enrollments')
-    .select('*')
-    .eq('course_id', courseId)
-    .eq('student_id', studentId)
-    .maybeSingle();
+  if (existsInDb) {
+    const { data: existing } = await safeQuery<EnrollmentRecord | null>(
+      supabase
+        .from('enrollments')
+        .select('*')
+        .eq('course_id', courseId)
+        .eq('student_id', studentId)
+        .maybeSingle(),
+      null
+    );
 
-  if (existing) {
-    return { status: 409, enrollment: existing as EnrollmentRecord };
+    if (existing) {
+      return { status: 409, enrollment: existing };
+    }
+  }
+
+  // Verificar si ya existe matrícula en nube o local
+  const cloud = await fetchCloudUserSync(studentId);
+  const currentEnrolls = cloud.hasCloudEnrollments
+    ? cloud.enrollments
+    : getLocalUserEnrollments(studentId);
+  const existingLocalOrCloud = currentEnrolls.find((e) => e.course_id === courseId);
+  if (existingLocalOrCloud) {
+    return { status: 409, enrollment: existingLocalOrCloud };
   }
 
   // Buscar primera lección del curso para asignarla como last_lesson_id inicial
   const course = await fetchCourseBySlugOrId(courseId, studentId);
   const firstLessonId = course?.sections?.[0]?.lessons?.[0]?.id || null;
+  const nowIso = new Date().toISOString();
 
-  const { data: created, error } = await supabase
-    .from('enrollments')
-    .insert({
-      student_id: studentId,
-      course_id: courseId,
-      is_favorite: false,
-      progress_percent: 0,
-      last_lesson_id: firstLessonId,
-      enrolled_at: new Date().toISOString(),
-      last_activity_at: new Date().toISOString(),
-    })
-    .select('*')
-    .single();
-
-  if (error || !created) {
-    // Fallback local en caso de restricción de sesión
-    const fallbackEnrollment: EnrollmentRecord = {
-      id: crypto.randomUUID(),
-      student_id: studentId,
-      course_id: courseId,
-      is_favorite: false,
-      progress_percent: 0,
-      last_lesson_id: firstLessonId,
-      enrolled_at: new Date().toISOString(),
-      last_activity_at: new Date().toISOString(),
-      completed_at: null,
-    };
-    return { status: 201, enrollment: fallbackEnrollment };
+  let createdRecord: EnrollmentRecord | null = null;
+  if (existsInDb) {
+    const { data: created } = await safeQuery<EnrollmentRecord | null>(
+      supabase
+        .from('enrollments')
+        .insert({
+          student_id: studentId,
+          course_id: courseId,
+          is_favorite: getLocalUserFavorites(studentId).has(courseId),
+          progress_percent: 0,
+          last_lesson_id: firstLessonId,
+          enrolled_at: nowIso,
+          last_activity_at: nowIso,
+        })
+        .select('*')
+        .single(),
+      null
+    );
+    createdRecord = created;
   }
 
-  return { status: 201, enrollment: created as EnrollmentRecord };
+  const finalEnrollment: EnrollmentRecord = createdRecord || {
+    id: crypto.randomUUID(),
+    student_id: studentId,
+    course_id: courseId,
+    is_favorite: getLocalUserFavorites(studentId).has(courseId),
+    progress_percent: 0,
+    last_lesson_id: firstLessonId,
+    enrolled_at: nowIso,
+    last_activity_at: nowIso,
+    completed_at: null,
+  };
+
+  const nextEnrolls = [
+    finalEnrollment,
+    ...currentEnrolls.filter((e) => e.course_id !== courseId),
+  ];
+  saveLocalUserEnrollments(studentId, nextEnrolls);
+  await saveCloudUserSync(studentId, { enrollments: nextEnrolls });
+  invalidateStudentLearningCache(studentId);
+  return { status: 201, enrollment: finalEnrollment };
 }
 
 /**
- * Desmatricula al estudiante de un curso eliminando su inscripción y progresos asociados
+ * Desmatricula al estudiante de un curso eliminando su inscripción y progresos asociados (Supabase + Nube + Local)
  */
 export async function unenrollFromCourse(params: {
   courseId: string;
@@ -462,29 +673,45 @@ export async function unenrollFromCourse(params: {
 }): Promise<void> {
   const { courseId, studentId } = params;
 
+  // 0) Eliminar del almacenamiento local y sincronizar la nube
+  const cloud = await fetchCloudUserSync(studentId);
+  const baseEnrolls = cloud.hasCloudEnrollments
+    ? cloud.enrollments
+    : getLocalUserEnrollments(studentId);
+  const removedLocal = baseEnrolls.find((e) => e.course_id === courseId);
+  if (removedLocal?.id) {
+    try {
+      localStorage.removeItem(`${PROGRESS_STORAGE_PREFIX}${removedLocal.id}`);
+    } catch {
+      // Ignore
+    }
+  }
+  const remainingEnrolls = baseEnrolls.filter((e) => e.course_id !== courseId);
+  saveLocalUserEnrollments(studentId, remainingEnrolls);
+  await saveCloudUserSync(studentId, { enrollments: remainingEnrolls });
+
   try {
     // 1) Obtener el enrollment_id para limpiar registros de lesson_progress
-    const { data: enr } = await supabase
-      .from('enrollments')
-      .select('id')
-      .eq('course_id', courseId)
-      .eq('student_id', studentId)
-      .maybeSingle();
+    const { data: enr } = await safeQuery<{ id: string } | null>(
+      supabase
+        .from('enrollments')
+        .select('id')
+        .eq('course_id', courseId)
+        .eq('student_id', studentId)
+        .maybeSingle(),
+      null
+    );
 
     if (enr?.id) {
       await supabase.from('lesson_progress').delete().eq('enrollment_id', enr.id);
     }
 
     // 2) Eliminar la matrícula de la tabla enrollments
-    const { error } = await supabase
+    await supabase
       .from('enrollments')
       .delete()
       .eq('course_id', courseId)
       .eq('student_id', studentId);
-
-    if (error) {
-      console.warn('Error al eliminar matrícula en Supabase:', error.message);
-    }
   } catch (err) {
     console.warn('unenrollFromCourse error:', err);
   } finally {
@@ -494,7 +721,7 @@ export async function unenrollFromCourse(params: {
 }
 
 /**
- * RF05 CA3 — Agregar / quitar curso de Favoritos (public.course_favorites y enrollments.is_favorite)
+ * RF05 CA3 — Agregar / quitar curso de Favoritos (sincronizado en la nube Supabase + course_favorites + localStorage)
  */
 export async function toggleCourseFavorite(params: {
   courseId: string;
@@ -502,46 +729,79 @@ export async function toggleCourseFavorite(params: {
 }): Promise<boolean> {
   const { courseId, userId } = params;
 
-  await ensureCourseExistsInDb(courseId, userId);
+  // 1) Calcular el siguiente estado y actualizar almacenamiento local + caché inmediatamente (0ms)
+  const localFavs = getLocalUserFavorites(userId);
+  const wasFav = localFavs.has(courseId);
+  const nextFav = !wasFav;
 
-  const { data: existing } = await supabase
-    .from('course_favorites')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('course_id', courseId)
-    .maybeSingle();
-
-  if (existing) {
-    await supabase
-      .from('course_favorites')
-      .delete()
-      .eq('user_id', userId)
-      .eq('course_id', courseId);
-
-    await supabase
-      .from('enrollments')
-      .update({ is_favorite: false })
-      .eq('student_id', userId)
-      .eq('course_id', courseId);
-
-    updateCourseFavoriteInCache(courseId, false);
-    return false;
+  if (nextFav) {
+    localFavs.add(courseId);
   } else {
-    await supabase.from('course_favorites').insert({
-      user_id: userId,
-      course_id: courseId,
-      created_at: new Date().toISOString(),
-    });
-
-    await supabase
-      .from('enrollments')
-      .update({ is_favorite: true })
-      .eq('student_id', userId)
-      .eq('course_id', courseId);
-
-    updateCourseFavoriteInCache(courseId, true);
-    return true;
+    localFavs.delete(courseId);
   }
+  saveLocalUserFavorites(userId, localFavs);
+  updateCourseFavoriteInCache(courseId, nextFav, userId);
+
+  // 2) Sincronizar de forma garantizada (awaited) con la base de datos en línea (Supabase)
+  //    - En public.social_profiles.social_links._openlms_favorites (funciona para TODOS los cursos y usuarios en múltiples PCs)
+  //    - Y en public.course_favorites + enrollments cuando el curso existe físicamente en public.courses
+  try {
+    const syncTasks: Promise<unknown>[] = [
+      saveCloudUserSync(userId, { favoriteIds: Array.from(localFavs) }),
+    ];
+
+    const existsInDb = await courseExistsInDb(courseId);
+    if (existsInDb) {
+      if (nextFav) {
+        syncTasks.push(
+          (async () => {
+            const { data: existingFav } = await safeQuery<{ course_id: string } | null>(
+              supabase
+                .from('course_favorites')
+                .select('course_id')
+                .eq('user_id', userId)
+                .eq('course_id', courseId)
+                .maybeSingle(),
+              null
+            );
+            if (!existingFav) {
+              await supabase.from('course_favorites').insert({
+                user_id: userId,
+                course_id: courseId,
+                created_at: new Date().toISOString(),
+              });
+            }
+            await supabase
+              .from('enrollments')
+              .update({ is_favorite: true })
+              .eq('student_id', userId)
+              .eq('course_id', courseId);
+          })()
+        );
+      } else {
+        syncTasks.push(
+          (async () => {
+            await supabase
+              .from('course_favorites')
+              .delete()
+              .eq('user_id', userId)
+              .eq('course_id', courseId);
+            await supabase
+              .from('enrollments')
+              .update({ is_favorite: false })
+              .eq('student_id', userId)
+              .eq('course_id', courseId);
+          })()
+        );
+      }
+    }
+
+    await Promise.all(syncTasks);
+  } catch {
+    // Mantener la persistencia local si hay fallo temporal de red
+  }
+
+  return nextFav;
 }
 
 /**
@@ -551,23 +811,52 @@ export async function fetchStudentLearningState(studentId: string): Promise<{
   enrollments: EnrollmentRecord[];
   favoriteCourses: CourseRecord[];
 }> {
-  const [{ data: rawEnrolls }, { data: rawFavs }] = await Promise.all([
-    supabase
-      .from('enrollments')
-      .select('*')
-      .eq('student_id', studentId)
-      .order('last_activity_at', { ascending: false }),
-    supabase
-      .from('course_favorites')
-      .select('course_id')
-      .eq('user_id', studentId),
+  const [{ data: rawEnrolls }, favIds, cloud] = await Promise.all([
+    safeQuery<EnrollmentRecord[]>(
+      supabase
+        .from('enrollments')
+        .select('*')
+        .eq('student_id', studentId)
+        .order('last_activity_at', { ascending: false }),
+      []
+    ),
+    resolveMergedUserFavorites(studentId),
+    fetchCloudUserSync(studentId),
   ]);
 
   const allPublished = await fetchPublishedCourses({ currentUserId: studentId });
   const courseMap = new Map(allPublished.map((c) => [c.id, c]));
+  SHOWCASE_COURSES.forEach((sc) => {
+    if (!courseMap.has(sc.id)) {
+      courseMap.set(sc.id, sc);
+    }
+  });
+
+  // Combinar matrículas de Supabase + nube social_profiles (autoritativa multi-PC) + fallback local
+  const enrollByCourse = new Map<string, EnrollmentRecord>();
+  for (const e of (rawEnrolls || []) as EnrollmentRecord[]) {
+    enrollByCourse.set(e.course_id, e);
+  }
+  const secondaryEnrolls = cloud.hasCloudEnrollments
+    ? cloud.enrollments
+    : getLocalUserEnrollments(studentId);
+  for (const le of secondaryEnrolls) {
+    const existing = enrollByCourse.get(le.course_id);
+    if (!existing) {
+      enrollByCourse.set(le.course_id, le);
+    } else if (Number(le.progress_percent ?? 0) > Number(existing.progress_percent ?? 0)) {
+      enrollByCourse.set(le.course_id, {
+        ...existing,
+        progress_percent: le.progress_percent,
+        last_lesson_id: le.last_lesson_id || existing.last_lesson_id,
+        last_activity_at: le.last_activity_at || existing.last_activity_at,
+        completed_at: le.completed_at || existing.completed_at,
+      });
+    }
+  }
 
   const enrollments: EnrollmentRecord[] = [];
-  for (const e of (rawEnrolls || []) as EnrollmentRecord[]) {
+  for (const e of enrollByCourse.values()) {
     let course = courseMap.get(e.course_id);
     if (!course) {
       course = (await fetchCourseBySlugOrId(e.course_id, studentId)) || undefined;
@@ -579,15 +868,23 @@ export async function fetchStudentLearningState(studentId: string): Promise<{
     });
   }
 
-  const favIds = new Set((rawFavs || []).map((f: { course_id: string }) => f.course_id));
+  if (cloud.hasCloudEnrollments || (rawEnrolls && rawEnrolls.length > 0)) {
+    saveLocalUserEnrollments(studentId, enrollments);
+  }
+
   for (const e of enrollments) {
-    if (e.is_favorite) favIds.add(e.course_id);
+    if (e.is_favorite && !cloud.hasCloudFavorites) favIds.add(e.course_id);
   }
 
   const favoriteCourses: CourseRecord[] = [];
   for (const cid of favIds) {
-    const c = courseMap.get(cid) || (await fetchCourseBySlugOrId(cid, studentId));
-    if (c) favoriteCourses.push({ ...c, is_favorite: true });
+    let c = courseMap.get(cid);
+    if (!c) {
+      c = (await fetchCourseBySlugOrId(cid, studentId)) || undefined;
+    }
+    if (c) {
+      favoriteCourses.push({ ...c, is_favorite: true });
+    }
   }
 
   const state = { enrollments, favoriteCourses };
@@ -596,26 +893,41 @@ export async function fetchStudentLearningState(studentId: string): Promise<{
 }
 
 /**
- * Obtiene el progreso por lección de una matrícula (public.lesson_progress)
+ * Obtiene el progreso por lección de una matrícula (public.lesson_progress + fallback local)
  */
 export async function fetchLessonProgressMap(
   enrollmentId: string
 ): Promise<Record<string, LessonProgressRecord>> {
-  const { data } = await supabase
-    .from('lesson_progress')
-    .select('*')
-    .eq('enrollment_id', enrollmentId);
+  const { data } = await safeQuery<LessonProgressRecord[]>(
+    supabase
+      .from('lesson_progress')
+      .select('*')
+      .eq('enrollment_id', enrollmentId),
+    []
+  );
 
-  const map: Record<string, LessonProgressRecord> = {};
+  const map: Record<string, LessonProgressRecord> = {
+    ...getLocalLessonProgress(enrollmentId),
+  };
   for (const row of (data || []) as LessonProgressRecord[]) {
-    map[row.lesson_id] = row;
+    const local = map[row.lesson_id];
+    map[row.lesson_id] = local
+      ? {
+          ...row,
+          is_completed: Boolean(row.is_completed || local.is_completed),
+          last_position_seconds: Math.max(
+            Number(row.last_position_seconds || 0),
+            Number(local.last_position_seconds || 0)
+          ),
+        }
+      : row;
   }
   return map;
 }
 
 /**
  * RF06 CA1, CA2 & CA3 — Guarda el segundo exacto del video (last_position_seconds) o marca la lección como completada,
- * recalculando el porcentaje de avance del curso (progress_percent) en public.enrollments.
+ * recalculando el porcentaje de avance del curso (progress_percent) en public.enrollments y localStorage.
  */
 export async function saveLessonProgress(params: {
   enrollmentId: string;
@@ -630,18 +942,27 @@ export async function saveLessonProgress(params: {
 }> {
   const {
     enrollmentId,
+    courseId,
     lessonId,
     isCompleted,
     lastPositionSeconds,
     totalCourseLessonsCount,
   } = params;
 
-  const { data: existing } = await supabase
-    .from('lesson_progress')
-    .select('*')
-    .eq('enrollment_id', enrollmentId)
-    .eq('lesson_id', lessonId)
-    .maybeSingle();
+  const localMap = getLocalLessonProgress(enrollmentId);
+  const localExisting = localMap[lessonId];
+
+  const { data: dbExisting } = await safeQuery<LessonProgressRecord | null>(
+    supabase
+      .from('lesson_progress')
+      .select('*')
+      .eq('enrollment_id', enrollmentId)
+      .eq('lesson_id', lessonId)
+      .maybeSingle(),
+    null
+  );
+
+  const existing = dbExisting || localExisting || null;
 
   const nextCompleted =
     isCompleted !== undefined ? isCompleted : Boolean(existing?.is_completed);
@@ -652,42 +973,50 @@ export async function saveLessonProgress(params: {
 
   let savedRow: LessonProgressRecord;
 
-  if (existing) {
-    const { data: updated } = await supabase
-      .from('lesson_progress')
-      .update({
-        is_completed: nextCompleted,
-        last_position_seconds: nextPosition,
-        completed_at: nextCompleted
-          ? existing.completed_at || new Date().toISOString()
-          : null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', existing.id)
-      .select('*')
-      .single();
+  if (dbExisting) {
+    const { data: updated } = await safeQuery<LessonProgressRecord | null>(
+      supabase
+        .from('lesson_progress')
+        .update({
+          is_completed: nextCompleted,
+          last_position_seconds: nextPosition,
+          completed_at: nextCompleted
+            ? dbExisting.completed_at || new Date().toISOString()
+            : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', dbExisting.id)
+        .select('*')
+        .single(),
+      null
+    );
 
     savedRow = (updated || {
-      ...existing,
+      ...dbExisting,
       is_completed: nextCompleted,
       last_position_seconds: nextPosition,
+      completed_at: nextCompleted ? dbExisting.completed_at || new Date().toISOString() : null,
+      updated_at: new Date().toISOString(),
     }) as LessonProgressRecord;
   } else {
-    const { data: inserted } = await supabase
-      .from('lesson_progress')
-      .insert({
-        enrollment_id: enrollmentId,
-        lesson_id: lessonId,
-        is_completed: nextCompleted,
-        last_position_seconds: nextPosition,
-        completed_at: nextCompleted ? new Date().toISOString() : null,
-        updated_at: new Date().toISOString(),
-      })
-      .select('*')
-      .single();
+    const { data: inserted } = await safeQuery<LessonProgressRecord | null>(
+      supabase
+        .from('lesson_progress')
+        .insert({
+          enrollment_id: enrollmentId,
+          lesson_id: lessonId,
+          is_completed: nextCompleted,
+          last_position_seconds: nextPosition,
+          completed_at: nextCompleted ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString(),
+        })
+        .select('*')
+        .single(),
+      null
+    );
 
     savedRow = (inserted || {
-      id: crypto.randomUUID(),
+      id: localExisting?.id || crypto.randomUUID(),
       enrollment_id: enrollmentId,
       lesson_id: lessonId,
       is_completed: nextCompleted,
@@ -697,25 +1026,61 @@ export async function saveLessonProgress(params: {
     }) as LessonProgressRecord;
   }
 
-  // Contar lecciones completadas y sincronizar progress_percent + last_lesson_id en enrollments
-  const { count: completedCount } = await supabase
+  // Persistir progreso localmente para garantizar continuidad incluso sin RLS de escritura
+  localMap[lessonId] = savedRow;
+  saveLocalLessonProgress(enrollmentId, localMap);
+
+  // Contar lecciones completadas combinando DB + local
+  const { count: dbCompletedCount } = await supabase
     .from('lesson_progress')
     .select('*', { count: 'exact', head: true })
     .eq('enrollment_id', enrollmentId)
     .eq('is_completed', true);
 
-  const total = Math.max(1, totalCourseLessonsCount);
-  const pct = Math.min(100, Math.round(((completedCount || 0) / total) * 100));
+  const localCompletedCount = Object.values(localMap).filter((r) => r.is_completed).length;
+  const completedCount = Math.max(dbCompletedCount || 0, localCompletedCount);
 
-  await supabase
-    .from('enrollments')
-    .update({
-      progress_percent: pct,
-      last_lesson_id: lessonId,
-      last_activity_at: new Date().toISOString(),
-      completed_at: pct >= 100 ? new Date().toISOString() : null,
-    })
-    .eq('id', enrollmentId);
+  const total = Math.max(1, totalCourseLessonsCount);
+  const pct = Math.min(100, Math.round((completedCount / total) * 100));
+  const nowIso = new Date().toISOString();
+
+  await safeQuery(
+    supabase
+      .from('enrollments')
+      .update({
+        progress_percent: pct,
+        last_lesson_id: lessonId,
+        last_activity_at: nowIso,
+        completed_at: pct >= 100 ? nowIso : null,
+      })
+      .eq('id', enrollmentId),
+    null
+  );
+
+  // Sincronizar el porcentaje en localStorage y nube Supabase para el estudiante activo
+  try {
+    const sessionRaw = localStorage.getItem('openlms_active_user_session');
+    const activeUid = sessionRaw ? JSON.parse(sessionRaw)?.user?.id : null;
+    if (activeUid) {
+      const localEnrolls = getLocalUserEnrollments(activeUid);
+      const updatedEnrolls = localEnrolls.map((e) =>
+        e.id === enrollmentId || e.course_id === courseId
+          ? {
+              ...e,
+              progress_percent: pct,
+              last_lesson_id: lessonId,
+              last_activity_at: nowIso,
+              completed_at: pct >= 100 ? nowIso : null,
+            }
+          : e
+      );
+      saveLocalUserEnrollments(activeUid, updatedEnrolls);
+      await saveCloudUserSync(activeUid, { enrollments: updatedEnrolls });
+      invalidateStudentLearningCache(activeUid);
+    }
+  } catch {
+    // Ignore
+  }
 
   return {
     lessonProgress: savedRow,
@@ -736,9 +1101,14 @@ export async function activateInstructorWithAreas(params: {
     throw new Error('Debes seleccionar al menos un Área de Enseñanza.');
   }
 
+  // Asegurar que todos los areaIds seleccionados existan en public.areas de Supabase (FK-safe)
+  const resolvedAreaIds = Array.from(
+    new Set(await Promise.all(areaIds.map((aid) => resolveValidDbAreaId(aid))))
+  );
+
   // 1) Invocar RPC oficial de Supabase
   const { error: rpcErr } = await supabase.rpc('enable_instructor_role_with_areas', {
-    p_area_ids: areaIds,
+    p_area_ids: resolvedAreaIds,
   });
 
   if (rpcErr) {
@@ -753,7 +1123,7 @@ export async function activateInstructorWithAreas(params: {
       .delete()
       .eq('instructor_id', userId);
 
-    const rows = areaIds.map((aid) => ({
+    const rows = resolvedAreaIds.map((aid) => ({
       instructor_id: userId,
       area_id: aid,
       assigned_at: new Date().toISOString(),
@@ -840,9 +1210,11 @@ export async function saveCourseInStudio(params: {
     }
   }
 
+  const safeAreaId = await resolveValidDbAreaId(areaId);
+
   if (courseId) {
     const updatePayload: Record<string, unknown> = {
-      area_id: areaId,
+      area_id: safeAreaId,
       title,
       slug,
       description,
@@ -867,7 +1239,7 @@ export async function saveCourseInStudio(params: {
       .from('courses')
       .insert({
         instructor_id: instructorId,
-        area_id: areaId,
+        area_id: safeAreaId,
         title,
         slug,
         description,
@@ -1238,7 +1610,7 @@ export async function sendCourseDirectMessage(params: {
 }): Promise<DirectMessageRecord> {
   const { courseId, senderId, receiverId, messageText } = params;
 
-  const course = await ensureCourseExistsInDb(courseId, senderId);
+  const course = await fetchCourseBySlugOrId(courseId, senderId);
   const isCourseInstructor = course?.instructor_id === senderId;
 
   if (!isCourseInstructor) {

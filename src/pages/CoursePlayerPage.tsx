@@ -832,6 +832,7 @@ export const CoursePlayerPage: React.FC = () => {
                   <div className="divide-y divide-black/5 dark:divide-white/[0.04]">
                     {(section.lessons || []).map((lesson) => {
                       const isDone = Boolean(progressMap[lesson.id]?.is_completed);
+                      const savedSec = Number(progressMap[lesson.id]?.last_position_seconds || 0);
                       const isCurrent = activeLesson.id === lesson.id;
                       const isLocked = !enrollment && !lesson.is_free_preview;
 

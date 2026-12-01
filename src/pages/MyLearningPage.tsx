@@ -82,7 +82,12 @@ export const MyLearningPage: React.FC = () => {
       return;
     }
     let active = true;
-    if (!cachedLearning) {
+    const latestCached = getCachedStudentLearning(user.id);
+    if (latestCached) {
+      setEnrollments(latestCached.enrollments);
+      setFavoriteCourses(latestCached.favoriteCourses);
+      setLoading(false);
+    } else {
       setLoading(true);
     }
 
@@ -92,6 +97,9 @@ export const MyLearningPage: React.FC = () => {
         setEnrollments(state.enrollments);
         setFavoriteCourses(state.favoriteCourses);
         setAreas(areasList);
+      })
+      .catch((err) => {
+        console.warn('Error cargando estado de aprendizaje:', err);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -639,7 +647,9 @@ export const MyLearningPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4 font-mono text-xs text-[#94A3B8]">
-                          {new Date(row.last_activity_at).toLocaleString('es-ES')}
+                          {row.last_activity_at
+                            ? new Date(row.last_activity_at).toLocaleString('es-ES')
+                            : '—'}
                         </td>
                       </tr>
                     ))
