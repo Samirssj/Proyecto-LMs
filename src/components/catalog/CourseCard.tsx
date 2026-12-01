@@ -63,10 +63,10 @@ export const CourseCard: React.FC<CourseCardProps> = ({
     }
   };
 
-  // Calcular duración total a partir de las secciones/lecciones o un estimado realista
+  // Calcular duración total a partir del resumen ligero de la RPC o de las secciones cargadas
   const formattedDuration = useMemo(() => {
-    let totalSec = 0;
-    if (course.sections && course.sections.length > 0) {
+    let totalSec = Number(course.total_duration_seconds || 0);
+    if (totalSec <= 0 && course.sections && course.sections.length > 0) {
       course.sections.forEach((s) => {
         (s.lessons || []).forEach((l) => {
           totalSec += l.duration_seconds || 0;
@@ -74,7 +74,6 @@ export const CourseCard: React.FC<CourseCardProps> = ({
       });
     }
 
-    // Si no tiene duración calculada, asignar un promedio realista según lecciones (aprox 20 min por lección o 2h 5m)
     if (totalSec <= 0) {
       const count = course.lessons_count || 6;
       totalSec = count * 1250;
@@ -90,7 +89,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
     } else {
       return `${Math.max(1, minutes)} min`;
     }
-  }, [course.sections, course.lessons_count]);
+  }, [course.total_duration_seconds, course.sections, course.lessons_count]);
 
   const lessonCount = useMemo(() => {
     if (typeof course.lessons_count === 'number' && course.lessons_count > 0) {
@@ -121,6 +120,8 @@ export const CourseCard: React.FC<CourseCardProps> = ({
                 fallbackUrl={course.thumbnail_url}
                 placeholderText={course.area?.name || course.title}
                 alt={course.title}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/30" />

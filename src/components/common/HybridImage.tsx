@@ -77,6 +77,8 @@ export const HybridImage: React.FC<HybridImageProps> = ({
     <img
       src={resolvedSrc}
       alt={alt}
+      loading="lazy"
+      decoding="async"
       className={className}
       onError={() => setHasError(true)}
       {...rest}

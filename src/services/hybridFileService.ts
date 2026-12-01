@@ -3,10 +3,27 @@ import type { ArchivoEntidadEnum, ArchivoRecord } from '../types/database';
 import { getMediaBlob, storeMediaBlob } from './indexedDbService';
 
 /**
- * Caché en memoria (Map<string, string>) de Blob URLs generados desde PostgreSQL BYTEA
- * para renderizado instantáneo sin recargas innecesarias.
+ * Caché en memoria (Map<string, string>) de Blob URLs generados desde PostgreSQL BYTEA / IndexedDB
+ * + deduplicación de promesas en vuelo para evitar peticiones duplicadas en paralelo.
  */
 const blobUrlCache = new Map<string, string>();
+const inFlightBlobRequests = new Map<string, Promise<string | null>>();
+
+/**
+ * Circuit breaker en memoria para el backend Java opcional (localhost:8080).
+ * Si falla o supera 800 ms, evita reintentar durante 5 minutos para no frenar el frontend.
+ */
+const JAVA_BACKEND_TIMEOUT_MS = 800;
+const JAVA_CIRCUIT_COOLDOWN_MS = 5 * 60 * 1000;
+let javaBackendDownUntil = 0;
+
+function isJavaBackendAvailable(): boolean {
+  return Date.now() >= javaBackendDownUntil;
+}
+
+function tripJavaBackendCircuit(): void {
+  javaBackendDownUntil = Date.now() + JAVA_CIRCUIT_COOLDOWN_MS;
+}
 
 /**
  * Convierte un ArrayBuffer / Uint8Array a formato hexadecimal de PostgreSQL BYTEA ('\x...')
@@ -110,47 +127,53 @@ export async function uploadHybridBinaryFile(
   const urlRelativa = `uploads/${nombreUnico}`;
   const mimeType = file.type || 'application/octet-stream';
 
-  // Intentamos primero mediante el Backend Java (/subir-archivo) si está corriendo en localhost:8080
-  try {
-    const formData = new FormData();
-    formData.append('archivo_imagen', file);
-    formData.append('usuario_id', usuarioId);
-    formData.append('titulo', titulo || file.name);
-    formData.append('descripcion', descripcion);
-    formData.append('tipo', tipo);
-    formData.append('tipo_entidad', tipoEntidad);
+  // Intentamos primero mediante el Backend Java (/subir-archivo) solo si el circuit breaker está cerrado (máx 800 ms)
+  if (isJavaBackendAvailable()) {
+    try {
+      const formData = new FormData();
+      formData.append('archivo_imagen', file);
+      formData.append('usuario_id', usuarioId);
+      formData.append('titulo', titulo || file.name);
+      formData.append('descripcion', descripcion);
+      formData.append('tipo', tipo);
+      formData.append('tipo_entidad', tipoEntidad);
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2200);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), JAVA_BACKEND_TIMEOUT_MS);
 
-    const javaBase = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
-    const res = await fetch(`${javaBase}/subir-archivo`, {
-      method: 'POST',
-      body: formData,
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
+      const javaBase = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+      const res = await fetch(`${javaBase}/subir-archivo`, {
+        method: 'POST',
+        body: formData,
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
 
-    if (res.ok) {
-      onProgress?.(100);
-      const data = await res.json();
-      const localBlobUrl = URL.createObjectURL(file);
-      if (data.id || data.archivo_id) {
-        const id = data.id || data.archivo_id;
-        blobUrlCache.set(id, localBlobUrl);
-        blobUrlCache.set(data.nombre_unico || nombreUnico, localBlobUrl);
-        return {
-          archivoId: id,
-          nombreUnico: data.nombre_unico || nombreUnico,
-          urlRelativa: data.url_relativa || urlRelativa,
-          blobUrl: localBlobUrl,
-          mimeType,
-          tamanoBytes: file.size,
-        };
+      if (res.ok) {
+        onProgress?.(100);
+        const data = await res.json();
+        const localBlobUrl = URL.createObjectURL(file);
+        if (data.id || data.archivo_id) {
+          const id = data.id || data.archivo_id;
+          blobUrlCache.set(id, localBlobUrl);
+          blobUrlCache.set(data.nombre_unico || nombreUnico, localBlobUrl);
+          storeMediaBlob(id, file).catch(() => {});
+          return {
+            archivoId: id,
+            nombreUnico: data.nombre_unico || nombreUnico,
+            urlRelativa: data.url_relativa || urlRelativa,
+            blobUrl: localBlobUrl,
+            mimeType,
+            tamanoBytes: file.size,
+          };
+        }
+      } else {
+        tripJavaBackendCircuit();
       }
+    } catch {
+      tripJavaBackendCircuit();
+      // Fallback inmediato a la función RPC atómica directa en Supabase PostgreSQL 16
     }
-  } catch {
-    // Fallback limpio a la función RPC atómica directa en Supabase PostgreSQL 16
   }
 
   onProgress?.(40);
@@ -358,7 +381,6 @@ export async function resolveBinaryBlobUrl(params: {
 }): Promise<string | null> {
   const { archivoId, nombreUnico, fallbackUrl } = params;
 
-  // Si fallbackUrl es una URL externa https:// (y no apunta a localhost ni uploads/), podemos usarla si no hay archivoId
   if (!archivoId && !nombreUnico) {
     return fallbackUrl || null;
   }
@@ -368,73 +390,93 @@ export async function resolveBinaryBlobUrl(params: {
     return blobUrlCache.get(cacheKey)!;
   }
 
-  // 1) Verificar en IndexedDB (soporta videos pesados sin límites de localStorage)
-  if (cacheKey) {
-    const idbBlob = await getMediaBlob(cacheKey);
-    if (idbBlob) {
-      const idbUrl = URL.createObjectURL(idbBlob);
-      blobUrlCache.set(cacheKey, idbUrl);
-      return idbUrl;
-    }
+  // Deduplicación de descargas en vuelo para el mismo archivoId / nombreUnico
+  if (cacheKey && inFlightBlobRequests.has(cacheKey)) {
+    return inFlightBlobRequests.get(cacheKey)!;
   }
 
-  // 2) Verificar en localStorage (imágenes o textos pequeños)
-  if (cacheKey) {
-    try {
-      const stored = localStorage.getItem(`openlms_file_${cacheKey}`);
-      if (stored) {
-        blobUrlCache.set(cacheKey, stored);
-        return stored;
+  const resolverPromise = (async (): Promise<string | null> => {
+    // 1) Verificar primero en IndexedDB (0 ms tras F5 sin transferir BYTEA desde Supabase)
+    if (cacheKey) {
+      const idbBlob = await getMediaBlob(cacheKey);
+      if (idbBlob) {
+        const idbUrl = URL.createObjectURL(idbBlob);
+        blobUrlCache.set(cacheKey, idbUrl);
+        return idbUrl;
       }
-    } catch {
-      // ignorar error de acceso a storage
     }
-  }
 
-  // Si fallbackUrl es un data: o blob: URL válido, devolverlo directamente
-  if (fallbackUrl && (fallbackUrl.startsWith('blob:') || fallbackUrl.startsWith('data:'))) {
-    return fallbackUrl;
-  }
+    // 2) Verificar en localStorage (imágenes pequeñas)
+    if (cacheKey) {
+      try {
+        const stored = localStorage.getItem(`openlms_file_${cacheKey}`);
+        if (stored) {
+          blobUrlCache.set(cacheKey, stored);
+          return stored;
+        }
+      } catch {
+        // ignorar error de acceso a storage
+      }
+    }
 
-  // 3) Consultar función RPC obtener_archivo_binario en Supabase PostgreSQL
-  try {
-    const { data, error } = await supabase.rpc('obtener_archivo_binario', {
-      p_archivo_id: archivoId || null,
-      p_nombre_unico: nombreUnico || null,
-    });
+    if (fallbackUrl && (fallbackUrl.startsWith('blob:') || fallbackUrl.startsWith('data:'))) {
+      return fallbackUrl;
+    }
 
-    if (!error && data) {
-      const row = Array.isArray(data) ? data[0] : data;
-      if (row && row.datos_binarios) {
-        const bytes = byteaToUint8Array(row.datos_binarios);
-        if (bytes.length > 0) {
-          const mimeType = row.mime_type || 'video/mp4';
-          const blob = new Blob([bytes], { type: mimeType });
-          const blobUrl = URL.createObjectURL(blob);
-          if (archivoId) {
-            blobUrlCache.set(archivoId, blobUrl);
-            storeMediaBlob(archivoId, blob).catch(() => {});
+    // 3) Consultar función RPC obtener_archivo_binario en Supabase PostgreSQL y persistir Blob en IndexedDB
+    try {
+      const { data, error } = await supabase.rpc('obtener_archivo_binario', {
+        p_archivo_id: archivoId || null,
+        p_nombre_unico: nombreUnico || null,
+      });
+
+      if (!error && data) {
+        const row = Array.isArray(data) ? data[0] : data;
+        if (row && row.datos_binarios) {
+          const bytes = byteaToUint8Array(row.datos_binarios);
+          if (bytes.length > 0) {
+            const mimeType = row.mime_type || 'application/octet-stream';
+            const blob = new Blob([bytes], { type: mimeType });
+            const blobUrl = URL.createObjectURL(blob);
+            const keysToPersist = Array.from(
+              new Set(
+                [archivoId, nombreUnico, row.archivo_id, row.nombre_unico].filter(
+                  (k): k is string => typeof k === 'string' && k.length > 0
+                )
+              )
+            );
+            for (const k of keysToPersist) {
+              blobUrlCache.set(k, blobUrl);
+              storeMediaBlob(k, blob).catch(() => {});
+            }
+            return blobUrl;
           }
-          if (nombreUnico) {
-            blobUrlCache.set(nombreUnico, blobUrl);
-            storeMediaBlob(nombreUnico, blob).catch(() => {});
-          }
-          if (row.nombre_unico) blobUrlCache.set(row.nombre_unico, blobUrl);
-          if (row.archivo_id) blobUrlCache.set(row.archivo_id, blobUrl);
-          return blobUrl;
         }
       }
+    } catch (err) {
+      console.warn('No se pudo recuperar binario por RPC:', err);
     }
-  } catch (err) {
-    console.warn('No se pudo recuperar binario por RPC:', err);
+
+    if (
+      fallbackUrl &&
+      /^https?:\/\//i.test(fallbackUrl) &&
+      !fallbackUrl.includes('/descargar-archivo') &&
+      !fallbackUrl.includes('localhost:8080')
+    ) {
+      return fallbackUrl;
+    }
+
+    return fallbackUrl || null;
+  })();
+
+  if (cacheKey) {
+    inFlightBlobRequests.set(cacheKey, resolverPromise);
+    resolverPromise.finally(() => {
+      inFlightBlobRequests.delete(cacheKey);
+    });
   }
 
-  // Si hay fallbackUrl externo (https://...), retornarlo
-  if (fallbackUrl && /^https?:\/\//i.test(fallbackUrl) && !fallbackUrl.includes('/descargar-archivo') && !fallbackUrl.includes('localhost:8080')) {
-    return fallbackUrl;
-  }
-
-  return fallbackUrl || null;
+  return resolverPromise;
 }
 
 /**
@@ -508,19 +550,22 @@ export async function fetchLessonImagesWithBlobs(
 
   if (error || !data) return [];
 
-  const results: Array<{ archivoId: string; caption: string; blobUrl: string; sortOrder: number }> = [];
-  for (const item of data) {
-    const blobUrl = await resolveBinaryBlobUrl({ archivoId: item.archivo_id });
-    if (blobUrl) {
-      results.push({
+  const resolved = await Promise.all(
+    data.map(async (item) => {
+      const blobUrl = await resolveBinaryBlobUrl({ archivoId: item.archivo_id });
+      if (!blobUrl) return null;
+      return {
         archivoId: item.archivo_id,
         caption: item.caption || '',
         blobUrl,
         sortOrder: item.sort_order ?? 0,
-      });
-    }
-  }
-  return results;
+      };
+    })
+  );
+  return resolved.filter(
+    (r): r is { archivoId: string; caption: string; blobUrl: string; sortOrder: number } =>
+      r !== null
+  );
 }
 
 export interface StreamingEmbedInfo {

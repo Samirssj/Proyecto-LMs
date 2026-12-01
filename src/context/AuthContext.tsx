@@ -1,6 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { supabase, logAccessAudit } from '../lib/supabase';
-import { invalidateAllCache } from '../services/apiCache';
+import { dedupeInFlight, invalidateAllCache } from '../services/apiCache';
 import {
   activateInstructorWithAreas,
   fetchInstructorTeachingAreas,
@@ -93,6 +93,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   });
   const [isTeachingModalOpen, setIsTeachingModalOpen] = useState(false);
+  const lastSyncedUserIdRef = useRef<string | null>(user?.id || null);
 
   const setActiveMode = (mode: ActiveRoleMode) => {
     setActiveModeState(mode);
@@ -125,85 +126,91 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           email.split('@')[0]
       );
 
-      // Consultar public.users
-      const { data: existingUser } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', authUser.id)
-        .maybeSingle();
+      return dedupeInFlight(`auth-sync:${authUser.id}`, async () => {
+        // Consultar public.users, social_profiles e instructor_teaching_areas en paralelo
+        const [{ data: existingUser }, { data: existingProfile }, areas] = await Promise.all([
+          supabase.from('users').select('*').eq('id', authUser.id).maybeSingle(),
+          supabase.from('social_profiles').select('*').eq('user_id', authUser.id).maybeSingle(),
+          fetchInstructorTeachingAreas(authUser.id),
+        ]);
 
-      let userRecord: UserRecord;
-      if (existingUser) {
-        userRecord = existingUser as UserRecord;
-      } else {
-        const newRow: UserRecord = {
-          id: authUser.id,
-          email,
-          full_name: fullName,
-          auth_provider: authProvider,
-          is_instructor: false,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        };
-        const { data: inserted } = await supabase
-          .from('users')
-          .upsert(newRow)
-          .select('*')
-          .maybeSingle();
-        userRecord = (inserted as UserRecord) || newRow;
-      }
+        let userRecord: UserRecord;
+        if (existingUser) {
+          userRecord = existingUser as UserRecord;
+        } else {
+          const newRow: UserRecord = {
+            id: authUser.id,
+            email,
+            full_name: fullName,
+            auth_provider: authProvider,
+            is_instructor: false,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          };
+          const { data: inserted } = await supabase
+            .from('users')
+            .upsert(newRow)
+            .select('*')
+            .maybeSingle();
+          userRecord = (inserted as UserRecord) || newRow;
+        }
 
-      // Consultar public.social_profiles
-      const { data: existingProfile } = await supabase
-        .from('social_profiles')
-        .select('*')
-        .eq('user_id', userRecord.id)
-        .maybeSingle();
+        let profileRecord: SocialProfileRecord;
+        if (existingProfile) {
+          profileRecord = existingProfile as SocialProfileRecord;
+        } else {
+          const defaultProfile: SocialProfileRecord = {
+            user_id: userRecord.id,
+            headline:
+              authProvider === 'google'
+                ? 'Estudiante e Investigador (Google OAuth 2.0)'
+                : authProvider === 'microsoft'
+                ? 'Estudiante e Investigador (Microsoft Entra ID)'
+                : 'Estudiante e Investigador en OpenLMS',
+            bio: '',
+            avatar_url: authUser.user_metadata?.avatar_url
+              ? String(authUser.user_metadata.avatar_url)
+              : null,
+            avatar_archivo_id: null,
+            website_url: null,
+            github_url: null,
+            social_links: {},
+            updated_at: new Date().toISOString(),
+          };
+          const { data: insProf } = await supabase
+            .from('social_profiles')
+            .upsert(defaultProfile)
+            .select('*')
+            .maybeSingle();
+          profileRecord = (insProf as SocialProfileRecord) || defaultProfile;
+        }
 
-      let profileRecord: SocialProfileRecord;
-      if (existingProfile) {
-        profileRecord = existingProfile as SocialProfileRecord;
-      } else {
-        const defaultProfile: SocialProfileRecord = {
-          user_id: userRecord.id,
-          headline:
-            authProvider === 'google'
-              ? 'Estudiante e Investigador (Google OAuth 2.0)'
-              : authProvider === 'microsoft'
-              ? 'Estudiante e Investigador (Microsoft Entra ID)'
-              : 'Estudiante e Investigador en OpenLMS',
-          bio: '',
-          avatar_url: authUser.user_metadata?.avatar_url
-            ? String(authUser.user_metadata.avatar_url)
-            : null,
-          avatar_archivo_id: null,
-          website_url: null,
-          github_url: null,
-          social_links: {},
-          updated_at: new Date().toISOString(),
-        };
-        const { data: insProf } = await supabase
-          .from('social_profiles')
-          .upsert(defaultProfile)
-          .select('*')
-          .maybeSingle();
-        profileRecord = (insProf as SocialProfileRecord) || defaultProfile;
-      }
+        // Solo invalidar caché si cambió el usuario autenticado (no en recargas F5 del mismo usuario)
+        if (lastSyncedUserIdRef.current !== userRecord.id) {
+          invalidateAllCache();
+          lastSyncedUserIdRef.current = userRecord.id;
+        }
 
-      const areas = await fetchInstructorTeachingAreas(userRecord.id);
-
-      invalidateAllCache();
-      setUser(userRecord);
-      setSocialProfile(profileRecord);
-      setTeachingAreaIds(areas);
-      localStorage.setItem(
-        DEMO_STORAGE_KEY,
-        JSON.stringify({
-          user: userRecord,
-          socialProfile: profileRecord,
-          teachingAreaIds: areas,
-        })
-      );
+        setUser((prev) =>
+          prev &&
+          prev.id === userRecord.id &&
+          prev.full_name === userRecord.full_name &&
+          prev.is_instructor === userRecord.is_instructor &&
+          prev.updated_at === userRecord.updated_at
+            ? prev
+            : userRecord
+        );
+        setSocialProfile(profileRecord);
+        setTeachingAreaIds(areas);
+        localStorage.setItem(
+          DEMO_STORAGE_KEY,
+          JSON.stringify({
+            user: userRecord,
+            socialProfile: profileRecord,
+            teachingAreaIds: areas,
+          })
+        );
+      });
     },
     []
   );
@@ -269,8 +276,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // Evitar doble ejecución con refreshProfile() en INITIAL_SESSION al refrescar con F5
+      if (event === 'INITIAL_SESSION') return;
+      if (session?.user && (event === 'SIGNED_IN' || event === 'USER_UPDATED')) {
         syncUserRecordFromSupabase(session.user);
       }
     });
@@ -577,6 +586,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     await supabase.auth.signOut();
     localStorage.removeItem(DEMO_STORAGE_KEY);
+    lastSyncedUserIdRef.current = null;
     invalidateAllCache();
     setUser(null);
     setSocialProfile(null);

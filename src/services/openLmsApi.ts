@@ -1,6 +1,7 @@
 import { supabase, logAccessAudit } from '../lib/supabase';
 import { OFFICIAL_AREAS_FALLBACK } from './seedCoursesData';
 import {
+  dedupeInFlight,
   setCachedAreas,
   setCachedPublishedCourses,
   setCachedCourse,
@@ -62,37 +63,41 @@ function logAndThrowSupabaseError(context: string, error: SupabaseErrorLike): ne
  * Retorna únicamente registros reales con UUIDs existentes en base de datos (sin remapeo falso).
  */
 export async function fetchAreas(): Promise<AreaRecord[]> {
-  const { data, error } = await supabase
-    .from('areas')
-    .select('*')
-    .order('name', { ascending: true });
+  return dedupeInFlight('areas', async () => {
+    const { data, error } = await supabase
+      .from('areas')
+      .select('id, name, slug, description, icon_name, created_at')
+      .order('name', { ascending: true });
 
-  if (error) {
-    logAndThrowSupabaseError('public.areas (SELECT)', error);
-  }
+    if (error) {
+      logAndThrowSupabaseError('public.areas (SELECT)', error);
+    }
 
-  const dbAreas = (data || []) as AreaRecord[];
-  const officialOrder = new Map<string, number>(
-    OFFICIAL_AREAS_FALLBACK.map((a, idx) => [a.slug, idx])
-  );
+    const dbAreas = (data || []) as AreaRecord[];
+    const officialOrder = new Map<string, number>(
+      OFFICIAL_AREAS_FALLBACK.map((a, idx) => [a.slug, idx])
+    );
 
-  // Priorizar las áreas tecnológicas oficiales en su orden editorial, usando exclusivamente los UUIDs reales de Supabase
-  const techAreas = dbAreas
-    .filter((a) => officialOrder.has(a.slug))
-    .sort((a, b) => (officialOrder.get(a.slug) ?? 99) - (officialOrder.get(b.slug) ?? 99));
+    // Priorizar las áreas tecnológicas oficiales en su orden editorial, usando exclusivamente los UUIDs reales de Supabase
+    const techAreas = dbAreas
+      .filter((a) => officialOrder.has(a.slug))
+      .sort((a, b) => (officialOrder.get(a.slug) ?? 99) - (officialOrder.get(b.slug) ?? 99));
 
-  const areasList = techAreas.length > 0 ? techAreas : dbAreas;
-  setCachedAreas(areasList);
-  return areasList;
+    const areasList = techAreas.length > 0 ? techAreas : dbAreas;
+    setCachedAreas(areasList);
+    return areasList;
+  });
 }
 
 /**
  * Enriquece una lista de cursos reales de public.courses con áreas, docente,
  * secciones/lecciones, conteo de inscritos y marca de favorito del usuario autenticado.
+ * Por defecto (includeFullLessons = false) evita transferir columnas pesadas (content_url, content_markdown, image_urls).
  */
 async function enrichCoursesFromDb(
   rawCourses: Record<string, unknown>[],
-  currentUserId?: string | null
+  currentUserId?: string | null,
+  includeFullLessons = false
 ): Promise<CourseRecord[]> {
   if (!rawCourses || rawCourses.length === 0) return [];
 
@@ -100,6 +105,10 @@ async function enrichCoursesFromDb(
   const instructorIds = Array.from(
     new Set(rawCourses.map((c) => String(c.instructor_id)).filter(Boolean))
   );
+
+  const sectionSelect = includeFullLessons
+    ? 'id, course_id, title, sort_order, created_at, lessons(*)'
+    : 'id, course_id, title, sort_order, created_at, lessons(id, section_id, duration_seconds, is_free_preview, sort_order)';
 
   const [
     areasRes,
@@ -109,16 +118,24 @@ async function enrichCoursesFromDb(
     favsRes,
     enrollsRes,
   ] = await Promise.all([
-    supabase.from('areas').select('*'),
+    supabase.from('areas').select('id, name, slug, description, icon_name'),
     instructorIds.length > 0
-      ? supabase.from('users').select('*').in('id', instructorIds)
+      ? supabase
+          .from('users')
+          .select('id, email, full_name, auth_provider, is_instructor, created_at, updated_at')
+          .in('id', instructorIds)
       : Promise.resolve({ data: [] as UserRecord[], error: null }),
     instructorIds.length > 0
-      ? supabase.from('social_profiles').select('*').in('user_id', instructorIds)
+      ? supabase
+          .from('social_profiles')
+          .select(
+            'user_id, headline, bio, avatar_url, avatar_archivo_id, website_url, github_url, social_links, updated_at'
+          )
+          .in('user_id', instructorIds)
       : Promise.resolve({ data: [] as SocialProfileRecord[], error: null }),
     supabase
       .from('sections')
-      .select('id, course_id, title, sort_order, created_at, lessons(*)')
+      .select(sectionSelect)
       .in('course_id', courseIds)
       .order('sort_order', { ascending: true }),
     currentUserId
@@ -200,10 +217,12 @@ async function enrichCoursesFromDb(
     const secs = sectionsByCourse.get(cid) || [];
     let totalLessons = 0;
     let previewCount = 0;
+    let totalDurationSeconds = 0;
     for (const s of secs) {
       for (const l of s.lessons || []) {
         totalLessons++;
         if (l.is_free_preview) previewCount++;
+        totalDurationSeconds += Number(l.duration_seconds || 0);
       }
     }
 
@@ -236,18 +255,105 @@ async function enrichCoursesFromDb(
             updated_at: String(c.created_at || new Date().toISOString()),
             social_profile: instProfile,
           },
-      sections: secs,
+      sections: includeFullLessons ? secs : [],
+      sections_count: secs.length,
       lessons_count: totalLessons,
       free_preview_count: previewCount,
+      total_duration_seconds: totalDurationSeconds,
       enrolled_count: enrollCountMap.get(cid) || 0,
       is_favorite: favSet.has(cid),
     };
   });
 }
 
+interface CatalogSummaryRow {
+  id: string;
+  instructor_id: string;
+  area_id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  thumbnail_url: string | null;
+  thumbnail_archivo_id: string | null;
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+  area_name: string | null;
+  area_slug: string | null;
+  area_icon_name: string | null;
+  instructor_name: string | null;
+  instructor_email: string | null;
+  instructor_avatar_url: string | null;
+  instructor_avatar_archivo_id: string | null;
+  sections_count: number | null;
+  lessons_count: number | null;
+  preview_lessons_count: number | null;
+  total_duration_seconds: number | null;
+  enrolled_count: number | null;
+  is_favorite: boolean | null;
+}
+
+function mapCatalogSummaryToCourse(row: CatalogSummaryRow): CourseRecord {
+  const createdAt = String(row.created_at || new Date().toISOString());
+  const updatedAt = String(row.updated_at || createdAt);
+  return {
+    id: row.id,
+    instructor_id: row.instructor_id,
+    area_id: row.area_id,
+    title: row.title || 'Curso sin título',
+    slug: row.slug || `curso-${row.id}`,
+    description: row.description ?? null,
+    thumbnail_url: row.thumbnail_url ?? null,
+    thumbnail_archivo_id: row.thumbnail_archivo_id ?? null,
+    is_published: Boolean(row.is_published),
+    created_at: createdAt,
+    updated_at: updatedAt,
+    area: row.area_name
+      ? {
+          id: row.area_id,
+          name: row.area_name,
+          slug: row.area_slug || '',
+          description: null,
+          icon_name: row.area_icon_name || null,
+        }
+      : undefined,
+    instructor: {
+      id: row.instructor_id,
+      email: row.instructor_email || 'docente@openlms.edu',
+      full_name: row.instructor_name || 'Docente OpenLMS',
+      auth_provider: 'local',
+      is_instructor: true,
+      created_at: createdAt,
+      updated_at: updatedAt,
+      social_profile:
+        row.instructor_avatar_url || row.instructor_avatar_archivo_id
+          ? {
+              user_id: row.instructor_id,
+              headline: null,
+              bio: null,
+              avatar_url: row.instructor_avatar_url,
+              avatar_archivo_id: row.instructor_avatar_archivo_id,
+              website_url: null,
+              github_url: null,
+              social_links: {},
+              updated_at: updatedAt,
+            }
+          : null,
+    },
+    sections: [],
+    sections_count: Number(row.sections_count ?? 0),
+    lessons_count: Number(row.lessons_count ?? 0),
+    free_preview_count: Number(row.preview_lessons_count ?? 0),
+    total_duration_seconds: Number(row.total_duration_seconds ?? 0),
+    enrolled_count: Number(row.enrolled_count ?? 0),
+    is_favorite: Boolean(row.is_favorite),
+  };
+}
+
 /**
- * Obtiene todos los cursos publicados directamente desde public.courses en Supabase (Single Source of Truth).
- * Funciona tanto para visitantes sin sesión (anon) como para usuarios autenticados.
+ * Obtiene todos los cursos publicados directamente desde Supabase en UNA sola consulta ligera
+ * mediante la función RPC `public.get_catalog_summary()` (0 consultas N+1, sin content_url/markdown/BYTEA).
+ * Si la RPC aún no ha sido creada en Supabase, usa la consulta ligera equivalente sin columnas pesadas.
  */
 export async function fetchPublishedCourses(params?: {
   areaId?: string;
@@ -255,23 +361,45 @@ export async function fetchPublishedCourses(params?: {
   currentUserId?: string | null;
 }): Promise<CourseRecord[]> {
   const { areaId, searchQuery = '', currentUserId } = params || {};
+  const cacheKey = `catalog:${currentUserId || 'anon'}`;
 
-  const { data: dbCourses, error } = await supabase
-    .from('courses')
-    .select('*')
-    .eq('is_published', true)
-    .order('created_at', { ascending: false });
+  const allPublished = await dedupeInFlight<CourseRecord[]>(cacheKey, async () => {
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('get_catalog_summary');
 
-  if (error) {
-    logAndThrowSupabaseError('public.courses (SELECT publicados)', error);
-  }
+    if (!rpcErr && Array.isArray(rpcData)) {
+      const mapped = (rpcData as CatalogSummaryRow[]).map(mapCatalogSummaryToCourse);
+      setCachedPublishedCourses(currentUserId, mapped);
+      return mapped;
+    }
 
-  const enriched = await enrichCoursesFromDb(
-    (dbCourses || []) as Record<string, unknown>[],
-    currentUserId
-  );
+    // Si el error NO es "función inexistente" (PGRST202 / 42883), propagarlo con detalle real
+    if (rpcErr && rpcErr.code !== 'PGRST202' && rpcErr.code !== '42883') {
+      logAndThrowSupabaseError('public.get_catalog_summary (RPC)', rpcErr);
+    }
 
-  let filtered = enriched;
+    // Respaldo relacional ligero (sin descargar content_url/content_markdown/image_urls) mientras se ejecuta el SQL
+    const { data: dbCourses, error } = await supabase
+      .from('courses')
+      .select(
+        'id, instructor_id, area_id, title, slug, description, thumbnail_url, thumbnail_archivo_id, is_published, created_at, updated_at'
+      )
+      .eq('is_published', true)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      logAndThrowSupabaseError('public.courses (SELECT publicados)', error);
+    }
+
+    const enriched = await enrichCoursesFromDb(
+      (dbCourses || []) as Record<string, unknown>[],
+      currentUserId,
+      false
+    );
+    setCachedPublishedCourses(currentUserId, enriched);
+    return enriched;
+  });
+
+  let filtered = allPublished;
   if (areaId && areaId !== 'all') {
     filtered = filtered.filter((c) => c.area_id === areaId || c.area?.slug === areaId);
   }
@@ -287,60 +415,61 @@ export async function fetchPublishedCourses(params?: {
     );
   }
 
-  setCachedPublishedCourses(currentUserId, enriched);
   return filtered;
 }
 
 /**
- * Obtiene un curso real desde public.courses por slug o UUID.
+ * Obtiene un curso completo con sus secciones y lecciones bajo demanda (para CourseDetailPage y CoursePlayerPage).
  */
 export async function fetchCourseBySlugOrId(
   slugOrId: string,
   currentUserId?: string | null
 ): Promise<CourseRecord | null> {
-  const { data: bySlug, error: slugErr } = await supabase
-    .from('courses')
-    .select('*')
-    .eq('slug', slugOrId)
-    .maybeSingle();
-
-  if (slugErr) {
-    logAndThrowSupabaseError('public.courses (SELECT por slug)', slugErr);
-  }
-
-  let rawCourse = bySlug;
-  if (!rawCourse && UUID_REGEX.test(slugOrId)) {
-    const { data: byId, error: idErr } = await supabase
+  return dedupeInFlight(`course:${slugOrId}:${currentUserId || 'anon'}`, async () => {
+    const { data: bySlug, error: slugErr } = await supabase
       .from('courses')
       .select('*')
-      .eq('id', slugOrId)
+      .eq('slug', slugOrId)
       .maybeSingle();
 
-    if (idErr) {
-      logAndThrowSupabaseError('public.courses (SELECT por id)', idErr);
+    if (slugErr) {
+      logAndThrowSupabaseError('public.courses (SELECT por slug)', slugErr);
     }
-    rawCourse = byId;
-  }
 
-  if (!rawCourse) return null;
+    let rawCourse = bySlug;
+    if (!rawCourse && UUID_REGEX.test(slugOrId)) {
+      const { data: byId, error: idErr } = await supabase
+        .from('courses')
+        .select('*')
+        .eq('id', slugOrId)
+        .maybeSingle();
 
-  const enriched = await enrichCoursesFromDb(
-    [rawCourse as Record<string, unknown>],
-    currentUserId
-  );
-  const course = enriched[0] || null;
-  if (!course) return null;
+      if (idErr) {
+        logAndThrowSupabaseError('public.courses (SELECT por id)', idErr);
+      }
+      rawCourse = byId;
+    }
 
-  // Consultar conteo oficial vía RPC count_enrolled (SECURITY DEFINER)
-  const { data: rpcCount, error: rpcErr } = await supabase.rpc('count_enrolled', {
-    p_course_id: course.id,
+    if (!rawCourse) return null;
+
+    const enriched = await enrichCoursesFromDb(
+      [rawCourse as Record<string, unknown>],
+      currentUserId,
+      true
+    );
+    const course = enriched[0] || null;
+    if (!course) return null;
+
+    const { data: rpcCount, error: rpcErr } = await supabase.rpc('count_enrolled', {
+      p_course_id: course.id,
+    });
+    if (!rpcErr && typeof rpcCount === 'number' && rpcCount > (course.enrolled_count || 0)) {
+      course.enrolled_count = rpcCount;
+    }
+
+    setCachedCourse(course);
+    return course;
   });
-  if (!rpcErr && typeof rpcCount === 'number' && rpcCount > (course.enrolled_count || 0)) {
-    course.enrolled_count = rpcCount;
-  }
-
-  setCachedCourse(course);
-  return course;
 }
 
 /**
@@ -540,63 +669,65 @@ export async function fetchStudentLearningState(studentId: string): Promise<{
   enrollments: EnrollmentRecord[];
   favoriteCourses: CourseRecord[];
 }> {
-  const [enrollsRes, favsRes, publishedCourses] = await Promise.all([
-    supabase
-      .from('enrollments')
-      .select('*')
-      .eq('student_id', studentId)
-      .order('last_activity_at', { ascending: false }),
-    supabase
-      .from('course_favorites')
-      .select('course_id')
-      .eq('user_id', studentId)
-      .order('created_at', { ascending: false }),
-    fetchPublishedCourses({ currentUserId: studentId }),
-  ]);
+  return dedupeInFlight(`learning:${studentId}`, async () => {
+    const [enrollsRes, favsRes, publishedCourses] = await Promise.all([
+      supabase
+        .from('enrollments')
+        .select('*')
+        .eq('student_id', studentId)
+        .order('last_activity_at', { ascending: false }),
+      supabase
+        .from('course_favorites')
+        .select('course_id')
+        .eq('user_id', studentId)
+        .order('created_at', { ascending: false }),
+      fetchPublishedCourses({ currentUserId: studentId }),
+    ]);
 
-  if (enrollsRes.error) {
-    logAndThrowSupabaseError('public.enrollments (SELECT)', enrollsRes.error);
-  }
-  if (favsRes.error) {
-    logAndThrowSupabaseError('public.course_favorites (SELECT)', favsRes.error);
-  }
-
-  const courseMap = new Map(publishedCourses.map((c) => [c.id, c]));
-
-  const enrollments: EnrollmentRecord[] = [];
-  for (const e of (enrollsRes.data || []) as EnrollmentRecord[]) {
-    let course = courseMap.get(e.course_id);
-    if (!course) {
-      course = (await fetchCourseBySlugOrId(e.course_id, studentId)) || undefined;
+    if (enrollsRes.error) {
+      logAndThrowSupabaseError('public.enrollments (SELECT)', enrollsRes.error);
     }
-    enrollments.push({
-      ...e,
-      progress_percent: Number(e.progress_percent ?? 0),
-      course,
-    });
-  }
-
-  const favIds = new Set<string>(
-    ((favsRes.data || []) as Array<{ course_id: string }>).map((f) => f.course_id)
-  );
-  for (const e of enrollments) {
-    if (e.is_favorite) favIds.add(e.course_id);
-  }
-
-  const favoriteCourses: CourseRecord[] = [];
-  for (const cid of favIds) {
-    let c = courseMap.get(cid);
-    if (!c) {
-      c = (await fetchCourseBySlugOrId(cid, studentId)) || undefined;
+    if (favsRes.error) {
+      logAndThrowSupabaseError('public.course_favorites (SELECT)', favsRes.error);
     }
-    if (c) {
-      favoriteCourses.push({ ...c, is_favorite: true });
-    }
-  }
 
-  const state = { enrollments, favoriteCourses };
-  setCachedStudentLearning(studentId, state);
-  return state;
+    const courseMap = new Map(publishedCourses.map((c) => [c.id, c]));
+
+    const enrollments: EnrollmentRecord[] = [];
+    for (const e of (enrollsRes.data || []) as EnrollmentRecord[]) {
+      let course = courseMap.get(e.course_id);
+      if (!course) {
+        course = (await fetchCourseBySlugOrId(e.course_id, studentId)) || undefined;
+      }
+      enrollments.push({
+        ...e,
+        progress_percent: Number(e.progress_percent ?? 0),
+        course,
+      });
+    }
+
+    const favIds = new Set<string>(
+      ((favsRes.data || []) as Array<{ course_id: string }>).map((f) => f.course_id)
+    );
+    for (const e of enrollments) {
+      if (e.is_favorite) favIds.add(e.course_id);
+    }
+
+    const favoriteCourses: CourseRecord[] = [];
+    for (const cid of favIds) {
+      let c = courseMap.get(cid);
+      if (!c) {
+        c = (await fetchCourseBySlugOrId(cid, studentId)) || undefined;
+      }
+      if (c) {
+        favoriteCourses.push({ ...c, is_favorite: true });
+      }
+    }
+
+    const state = { enrollments, favoriteCourses };
+    setCachedStudentLearning(studentId, state);
+    return state;
+  });
 }
 
 /**
@@ -812,22 +943,25 @@ export async function fetchInstructorTeachingAreas(userId: string): Promise<stri
  * RF08, RF14 — Obtiene los cursos (Borrador y Publicados) en Course Studio directamente desde public.courses.
  */
 export async function fetchStudioCourses(instructorId: string): Promise<CourseRecord[]> {
-  const { data: rawCourses, error } = await supabase
-    .from('courses')
-    .select('*')
-    .eq('instructor_id', instructorId)
-    .order('created_at', { ascending: false });
+  return dedupeInFlight(`studio:${instructorId}`, async () => {
+    const { data: rawCourses, error } = await supabase
+      .from('courses')
+      .select('*')
+      .eq('instructor_id', instructorId)
+      .order('created_at', { ascending: false });
 
-  if (error) {
-    logAndThrowSupabaseError('public.courses (SELECT Course Studio)', error);
-  }
+    if (error) {
+      logAndThrowSupabaseError('public.courses (SELECT Course Studio)', error);
+    }
 
-  const result = await enrichCoursesFromDb(
-    (rawCourses || []) as Record<string, unknown>[],
-    instructorId
-  );
-  setCachedStudioCourses(instructorId, result);
-  return result;
+    const result = await enrichCoursesFromDb(
+      (rawCourses || []) as Record<string, unknown>[],
+      instructorId,
+      true
+    );
+    setCachedStudioCourses(instructorId, result);
+    return result;
+  });
 }
 
 /**

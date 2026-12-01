@@ -21,6 +21,23 @@ const cachedPublishedCourses: Map<string, CourseRecord[]> = new Map();
 const cachedStudentLearning: Map<string, StudentLearningCache> = new Map();
 const cachedCoursesBySlugOrId: Map<string, CourseRecord> = new Map();
 const cachedStudioCourses: Map<string, CourseRecord[]> = new Map();
+const inFlightRequests: Map<string, Promise<unknown>> = new Map();
+
+/**
+ * Deduplicación de promesas en vuelo: evita disparar múltiples peticiones HTTP idénticas
+ * en paralelo cuando AuthContext, CatalogPage y MyLearningPage se montan simultáneamente.
+ */
+export function dedupeInFlight<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+  const existing = inFlightRequests.get(key) as Promise<T> | undefined;
+  if (existing) {
+    return existing;
+  }
+  const promise = fetcher().finally(() => {
+    inFlightRequests.delete(key);
+  });
+  inFlightRequests.set(key, promise);
+  return promise;
+}
 
 export function getCachedAreas(): AreaRecord[] {
   return cachedAreas;
@@ -135,4 +152,5 @@ export function invalidateAllCache(): void {
   cachedStudentLearning.clear();
   cachedCoursesBySlugOrId.clear();
   cachedStudioCourses.clear();
+  inFlightRequests.clear();
 }

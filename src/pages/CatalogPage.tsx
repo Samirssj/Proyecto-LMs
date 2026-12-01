@@ -251,6 +251,8 @@ export const CatalogPage: React.FC = () => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
+  const currentUserId = user?.id ?? null;
+
   useEffect(() => {
     let active = true;
     setLoadError(null);
@@ -258,24 +260,15 @@ export const CatalogPage: React.FC = () => {
       setLoading(true);
     }
 
+    // 1) Carga principal en paralelo y sin bloqueos (Áreas + Catálogo ligero en 1 RPC)
     Promise.all([
       fetchAreas(),
-      fetchPublishedCourses({ currentUserId: user?.id }),
-      user
-        ? fetchStudentLearningState(user.id).catch((err) => {
-          console.error('[OpenLMS CatalogPage] Error cargando estado del estudiante:', err);
-          return { enrollments: [] as EnrollmentRecord[], favoriteCourses: [] as CourseRecord[] };
-        })
-        : Promise.resolve({
-          enrollments: [] as EnrollmentRecord[],
-          favoriteCourses: [] as CourseRecord[],
-        }),
+      fetchPublishedCourses({ currentUserId }),
     ])
-      .then(([areasList, publishedList, learningState]) => {
+      .then(([areasList, publishedList]) => {
         if (!active) return;
         setAreas(areasList);
         setCourses(publishedList);
-        setMyEnrollments(learningState.enrollments);
       })
       .catch((err) => {
         if (!active) return;
@@ -290,10 +283,23 @@ export const CatalogPage: React.FC = () => {
         if (active) setLoading(false);
       });
 
+    // 2) Datos secundarios (Recomendaciones por matrículas) cargados en paralelo sin bloquear las tarjetas
+    if (currentUserId) {
+      fetchStudentLearningState(currentUserId)
+        .then((learningState) => {
+          if (active) setMyEnrollments(learningState.enrollments);
+        })
+        .catch((err) => {
+          console.error('[OpenLMS CatalogPage] Error cargando estado del estudiante:', err);
+        });
+    } else {
+      setMyEnrollments([]);
+    }
+
     return () => {
       active = false;
     };
-  }, [user, location.key, reloadTick]);
+  }, [currentUserId, location.key, reloadTick]);
 
   const filteredCourses = useMemo(() => {
     let list = (courses || []).filter((c) => Boolean(c.is_published));
@@ -433,15 +439,15 @@ export const CatalogPage: React.FC = () => {
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           {/* Columna Izquierda: Mensaje Editorial, Animación Motivacional, Botones y Ficha de Curso Aleatorio */}
-          <div className="lg:col-span-8 xl:col-span-7 space-y-4">
-            {/* H1 Principal con Animación Cíclica de Palabras Motivacionales */}
+          <div className="lg:col-span-8 xl:col-span-8 space-y-4">
+            {/* H1 Principal con Animación Cíclica de Palabras Motivacionales (2 líneas balanceadas sin recorte) */}
             <div className="space-y-1">
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold leading-tight tracking-tight text-[var(--text-primary)]">
-                Desarrolla tus habilidades y{' '}
-                <span className="block h-[1.35em] overflow-hidden">
+              <h1 className="text-2xl sm:text-3xl lg:text-[2rem] xl:text-[2.25rem] font-extrabold leading-[1.18] tracking-tight text-[var(--text-primary)] text-balance">
+                <span className="block">Desarrolla tus habilidades y</span>
+                <span className="block mt-1 min-h-[2.4em] sm:min-h-[1.25em]">
                   <span
                     key={activePhraseIndex}
-                    className="inline-block apple-titanium-gradient animate-in fade-in slide-in-from-bottom-3 duration-500 font-extrabold"
+                    className="inline-block apple-titanium-gradient animate-in fade-in slide-in-from-bottom-2 duration-500 font-extrabold pb-0.5"
                   >
                     {MOTIVATIONAL_PHRASES[activePhraseIndex]}
                   </span>
@@ -545,7 +551,7 @@ export const CatalogPage: React.FC = () => {
           </div>
 
           {/* Columna Derecha: Vista despejada y luminosa de la portada del curso aleatorio */}
-          <div className="hidden lg:flex lg:col-span-4 xl:col-span-5 items-end justify-end pr-2 pb-2 pointer-events-none">
+          <div className="hidden lg:flex lg:col-span-4 xl:col-span-4 items-end justify-end pr-2 pb-2 pointer-events-none">
             {activeBgCourse && (
               <Link
                 to={`/courses/${activeBgCourse.slug || activeBgCourse.id}`}

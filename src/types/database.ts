@@ -98,6 +98,8 @@ export interface CourseRecord {
   enrolled_count?: number;
   free_preview_count?: number;
   lessons_count?: number;
+  sections_count?: number;
+  total_duration_seconds?: number;
   is_favorite?: boolean;
   sections?: SectionRecord[];
 }
