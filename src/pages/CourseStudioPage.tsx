@@ -15,6 +15,7 @@ import {
   Image as ImageIcon,
   Layers,
   MonitorPlay,
+  Paperclip,
   Plus,
   Presentation,
   RefreshCw,
@@ -26,25 +27,33 @@ import {
 } from 'lucide-react';
 import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
+import { getAttachmentCategoryMeta } from '../components/lessons/LessonAttachmentsPanel';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { logAccessAudit } from '../lib/supabase';
 import { getCachedAreas, getCachedStudioCourses } from '../services/apiCache';
 import {
+  deleteStorageFile,
+  detectAttachmentCategory,
+  formatFileSizeBytes,
   getStreamingEmbedUrl,
   uploadCourseMediaWithSignedUrl,
   uploadHybridBinaryFile,
+  uploadLessonAttachmentToStorage,
 } from '../services/hybridFileService';
 import {
   createSectionInStudio,
   deleteCourseInStudio,
+  deleteLessonAttachment,
   deleteLessonInStudio,
   deleteSectionInStudio,
   fetchAreas,
   fetchCourseOutline,
+  fetchLessonContent,
   fetchStudioCoursesSummary,
   publishCourseInStudio,
   saveCourseInStudio,
+  saveLessonAttachments,
   saveLessonInStudio,
   toggleLessonFreePreview,
   unpublishCourseInStudio,
@@ -61,11 +70,29 @@ import {
 import type {
   AreaRecord,
   CourseRecord,
+  LessonAttachmentCategory,
+  LessonAttachmentInput,
+  LessonRecord,
   LessonTypeEnum,
   VwRp03EnrolledByCourse,
   VwRp04InstructorCoursesStatus,
   VwRp05AccessAuditLogs,
 } from '../types/database';
+
+interface StudioAttachmentItem {
+  localKey: string;
+  persistedId?: string;
+  file?: File;
+  file_name: string;
+  file_url?: string;
+  storage_path?: string;
+  mime_type: string;
+  file_category: LessonAttachmentCategory;
+  file_size_bytes: number;
+  status: 'uploading' | 'uploaded' | 'saved' | 'error';
+  progress: number;
+  error?: string;
+}
 
 function slugifyText(input: string): string {
   return input
@@ -124,6 +151,11 @@ export const CourseStudioPage: React.FC = () => {
   // Estado de Secciones y Lecciones Polimórficas
   const [newSectionTitle, setNewSectionTitle] = useState('');
   const [selectedSectionId, setSelectedSectionId] = useState('');
+  const [editingLessonId, setEditingLessonId] = useState<string | undefined>(undefined);
+  const [editingLessonSortOrder, setEditingLessonSortOrder] = useState<number | undefined>(
+    undefined
+  );
+  const [loadingLessonEdit, setLoadingLessonEdit] = useState(false);
   const [lessonTitle, setLessonTitle] = useState('');
   const [lessonType, setLessonType] = useState<LessonTypeEnum>('video');
   const [lessonDurationSec, setLessonDurationSec] = useState(600);
@@ -136,6 +168,13 @@ export const CourseStudioPage: React.FC = () => {
   const [lessonBinaryImages, setLessonBinaryImages] = useState<
     Array<{ archivoId: string; caption: string; blobUrl: string }>
   >([]);
+
+  // Materiales y Recursos Adjuntos Múltiples (Supabase Storage 'course-media')
+  const [lessonAttachmentsQueue, setLessonAttachmentsQueue] = useState<
+    StudioAttachmentItem[]
+  >([]);
+  const [isDraggingAttachments, setIsDraggingAttachments] = useState(false);
+  const draftLessonKeyRef = useRef<string>(`draft_${crypto.randomUUID().slice(0, 8)}`);
 
   // Subida multimedia con barra de progreso y botón "Reintentar subida" (RF08 CA3)
   const [pendingMediaFile, setPendingMediaFile] = useState<File | null>(null);
@@ -628,6 +667,208 @@ export const CourseStudioPage: React.FC = () => {
     }
   };
 
+  const resetLessonForm = () => {
+    setEditingLessonId(undefined);
+    setEditingLessonSortOrder(undefined);
+    setLessonTitle('');
+    setLessonType('video');
+    setLessonDurationSec(600);
+    setLessonIsFreePreview(true);
+    setLessonContentUrl('');
+    setLessonRecursoArchivoId(null);
+    setLessonMarkdown('');
+    setLessonBinaryImages([]);
+    setLessonAttachmentsQueue([]);
+    setPendingMediaFile(null);
+    setMediaUploadError(null);
+    draftLessonKeyRef.current = `draft_${crypto.randomUUID().slice(0, 8)}`;
+  };
+
+  const handleStartEditLesson = async (les: LessonRecord, sectionId: string) => {
+    setSelectedSectionId(sectionId);
+    setEditingLessonId(les.id);
+    setEditingLessonSortOrder(les.sort_order);
+    setLessonTitle(les.title);
+    setLessonType(les.lesson_type || 'video');
+    setLessonDurationSec(les.duration_seconds || 600);
+    setLessonIsFreePreview(Boolean(les.is_free_preview));
+    setLessonContentUrl('');
+    setLessonRecursoArchivoId(null);
+    setLessonMarkdown('');
+    setLessonBinaryImages([]);
+    setLessonAttachmentsQueue([]);
+    setPendingMediaFile(null);
+    setMediaUploadError(null);
+    setLoadingLessonEdit(true);
+
+    try {
+      const fullLesson = await fetchLessonContent(les.id);
+      setLessonContentUrl(fullLesson.content_url || '');
+      setLessonRecursoArchivoId(fullLesson.recurso_archivo_id || null);
+      setLessonMarkdown(fullLesson.content_markdown || '');
+      setLessonAttachmentsQueue(
+        (fullLesson.attachments || []).map((att) => ({
+          localKey: att.id,
+          persistedId: att.id,
+          file_name: att.file_name,
+          file_url: att.file_url,
+          storage_path: att.storage_path,
+          mime_type: att.mime_type,
+          file_category: att.file_category,
+          file_size_bytes: att.file_size_bytes,
+          status: 'saved',
+          progress: 100,
+        }))
+      );
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo cargar el contenido completo de la lección.',
+      });
+    } finally {
+      setLoadingLessonEdit(false);
+    }
+  };
+
+  const uploadSingleAttachment = async (localKey: string, file: File) => {
+    setLessonAttachmentsQueue((prev) =>
+      prev.map((item) =>
+        item.localKey === localKey
+          ? { ...item, status: 'uploading', progress: 10, error: undefined }
+          : item
+      )
+    );
+
+    try {
+      const targetLessonKey = editingLessonId || draftLessonKeyRef.current;
+      const uploaded = await uploadLessonAttachmentToStorage(
+        file,
+        editingCourseId || 'studio',
+        targetLessonKey,
+        (pct) => {
+          setLessonAttachmentsQueue((prev) =>
+            prev.map((item) =>
+              item.localKey === localKey ? { ...item, progress: pct } : item
+            )
+          );
+        }
+      );
+
+      // Si estamos editando una lección existente, persistir inmediatamente en public.lesson_attachments
+      if (editingLessonId) {
+        const currentCount = lessonAttachmentsQueue.filter(
+          (a) => a.status === 'saved' || a.status === 'uploaded'
+        ).length;
+        const [savedRow] = await saveLessonAttachments(editingLessonId, [
+          { ...uploaded, sort_order: currentCount + 1 },
+        ]);
+
+        setLessonAttachmentsQueue((prev) =>
+          prev.map((item) =>
+            item.localKey === localKey
+              ? {
+                  ...item,
+                  persistedId: savedRow?.id,
+                  file_url: uploaded.file_url,
+                  storage_path: uploaded.storage_path,
+                  mime_type: uploaded.mime_type,
+                  file_category: uploaded.file_category,
+                  file_size_bytes: uploaded.file_size_bytes,
+                  status: 'saved',
+                  progress: 100,
+                  error: undefined,
+                }
+              : item
+          )
+        );
+      } else {
+        setLessonAttachmentsQueue((prev) =>
+          prev.map((item) =>
+            item.localKey === localKey
+              ? {
+                  ...item,
+                  file_url: uploaded.file_url,
+                  storage_path: uploaded.storage_path,
+                  mime_type: uploaded.mime_type,
+                  file_category: uploaded.file_category,
+                  file_size_bytes: uploaded.file_size_bytes,
+                  status: 'uploaded',
+                  progress: 100,
+                  error: undefined,
+                }
+              : item
+          )
+        );
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : `No se pudo subir "${file.name}".`;
+      setLessonAttachmentsQueue((prev) =>
+        prev.map((item) =>
+          item.localKey === localKey
+            ? { ...item, status: 'error', error: message }
+            : item
+        )
+      );
+    }
+  };
+
+  const handleAddAttachmentFiles = (fileList: FileList | File[]) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
+    const newItems: StudioAttachmentItem[] = files.map((file) => ({
+      localKey: `att_${crypto.randomUUID()}`,
+      file,
+      file_name: file.name,
+      mime_type: file.type || 'application/octet-stream',
+      file_category: detectAttachmentCategory(file.name, file.type),
+      file_size_bytes: file.size,
+      status: 'uploading',
+      progress: 5,
+    }));
+
+    setLessonAttachmentsQueue((prev) => [...prev, ...newItems]);
+    newItems.forEach((item) => {
+      if (item.file) {
+        void uploadSingleAttachment(item.localKey, item.file);
+      }
+    });
+  };
+
+  const handleRetryAttachment = (item: StudioAttachmentItem) => {
+    if (!item.file) return;
+    void uploadSingleAttachment(item.localKey, item.file);
+  };
+
+  const handleRemoveAttachment = async (item: StudioAttachmentItem) => {
+    try {
+      if (item.persistedId) {
+        await deleteLessonAttachment(
+          item.persistedId,
+          item.storage_path,
+          editingLessonId
+        );
+      } else if (item.storage_path) {
+        await deleteStorageFile(item.storage_path);
+      }
+      setLessonAttachmentsQueue((prev) =>
+        prev.filter((a) => a.localKey !== item.localKey)
+      );
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo eliminar el archivo adjunto.',
+      });
+    }
+  };
+
   const handleSaveLesson = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSectionId || !lessonTitle.trim()) {
@@ -638,15 +879,26 @@ export const CourseStudioPage: React.FC = () => {
       return;
     }
 
+    if (lessonAttachmentsQueue.some((a) => a.status === 'uploading')) {
+      setFeedback({
+        type: 'error',
+        text: 'Espera a que finalice la subida de todos los archivos adjuntos antes de guardar la lección.',
+      });
+      return;
+    }
+
     const sec = activeEditingCourse?.sections?.find(
       (s) => s.id === selectedSectionId
     );
-    const nextOrder = (sec?.lessons?.length || 0) + 1;
+    const nextOrder = editingLessonId
+      ? editingLessonSortOrder ?? 1
+      : (sec?.lessons?.length || 0) + 1;
 
     setSavingLesson(true);
     setFeedback(null);
     try {
-      await saveLessonInStudio({
+      const savedLesson = await saveLessonInStudio({
+        lessonId: editingLessonId,
         sectionId: selectedSectionId,
         title: lessonTitle.trim(),
         lessonType,
@@ -663,16 +915,38 @@ export const CourseStudioPage: React.FC = () => {
         })),
       });
 
-      setLessonTitle('');
-      setLessonContentUrl('');
-      setLessonRecursoArchivoId(null);
-      setLessonMarkdown('');
-      setLessonBinaryImages([]);
-      setPendingMediaFile(null);
+      const pendingAttachments: LessonAttachmentInput[] = lessonAttachmentsQueue
+        .filter(
+          (a) =>
+            a.status === 'uploaded' &&
+            !a.persistedId &&
+            a.file_url &&
+            a.storage_path
+        )
+        .map((a, idx) => ({
+          file_name: a.file_name,
+          file_url: a.file_url!,
+          storage_path: a.storage_path!,
+          mime_type: a.mime_type,
+          file_category: a.file_category,
+          file_size_bytes: a.file_size_bytes,
+          sort_order: idx + 1,
+        }));
+
+      if (pendingAttachments.length > 0) {
+        await saveLessonAttachments(savedLesson.id, pendingAttachments);
+      }
+
+      const wasEditing = Boolean(editingLessonId);
+      resetLessonForm();
       await reloadStudioData();
       setFeedback({
         type: 'success',
-        text: 'Lección guardada exitosamente en la sección.',
+        text: wasEditing
+          ? 'Lección y sus recursos adjuntos actualizados correctamente.'
+          : pendingAttachments.length > 0
+          ? `Lección guardada con ${pendingAttachments.length} archivo(s) adjunto(s) en Supabase Storage.`
+          : 'Lección guardada exitosamente en la sección.',
       });
     } catch (err) {
       setFeedback({
@@ -1396,40 +1670,59 @@ export const CourseStudioPage: React.FC = () => {
                                         </span>
                                       </div>
 
-                                      {/* Interruptor Preview Libre y Eliminar Lección */}
-                                      <div className="flex items-center gap-2 shrink-0">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleTogglePreviewSwitch(
-                                              les.id,
-                                              les.is_free_preview
-                                            )
-                                          }
-                                          className={`touch-target px-3 py-1.5 rounded-xl border text-xs font-mono font-bold transition flex items-center gap-1.5 ${
-                                            les.is_free_preview
-                                              ? 'bg-[#10B981]/20 border-[#10B981] text-[#10B981]'
-                                              : 'bg-black/40 border-white/10 text-[#94A3B8]'
-                                          }`}
-                                          title="Conmutar Preview Libre"
-                                        >
-                                          <Eye className="w-3.5 h-3.5" />
-                                          <span>
-                                            {les.is_free_preview
-                                              ? 'Preview Libre: SÍ'
-                                              : 'Preview Libre: NO'}
-                                          </span>
-                                        </button>
+                                        {/* Interruptor Preview Libre, Editar y Eliminar Lección */}
+                                        <div className="flex items-center gap-2 shrink-0">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleStartEditLesson(les, sec.id)
+                                            }
+                                            className={`p-1.5 rounded-lg transition ${
+                                              editingLessonId === les.id
+                                                ? isLight
+                                                  ? 'bg-[#1D1D1F] text-white'
+                                                  : 'bg-[#F5F5F7] text-[#1D1D1F]'
+                                                : isLight
+                                                ? 'hover:bg-slate-200 text-slate-600'
+                                                : 'hover:bg-white/10 text-slate-300 hover:text-white'
+                                            }`}
+                                            title="Editar lección y gestionar adjuntos"
+                                          >
+                                            <Edit3 className="w-3.5 h-3.5" />
+                                          </button>
 
-                                        <button
-                                          type="button"
-                                          onClick={() => handleDeleteLesson(les.id, les.title)}
-                                          className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/20 hover:text-red-300 transition"
-                                          title="Eliminar lección"
-                                        >
-                                          <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
-                                      </div>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleTogglePreviewSwitch(
+                                                les.id,
+                                                les.is_free_preview
+                                              )
+                                            }
+                                            className={`touch-target px-3 py-1.5 rounded-xl border text-xs font-mono font-bold transition flex items-center gap-1.5 ${
+                                              les.is_free_preview
+                                                ? 'bg-[#10B981]/20 border-[#10B981] text-[#10B981]'
+                                                : 'bg-black/40 border-white/10 text-[#94A3B8]'
+                                            }`}
+                                            title="Conmutar Preview Libre"
+                                          >
+                                            <Eye className="w-3.5 h-3.5" />
+                                            <span>
+                                              {les.is_free_preview
+                                                ? 'Preview Libre: SÍ'
+                                                : 'Preview Libre: NO'}
+                                            </span>
+                                          </button>
+
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeleteLesson(les.id, les.title)}
+                                            className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/20 hover:text-red-300 transition"
+                                            title="Eliminar lección"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        </div>
                                     </div>
                                   );
                                 })}
@@ -1441,22 +1734,50 @@ export const CourseStudioPage: React.FC = () => {
                     )}
                 </div>
 
-                {/* Creador de Lecciones Polimórficas */}
+                {/* Creador / Editor de Lecciones Polimórficas — Apple Graphite & Titanium Glass */}
                 <div className="openlms-card rounded-3xl p-6 space-y-5">
-                  <div>
-                    <span className="text-[11px] font-mono text-[#00BCFF] uppercase font-semibold">
-                      3. Editor de Lecciones
-                    </span>
-                    <h3 className="text-base font-bold">
-                      Agregar Lección (Video, Presentación o Artículo Markdown)
-                    </h3>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <span
+                        className={`text-[11px] font-semibold tracking-wider uppercase ${
+                          isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'
+                        }`}
+                      >
+                        3. Editor de Lecciones
+                      </span>
+                      <h3 className="text-base sm:text-lg font-semibold tracking-tight text-[var(--text-primary)] mt-0.5">
+                        {editingLessonId
+                          ? 'Editar Lección y Recursos Adjuntos'
+                          : 'Agregar Lección (Video, Presentación o Artículo)'}
+                      </h3>
+                    </div>
+
+                    {editingLessonId && (
+                      <button
+                        type="button"
+                        onClick={resetLessonForm}
+                        className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold transition ${
+                          isLight
+                            ? 'bg-black/[0.04] border-black/10 text-[#1D1D1F] hover:bg-black/[0.08]'
+                            : 'bg-white/[0.06] border-white/15 text-[#F5F5F7] hover:bg-white/[0.12]'
+                        }`}
+                      >
+                        Cancelar edición (Crear nueva)
+                      </button>
+                    )}
                   </div>
+
+                  {loadingLessonEdit && (
+                    <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-[var(--text-secondary)] animate-pulse">
+                      Cargando contenido y archivos adjuntos de la lección seleccionada...
+                    </div>
+                  )}
 
                   <form onSubmit={handleSaveLesson} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className={`block text-xs font-semibold uppercase mb-1.5 ${isLight ? 'text-slate-600' : 'text-[#94A3B8]'}`}>
-                          Sección Destino
+                        <label className={`block text-xs font-semibold mb-1.5 ${isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'}`}>
+                          Sección destino
                         </label>
                         <select
                           required
@@ -1464,7 +1785,7 @@ export const CourseStudioPage: React.FC = () => {
                           onChange={(e) => setSelectedSectionId(e.target.value)}
                           className={`w-full px-3.5 py-2.5 rounded-xl border text-xs transition ${
                             isLight
-                              ? 'bg-white border-slate-300 text-slate-900 shadow-sm [color-scheme:light]'
+                              ? 'bg-white border-black/15 text-[#1D1D1F] shadow-sm [color-scheme:light]'
                               : 'bg-[#242526] border-white/10 text-white [color-scheme:dark]'
                           }`}
                         >
@@ -1484,8 +1805,8 @@ export const CourseStudioPage: React.FC = () => {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold uppercase text-[#94A3B8] mb-1.5">
-                          Título de la Lección
+                        <label className={`block text-xs font-semibold mb-1.5 ${isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'}`}>
+                          Título de la lección
                         </label>
                         <input
                           type="text"
@@ -1495,22 +1816,32 @@ export const CourseStudioPage: React.FC = () => {
                           placeholder="Ej. 1.1 Configuración de Firewall Zero Trust"
                           className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition ${
                             isLight
-                              ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#00BCFF]'
-                              : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-[#00BCFF]'
+                              ? 'bg-white border-black/15 text-[#1D1D1F] placeholder-[#86868B] focus:border-black/40'
+                              : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-white/30'
                           }`}
                         />
                       </div>
                     </div>
 
-                    {/* Selector de Formato Polimórfico */}
-                    <div className="grid grid-cols-3 gap-2.5">
+                    {/* Segmented Control estilo Apple Graphite & Titanium Glass */}
+                    <div
+                      className={`p-1 rounded-2xl border grid grid-cols-3 gap-1 ${
+                        isLight
+                          ? 'bg-black/[0.05] border-black/[0.08]'
+                          : 'bg-white/[0.05] border-white/[0.1]'
+                      }`}
+                    >
                       <button
                         type="button"
                         onClick={() => setLessonType('video')}
-                        className={`touch-target p-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition ${
+                        className={`touch-target py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                           lessonType === 'video'
-                            ? 'bg-[#00BCFF] border-[#00BCFF] text-white'
-                            : 'bg-white/[0.05] border-white/10 text-[#94A3B8]'
+                            ? isLight
+                              ? 'bg-[#1D1D1F] text-white shadow-sm'
+                              : 'bg-[#F5F5F7] text-[#1D1D1F] shadow-sm'
+                            : isLight
+                            ? 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                            : 'text-[#A1A1AA] hover:text-white'
                         }`}
                       >
                         <MonitorPlay className="w-4 h-4" />
@@ -1520,10 +1851,14 @@ export const CourseStudioPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setLessonType('presentation')}
-                        className={`touch-target p-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition ${
+                        className={`touch-target py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                           lessonType === 'presentation'
-                            ? 'bg-[#00BCFF] border-[#00BCFF] text-white'
-                            : 'bg-white/[0.05] border-white/10 text-[#94A3B8]'
+                            ? isLight
+                              ? 'bg-[#1D1D1F] text-white shadow-sm'
+                              : 'bg-[#F5F5F7] text-[#1D1D1F] shadow-sm'
+                            : isLight
+                            ? 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                            : 'text-[#A1A1AA] hover:text-white'
                         }`}
                       >
                         <Presentation className="w-4 h-4" />
@@ -1533,14 +1868,18 @@ export const CourseStudioPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setLessonType('article')}
-                        className={`touch-target p-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition ${
+                        className={`touch-target py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                           lessonType === 'article'
-                            ? 'bg-[#00BCFF] border-[#00BCFF] text-white'
-                            : 'bg-white/[0.05] border-white/10 text-[#94A3B8]'
+                            ? isLight
+                              ? 'bg-[#1D1D1F] text-white shadow-sm'
+                              : 'bg-[#F5F5F7] text-[#1D1D1F] shadow-sm'
+                            : isLight
+                            ? 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                            : 'text-[#A1A1AA] hover:text-white'
                         }`}
                       >
                         <FileText className="w-4 h-4" />
-                        <span>Artículo MD</span>
+                        <span>Artículo</span>
                       </button>
                     </div>
 
@@ -1662,19 +2001,25 @@ export const CourseStudioPage: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Editor Markdown + Imágenes Binarias BYTEA */}
+                    {/* Contenido y notas de la lección */}
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold uppercase text-[#94A3B8]">
-                          Contenido Editorial en Markdown (`content_markdown`)
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          className={`text-xs font-semibold ${
+                            isLight ? 'text-[#6E6E73]' : 'text-[#A1A1AA]'
+                          }`}
+                        >
+                          Contenido y notas de la lección
                         </label>
-                        <label className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition ${
-                          isLight
-                            ? 'bg-white border-slate-300 text-[#008dbf] hover:text-[#005a7d] hover:bg-slate-50'
-                            : 'bg-white/[0.05] border border-white/10 text-[#00BCFF] hover:text-white hover:bg-white/10'
-                        }`}>
+                        <label
+                          className={`px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition ${
+                            isLight
+                              ? 'bg-white border-black/15 text-[#1D1D1F] hover:bg-black/[0.04]'
+                              : 'bg-white/[0.06] border-white/15 text-[#F5F5F7] hover:bg-white/[0.12]'
+                          }`}
+                        >
                           <ImageIcon className="w-3.5 h-3.5" />
-                          <span>+ Adjuntar Imagen</span>
+                          <span>+ Adjuntar imagen de artículo</span>
                           <input
                             type="file"
                             accept="image/*"
@@ -1688,11 +2033,11 @@ export const CourseStudioPage: React.FC = () => {
                         rows={5}
                         value={lessonMarkdown}
                         onChange={(e) => setLessonMarkdown(e.target.value)}
-                        placeholder="# Título de la lección&#10;Escribe explicaciones detalladas, bloques de código ```python ... ``` y notas técnicas..."
-                        className={`w-full p-3.5 rounded-xl border text-xs sm:text-sm font-mono transition ${
+                        placeholder="Escribe explicaciones detalladas, resumen de la clase, pasos prácticos o bloques de código..."
+                        className={`w-full p-3.5 rounded-2xl border text-xs sm:text-sm transition ${
                           isLight
-                            ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#00BCFF]'
-                            : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-[#00BCFF]'
+                            ? 'bg-white border-black/15 text-[#1D1D1F] placeholder-[#86868B] focus:border-black/40'
+                            : 'bg-white/[0.04] border-white/10 text-white placeholder-white/30 focus:border-white/30'
                         }`}
                       />
 
@@ -1701,11 +2046,188 @@ export const CourseStudioPage: React.FC = () => {
                           {lessonBinaryImages.map((img, i) => (
                             <span
                               key={i}
-                              className="px-2.5 py-1 rounded-lg bg-[#10B981]/15 border border-[#10B981]/40 text-[11px] font-mono text-[#10B981]"
+                              className="px-2.5 py-1 rounded-lg bg-[#10B981]/15 border border-[#10B981]/40 text-[11px] font-medium text-[#10B981]"
                             >
                               Imagen #{i + 1}: {img.caption}
                             </span>
                           ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Materiales y Recursos Adjuntos (Múltiples Archivos -> Supabase Storage 'course-media') */}
+                    <div
+                      className={`p-4 sm:p-5 rounded-2xl border space-y-4 transition ${
+                        isDraggingAttachments
+                          ? isLight
+                            ? 'bg-black/[0.06] border-[#1D1D1F]'
+                            : 'bg-white/[0.09] border-[#F5F5F7]/60'
+                          : isLight
+                          ? 'bg-black/[0.02] border-black/[0.08]'
+                          : 'bg-white/[0.03] border-white/[0.1]'
+                      }`}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDraggingAttachments(true);
+                      }}
+                      onDragLeave={() => setIsDraggingAttachments(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setIsDraggingAttachments(false);
+                        if (e.dataTransfer.files?.length) {
+                          handleAddAttachmentFiles(e.dataTransfer.files);
+                        }
+                      }}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                              isLight
+                                ? 'bg-black/[0.06] text-[#1D1D1F]'
+                                : 'bg-white/[0.08] text-[#F5F5F7]'
+                            }`}
+                          >
+                            <Paperclip className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
+                              Materiales y Recursos Adjuntos (Múltiples Archivos)
+                            </h4>
+                            <p className="text-[11px] text-[var(--text-secondary)]">
+                              Arrastra varios archivos aquí o selecciónalos: PDF, PowerPoint, Word, Video, Excel, ZIP o Imágenes
+                            </p>
+                          </div>
+                        </div>
+
+                        <label
+                          className={`touch-target px-4 py-2 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-2 transition shrink-0 ${
+                            isLight
+                              ? 'bg-[#1D1D1F] hover:bg-black text-white'
+                              : 'bg-[#F5F5F7] hover:bg-white text-[#1D1D1F]'
+                          }`}
+                        >
+                          <UploadCloud className="w-4 h-4" />
+                          <span>+ Agregar Archivos (PDF, PPT, Word, Video, Excel, ZIP)</span>
+                          <input
+                            type="file"
+                            multiple
+                            accept=".mp4,.webm,.mov,.pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.csv,.zip,.rar,.7z,.txt,.md,.json,.png,.jpg,.jpeg,.webp,.gif"
+                            onChange={(e) => {
+                              if (e.target.files?.length) {
+                                handleAddAttachmentFiles(e.target.files);
+                              }
+                              e.target.value = '';
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+
+                      {lessonAttachmentsQueue.length === 0 ? (
+                        <div
+                          className={`py-5 px-4 rounded-xl border border-dashed text-center text-xs ${
+                            isLight
+                              ? 'border-black/15 text-[#6E6E73]'
+                              : 'border-white/15 text-[#A1A1AA]'
+                          }`}
+                        >
+                          Aún no has adjuntado archivos complementarios a esta lección. Puedes subir varios a la vez (ej. PDF + .pptx + .docx + .zip).
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {lessonAttachmentsQueue.map((att) => {
+                            const meta = getAttachmentCategoryMeta(
+                              att.file_category,
+                              att.file_name
+                            );
+                            const Icon = meta.Icon;
+                            return (
+                              <div
+                                key={att.localKey}
+                                className={`p-3 rounded-xl border space-y-2 ${
+                                  isLight
+                                    ? 'bg-white border-black/[0.08]'
+                                    : 'bg-white/[0.04] border-white/[0.08]'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-3">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <div
+                                      className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${meta.badgeClass}`}
+                                    >
+                                      <Icon className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                                        {att.file_name}
+                                      </p>
+                                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                        <span
+                                          className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold uppercase ${meta.badgeClass}`}
+                                        >
+                                          {meta.label}
+                                        </span>
+                                        <span className="text-[11px] text-[var(--text-secondary)]">
+                                          {formatFileSizeBytes(att.file_size_bytes)}
+                                        </span>
+                                        {att.status === 'uploading' && (
+                                          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                                            Subiendo ({att.progress}%)...
+                                          </span>
+                                        )}
+                                        {att.status === 'saved' && (
+                                          <span className="text-[11px] font-medium text-[#30D158]">
+                                            Guardado en Supabase Storage
+                                          </span>
+                                        )}
+                                        {att.status === 'uploaded' && (
+                                          <span className="text-[11px] font-medium text-[#30D158]">
+                                            Listo para vincular al guardar lección
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {att.status === 'error' && att.file && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRetryAttachment(att)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[11px] font-semibold text-[#F59E0B] inline-flex items-center gap-1"
+                                      >
+                                        <RefreshCw className="w-3 h-3" />
+                                        <span>Reintentar</span>
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={att.status === 'uploading'}
+                                      onClick={() => handleRemoveAttachment(att)}
+                                      className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/15 transition disabled:opacity-40"
+                                      title="Eliminar archivo adjunto"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {att.status === 'uploading' && (
+                                  <div className="h-1.5 w-full rounded-full bg-black/20 dark:bg-white/10 overflow-hidden">
+                                    <div
+                                      className="h-full bg-[#30D158] transition-all duration-200"
+                                      style={{ width: `${att.progress}%` }}
+                                    />
+                                  </div>
+                                )}
+
+                                {att.status === 'error' && att.error && (
+                                  <p className="text-[11px] text-red-400">{att.error}</p>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                     </div>
@@ -1769,10 +2291,16 @@ export const CourseStudioPage: React.FC = () => {
                     <button
                       type="submit"
                       disabled={savingLesson}
-                      className="touch-target w-full py-3.5 px-6 rounded-xl openlms-btn-primary text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
+                      className="touch-target w-full py-3.5 px-6 rounded-full apple-btn-primary text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
                     >
                       {savingLesson && <RefreshCw className="w-4 h-4 animate-spin" />}
-                      <span>{savingLesson ? 'Guardando Lección en la Sección...' : 'Guardar Lección en la Sección'}</span>
+                      <span>
+                        {savingLesson
+                          ? 'Guardando lección...'
+                          : editingLessonId
+                          ? 'Actualizar Lección y Adjuntos'
+                          : 'Guardar Lección en la Sección'}
+                      </span>
                     </button>
                   </form>
                 </div>

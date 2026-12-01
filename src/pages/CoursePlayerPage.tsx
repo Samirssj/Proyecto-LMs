@@ -18,7 +18,9 @@ import {
 } from 'lucide-react';
 import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
+import { LessonAttachmentsPanel } from '../components/lessons/LessonAttachmentsPanel';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   fetchLessonImagesWithBlobs,
   getStreamingEmbedUrl,
@@ -49,6 +51,8 @@ export const CoursePlayerPage: React.FC = () => {
   const { courseSlug = '' } = useParams<{ courseSlug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const navigate = useNavigate();
 
   const cachedOutline = useMemo(
@@ -827,6 +831,14 @@ export const CoursePlayerPage: React.FC = () => {
                 </div>
               )}
             </div>
+          )}
+
+          {/* MATERIALES Y RECURSOS ADJUNTOS DE LA LECCIÓN (PDF, PPT, WORD, VIDEO, EXCEL, ZIP) */}
+          {activeLesson.attachments && activeLesson.attachments.length > 0 && (
+            <LessonAttachmentsPanel
+              attachments={activeLesson.attachments}
+              isLight={isLight}
+            />
           )}
 
           {/* BARRA DE ACCIONES DE PROGRESO Y NAVEGACIÓN ENTRE LECCIONES (RF06 CA1 & CA3) */}

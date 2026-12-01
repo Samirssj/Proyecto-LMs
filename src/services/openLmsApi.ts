@@ -22,6 +22,8 @@ import type {
   CourseRecord,
   DirectMessageRecord,
   EnrollmentRecord,
+  LessonAttachment,
+  LessonAttachmentInput,
   LessonProgressRecord,
   LessonRecord,
   SectionRecord,
@@ -718,7 +720,7 @@ export function prefetchCourseOutline(
 
 /**
  * Descarga bajo demanda el contenido completo de UNA sola lección (content_url,
- * content_markdown, image_urls, recurso_archivo_id) y lo cachea en memoria (0 ms en re-visitas).
+ * content_markdown, image_urls, recurso_archivo_id, attachments) y lo cachea en memoria (0 ms en re-visitas).
  */
 export async function fetchLessonContent(lessonId: string): Promise<LessonRecord> {
   const cached = getCachedLessonContent(lessonId);
@@ -732,7 +734,32 @@ export async function fetchLessonContent(lessonId: string): Promise<LessonRecord
     if (!rpcErr && rpcData) {
       const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
       if (row) {
-        const lesson = row as LessonRecord;
+        const rawRow = row as LessonRecord & { attachments?: unknown };
+        let attachments: LessonAttachment[] = Array.isArray(rawRow.attachments)
+          ? (rawRow.attachments as LessonAttachment[])
+          : [];
+
+        // Si la RPC todavía no incluye la columna `attachments` (antes de ejecutar supabase_lesson_attachments.sql),
+        // consultamos la tabla relacional solo si existe sin fallar.
+        if (rawRow.attachments === undefined) {
+          const { data: attRows, error: attErr } = await supabase
+            .from('lesson_attachments')
+            .select(
+              'id, lesson_id, file_name, file_url, storage_path, mime_type, file_category, file_size_bytes, sort_order, created_at'
+            )
+            .eq('lesson_id', lessonId)
+            .order('sort_order', { ascending: true })
+            .order('created_at', { ascending: true });
+          if (!attErr && Array.isArray(attRows)) {
+            attachments = attRows as LessonAttachment[];
+          }
+        }
+
+        const lesson: LessonRecord = {
+          ...rawRow,
+          image_urls: Array.isArray(rawRow.image_urls) ? rawRow.image_urls : [],
+          attachments,
+        };
         setCachedLessonContent(lesson);
         return lesson;
       }
@@ -747,26 +774,143 @@ export async function fetchLessonContent(lessonId: string): Promise<LessonRecord
       logAndThrowSupabaseError('public.get_lesson_content (RPC)', rpcErr);
     }
 
-    // Fallback directo a 1 sola fila en public.lessons
-    const { data, error } = await supabase
-      .from('lessons')
-      .select(
-        'id, section_id, title, lesson_type, content_url, recurso_archivo_id, content_markdown, image_urls, duration_seconds, is_free_preview, sort_order, created_at, updated_at'
-      )
-      .eq('id', lessonId)
-      .single();
+    // Fallback directo a 1 sola fila en public.lessons + sus adjuntos
+    const [lessonRes, attRes] = await Promise.all([
+      supabase
+        .from('lessons')
+        .select(
+          'id, section_id, title, lesson_type, content_url, recurso_archivo_id, content_markdown, image_urls, duration_seconds, is_free_preview, sort_order, created_at, updated_at'
+        )
+        .eq('id', lessonId)
+        .single(),
+      supabase
+        .from('lesson_attachments')
+        .select(
+          'id, lesson_id, file_name, file_url, storage_path, mime_type, file_category, file_size_bytes, sort_order, created_at'
+        )
+        .eq('lesson_id', lessonId)
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: true }),
+    ]);
 
-    if (error || !data) {
+    if (lessonRes.error || !lessonRes.data) {
       logAndThrowSupabaseError(
         'public.lessons (SELECT contenido de lección)',
-        error || { message: 'No se encontró el contenido de la lección.' }
+        lessonRes.error || { message: 'No se encontró el contenido de la lección.' }
       );
     }
 
-    const lesson = data as LessonRecord;
+    const lesson: LessonRecord = {
+      ...(lessonRes.data as LessonRecord),
+      image_urls: Array.isArray(lessonRes.data.image_urls) ? lessonRes.data.image_urls : [],
+      attachments: !attRes.error && Array.isArray(attRes.data)
+        ? (attRes.data as LessonAttachment[])
+        : [],
+    };
     setCachedLessonContent(lesson);
     return lesson;
   });
+}
+
+/**
+ * Persiste múltiples archivos adjuntos (ya subidos a Supabase Storage 'course-media')
+ * en la tabla relacional public.lesson_attachments, validando JWT activo y CERO Base64.
+ */
+export async function saveLessonAttachments(
+  lessonId: string,
+  attachments: LessonAttachmentInput[]
+): Promise<LessonAttachment[]> {
+  await requireSupabaseAuthUid();
+  if (!attachments || attachments.length === 0) return [];
+
+  const sanitizedRows = attachments.map((att, index) => {
+    const cleanUrl = (att.file_url || '').trim();
+    if (!cleanUrl || cleanUrl.startsWith('data:') || cleanUrl.startsWith('blob:')) {
+      throw new Error(
+        `El adjunto "${att.file_name}" no tiene una URL válida de Supabase Storage (no se permite Base64/blob).`
+      );
+    }
+    return {
+      lesson_id: lessonId,
+      file_name: att.file_name.trim(),
+      file_url: cleanUrl,
+      storage_path: att.storage_path.trim(),
+      mime_type: att.mime_type || 'application/octet-stream',
+      file_category: att.file_category || 'other',
+      file_size_bytes: Math.max(0, Math.round(Number(att.file_size_bytes || 0))),
+      sort_order: att.sort_order ?? index + 1,
+    };
+  });
+
+  const { data, error } = await supabase
+    .from('lesson_attachments')
+    .insert(sanitizedRows)
+    .select(
+      'id, lesson_id, file_name, file_url, storage_path, mime_type, file_category, file_size_bytes, sort_order, created_at'
+    );
+
+  if (error) {
+    logAndThrowSupabaseError('public.lesson_attachments (INSERT)', error);
+  }
+
+  const inserted = (data || []) as LessonAttachment[];
+  const cached = getCachedLessonContent(lessonId);
+  if (cached) {
+    setCachedLessonContent({
+      ...cached,
+      attachments: [...(cached.attachments || []), ...inserted],
+    });
+  } else {
+    invalidateLessonContentCache(lessonId);
+  }
+
+  return inserted;
+}
+
+/**
+ * Elimina un archivo adjunto tanto de public.lesson_attachments como de Supabase Storage ('course-media').
+ */
+export async function deleteLessonAttachment(
+  attachmentId: string,
+  storagePath?: string | null,
+  lessonId?: string
+): Promise<void> {
+  await requireSupabaseAuthUid();
+
+  const { error } = await supabase
+    .from('lesson_attachments')
+    .delete()
+    .eq('id', attachmentId);
+
+  if (error) {
+    logAndThrowSupabaseError('public.lesson_attachments (DELETE)', error);
+  }
+
+  if (storagePath && storagePath.trim()) {
+    const { error: stErr } = await supabase.storage
+      .from('course-media')
+      .remove([storagePath.trim()]);
+    if (stErr) {
+      console.warn(
+        '[OpenLMS Storage] No se pudo borrar archivo físico en course-media:',
+        stErr.message
+      );
+    }
+  }
+
+  if (lessonId) {
+    const cached = getCachedLessonContent(lessonId);
+    if (cached) {
+      setCachedLessonContent({
+        ...cached,
+        attachments: (cached.attachments || []).filter((a) => a.id !== attachmentId),
+      });
+    } else {
+      invalidateLessonContentCache(lessonId);
+    }
+  } else {
+    invalidateLessonContentCache();
+  }
 }
 
 /**
@@ -1673,6 +1817,18 @@ export async function deleteSectionInStudio(sectionId: string): Promise<void> {
  */
 export async function deleteLessonInStudio(lessonId: string): Promise<void> {
   await requireSupabaseAuthUid();
+  // Limpiar archivos físicos en Supabase Storage de los adjuntos de esta lección
+  const { data: attRows } = await supabase
+    .from('lesson_attachments')
+    .select('storage_path')
+    .eq('lesson_id', lessonId);
+  const paths = (attRows || [])
+    .map((r: { storage_path?: string | null }) => r.storage_path)
+    .filter((p): p is string => typeof p === 'string' && p.length > 0);
+  if (paths.length > 0) {
+    await supabase.storage.from('course-media').remove(paths);
+  }
+
   await supabase.from('lesson_progress').delete().eq('lesson_id', lessonId);
   await supabase.from('lesson_images').delete().eq('lesson_id', lessonId);
 
@@ -1793,7 +1949,11 @@ export async function saveLessonInStudio(params: {
     }
   }
 
-  setCachedLessonContent(savedLesson);
+  const prevCached = getCachedLessonContent(savedLesson.id);
+  setCachedLessonContent({
+    ...savedLesson,
+    attachments: prevCached?.attachments || [],
+  });
   invalidateCourseCache();
   return savedLesson;
 }

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
+import { LessonAttachmentsPanel } from '../components/lessons/LessonAttachmentsPanel';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -738,6 +739,18 @@ export const CourseDetailPage: React.FC = () => {
                     ))}
                 </div>
               )}
+
+              {/* Materiales y recursos adjuntos en modo Preview Libre */}
+              {!loadingPreviewLesson &&
+                !previewError &&
+                previewModalLesson.attachments &&
+                previewModalLesson.attachments.length > 0 && (
+                  <LessonAttachmentsPanel
+                    attachments={previewModalLesson.attachments}
+                    isLight={false}
+                    compact
+                  />
+                )}
             </div>
 
             <div className="px-6 py-4 border-t border-white/10 bg-white/[0.02] flex flex-col sm:flex-row items-center justify-between gap-3">

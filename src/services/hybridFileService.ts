@@ -1,6 +1,11 @@
 import { supabase, API_BASE_URL } from '../lib/supabase';
-import type { ArchivoEntidadEnum, ArchivoRecord } from '../types/database';
+import type {
+  ArchivoEntidadEnum,
+  LessonAttachmentCategory,
+  LessonAttachmentInput,
+} from '../types/database';
 import { getMediaBlob, storeMediaBlob } from './indexedDbService';
+import { requireSupabaseAuthUid } from './openLmsApi';
 
 /**
  * Caché en memoria (Map<string, string>) de Blob URLs generados desde PostgreSQL BYTEA / IndexedDB
@@ -430,6 +435,213 @@ export async function uploadCourseMediaWithSignedUrl(params: {
   throw new Error(
     `No se pudo subir el archivo multimedia al bucket 'course-media' de Supabase Storage (${storageReason}). Verifica que ejecutaste supabase_global_speed_fix.sql y que tu sesión esté activa.`
   );
+}
+
+/**
+ * Formatea un peso en bytes a formato legible (ej. "2.4 MB", "420 KB").
+ */
+export function formatFileSizeBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const idx = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  const value = bytes / Math.pow(1024, idx);
+  return `${value >= 10 || idx === 0 ? Math.round(value) : value.toFixed(1)} ${units[idx]}`;
+}
+
+/**
+ * Sanitiza un nombre de archivo para rutas seguras de Supabase Storage.
+ */
+export function sanitizeStorageFileName(fileName: string): string {
+  const normalized = fileName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+  return (normalized || 'archivo').slice(0, 120);
+}
+
+/**
+ * Detecta la categoría funcional de un archivo adjunto según su extensión y MIME.
+ */
+export function detectAttachmentCategory(
+  fileName: string,
+  mimeType = ''
+): LessonAttachmentCategory {
+  const ext = fileName.includes('.')
+    ? fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase()
+    : '';
+  const mime = mimeType.toLowerCase();
+
+  if (mime.startsWith('video/') || ['mp4', 'webm', 'ogg', 'ogv', 'mov'].includes(ext)) {
+    return 'video';
+  }
+  if (mime === 'application/pdf' || ext === 'pdf') {
+    return 'pdf';
+  }
+  if (
+    mime.includes('presentation') ||
+    mime.includes('powerpoint') ||
+    ['ppt', 'pptx', 'key'].includes(ext)
+  ) {
+    return 'presentation';
+  }
+  if (
+    mime.includes('wordprocessingml') ||
+    mime === 'application/msword' ||
+    ['doc', 'docx', 'rtf', 'odt', 'txt', 'md'].includes(ext)
+  ) {
+    return 'document';
+  }
+  if (
+    mime.includes('spreadsheetml') ||
+    mime === 'application/vnd.ms-excel' ||
+    mime === 'text/csv' ||
+    ['xls', 'xlsx', 'csv', 'ods'].includes(ext)
+  ) {
+    return 'spreadsheet';
+  }
+  if (
+    mime.includes('zip') ||
+    mime.includes('rar') ||
+    mime.includes('7z') ||
+    ['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)
+  ) {
+    return 'archive';
+  }
+  if (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) {
+    return 'image';
+  }
+  return 'other';
+}
+
+function inferAttachmentMimeType(fileName: string, rawMime = ''): string {
+  if (rawMime && rawMime.trim().length > 0) return rawMime.trim();
+  const ext = fileName.includes('.')
+    ? fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase()
+    : '';
+  const map: Record<string, string> = {
+    mp4: 'video/mp4',
+    webm: 'video/webm',
+    mov: 'video/quicktime',
+    pdf: 'application/pdf',
+    ppt: 'application/vnd.ms-powerpoint',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    csv: 'text/csv',
+    zip: 'application/zip',
+    rar: 'application/vnd.rar',
+    '7z': 'application/x-7z-compressed',
+    txt: 'text/plain',
+    md: 'text/markdown',
+    json: 'application/json',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    webp: 'image/webp',
+    gif: 'image/gif',
+  };
+  return map[ext] || 'application/octet-stream';
+}
+
+/**
+ * Sube un archivo adjunto de cualquier formato permitido (Video, PDF, PPT, Word, Excel, ZIP, Imagen)
+ * directamente al bucket 'course-media' de Supabase Storage.
+ * CERO Base64 en PostgreSQL · Requiere JWT activo verificado por requireSupabaseAuthUid().
+ */
+export async function uploadLessonAttachmentToStorage(
+  file: File,
+  courseId: string,
+  lessonId: string,
+  onProgress?: (pct: number) => void
+): Promise<LessonAttachmentInput> {
+  await requireSupabaseAuthUid();
+  onProgress?.(10);
+
+  const safeCourseId = (courseId || 'general').replace(/[^a-zA-Z0-9_-]/g, '') || 'general';
+  const safeLessonId = (lessonId || 'draft').replace(/[^a-zA-Z0-9_-]/g, '') || 'draft';
+  const sanitizedName = sanitizeStorageFileName(file.name);
+  const storagePath = `attachments/${safeCourseId}/${safeLessonId}/${crypto.randomUUID()}_${sanitizedName}`;
+  const mimeType = inferAttachmentMimeType(file.name, file.type);
+  const fileCategory = detectAttachmentCategory(file.name, mimeType);
+
+  onProgress?.(30);
+  const { data: directUp, error: directErr } = await supabase.storage
+    .from('course-media')
+    .upload(storagePath, file, {
+      cacheControl: '31536000',
+      upsert: true,
+      contentType: mimeType,
+    });
+
+  if (!directErr && directUp) {
+    onProgress?.(90);
+    const { data: publicData } = supabase.storage
+      .from('course-media')
+      .getPublicUrl(storagePath);
+    onProgress?.(100);
+    return {
+      file_name: file.name,
+      file_url: publicData.publicUrl,
+      storage_path: storagePath,
+      mime_type: mimeType,
+      file_category: fileCategory,
+      file_size_bytes: file.size,
+    };
+  }
+
+  // Segundo intento mediante URL prefirmada
+  const { data: signedUpload, error: signErr } = await supabase.storage
+    .from('course-media')
+    .createSignedUploadUrl(storagePath);
+
+  if (!signErr && signedUpload?.token) {
+    onProgress?.(60);
+    const { error: upErr } = await supabase.storage
+      .from('course-media')
+      .uploadToSignedUrl(storagePath, signedUpload.token, file, {
+        contentType: mimeType,
+      });
+
+    if (!upErr) {
+      onProgress?.(90);
+      const { data: publicData } = supabase.storage
+        .from('course-media')
+        .getPublicUrl(storagePath);
+      onProgress?.(100);
+      return {
+        file_name: file.name,
+        file_url: publicData.publicUrl,
+        storage_path: storagePath,
+        mime_type: mimeType,
+        file_category: fileCategory,
+        file_size_bytes: file.size,
+      };
+    }
+  }
+
+  const reason = directErr?.message || signErr?.message || 'Error en Supabase Storage';
+  throw new Error(
+    `No se pudo subir "${file.name}" a Supabase Storage (${reason}). Ejecuta supabase_lesson_attachments.sql si el formato aún no está habilitado.`
+  );
+}
+
+/**
+ * Elimina un archivo físico del bucket 'course-media' en Supabase Storage.
+ */
+export async function deleteStorageFile(storagePath: string): Promise<void> {
+  if (!storagePath || !storagePath.trim()) return;
+  await requireSupabaseAuthUid();
+  const { error } = await supabase.storage
+    .from('course-media')
+    .remove([storagePath.trim()]);
+
+  if (error) {
+    console.warn('[hybridFileService] No se pudo eliminar objeto en Storage:', error.message);
+  }
 }
 
 /**

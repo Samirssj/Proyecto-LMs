@@ -121,6 +121,39 @@ export interface LessonImageRecord {
   archivo?: ArchivoRecord;
 }
 
+export type LessonAttachmentCategory =
+  | 'video'
+  | 'pdf'
+  | 'presentation'
+  | 'document'
+  | 'spreadsheet'
+  | 'archive'
+  | 'image'
+  | 'other';
+
+export interface LessonAttachment {
+  id: string;
+  lesson_id: string;
+  file_name: string;
+  file_url: string;
+  storage_path: string;
+  mime_type: string;
+  file_category: LessonAttachmentCategory;
+  file_size_bytes: number;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface LessonAttachmentInput {
+  file_name: string;
+  file_url: string;
+  storage_path: string;
+  mime_type: string;
+  file_category: LessonAttachmentCategory;
+  file_size_bytes: number;
+  sort_order?: number;
+}
+
 export interface LessonRecord {
   id: string;
   section_id: string;
@@ -136,7 +169,10 @@ export interface LessonRecord {
   created_at: string;
   updated_at: string;
   lesson_images?: LessonImageRecord[];
+  attachments?: LessonAttachment[];
 }
+
+export type Lesson = LessonRecord;
 
 export interface EnrollmentRecord {
   id: string;
