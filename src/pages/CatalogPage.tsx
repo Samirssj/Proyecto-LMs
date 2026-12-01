@@ -370,22 +370,19 @@ export const CatalogPage: React.FC = () => {
       <section className="relative overflow-hidden rounded-[22px] sm:rounded-[28px] glass-card p-4 sm:p-8 lg:p-10 shadow-xl border border-black/5 dark:border-white/10">
         {/* FONDO CINEMÁTICO: CURSO ALEATORIO CON IMAGEN DESTACADA Y NÍTIDA (Oculto en móviles ultra-compactos para prioridad de lectura) */}
         {activeBgCourse && (
-          <div className="hidden sm:block absolute inset-0 pointer-events-none overflow-hidden rounded-[28px] select-none -z-0">
-            {/* Imagen del curso aleatorio visible y nítida en el lateral derecho/central */}
+          <div className="hidden sm:block absolute inset-0 pointer-events-none overflow-hidden rounded-[22px] sm:rounded-[28px] select-none -z-0">
+            {/* Imagen del curso aleatorio con máscara alfa orgánica (sin costura vertical ni velo lechoso en modo claro) */}
             <div
               key={activeBgCourse.id}
-              className="absolute right-0 top-0 bottom-0 w-2/3 lg:w-7/12 overflow-hidden transition-all duration-1000 ease-in-out animate-in fade-in"
+              className="absolute right-0 top-0 bottom-0 w-3/5 lg:w-[56%] overflow-hidden transition-all duration-700 ease-in-out animate-in fade-in hero-course-media-mask"
             >
               <HybridImage
                 archivoId={activeBgCourse.thumbnail_archivo_id}
                 fallbackUrl={activeBgCourse.thumbnail_url}
                 placeholderText={activeBgCourse.title}
-                className={`w-full h-full object-cover object-center transition-all duration-1000 ${isLight ? 'opacity-40 saturate-125' : 'opacity-70 saturate-110'
-                  }`}
+                loading="eager"
+                className="w-full h-full object-cover object-center transition-all duration-700 opacity-65 md:opacity-80 lg:opacity-95"
               />
-              {/* Degradado lateral suave para asegurar total legibilidad del texto en el lado izquierdo */}
-              <div className="absolute inset-0 bg-gradient-to-r from-[var(--bg-canvas)] via-[var(--bg-canvas)]/85 to-transparent" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-canvas)] via-transparent to-[var(--bg-canvas)]/40" />
             </div>
           </div>
         )}
@@ -504,7 +501,7 @@ export const CatalogPage: React.FC = () => {
           </div>
 
           {/* Columna Derecha: Vista despejada y luminosa de la portada del curso aleatorio */}
-          <div className="hidden lg:flex lg:col-span-4 xl:col-span-4 items-end justify-end pr-2 pb-2 pointer-events-none">
+          <div className="hidden lg:flex lg:col-span-4 xl:col-span-4 self-end justify-end pr-1 pb-1 pointer-events-none">
             {activeBgCourse && (
               <Link
                 to={`/courses/${activeBgCourse.slug || activeBgCourse.id}`}
