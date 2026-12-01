@@ -14,7 +14,7 @@ import { supabase } from '../lib/supabase';
 import {
   fetchPublishedCourses,
   fetchStudentLearningState,
-  fetchStudioCourses,
+  fetchStudioCoursesSummary,
   sendCourseDirectMessage,
 } from '../services/openLmsApi';
 import type { CourseRecord, DirectMessageRecord } from '../types/database';
@@ -40,7 +40,7 @@ export const MessagesPage: React.FC = () => {
 
     Promise.all([
       fetchStudentLearningState(user.id),
-      user.is_instructor ? fetchStudioCourses(user.id) : Promise.resolve([]),
+      user.is_instructor ? fetchStudioCoursesSummary(user.id) : Promise.resolve([]),
       fetchPublishedCourses({ currentUserId: user.id }),
     ]).then(([studentState, instructorCourses, catalogList]) => {
       if (!active) return;
@@ -63,41 +63,54 @@ export const MessagesPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user?.id, user?.is_instructor]);
 
-  // Cargar mensajes y suscribirse en tiempo real a public.direct_messages (postgres_changes)
+  // Cargar mensajes paginados (últimos 50) únicamente del canal seleccionado + Realtime filtrado por curso
   useEffect(() => {
-    if (!user) return;
+    if (!user || !selectedCourseId) {
+      setMessages([]);
+      return;
+    }
 
-    const loadMessages = async () => {
+    let active = true;
+
+    const loadChannelMessages = async () => {
       const { data } = await supabase
         .from('direct_messages')
-        .select('*')
+        .select('id, course_id, sender_id, receiver_id, message_text, is_read, sent_at')
+        .eq('course_id', selectedCourseId)
         .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
-        .order('sent_at', { ascending: true });
+        .order('sent_at', { ascending: false })
+        .limit(50);
 
-      if (data) {
-        setMessages(data as DirectMessageRecord[]);
+      if (active && data) {
+        setMessages((data as DirectMessageRecord[]).reverse());
       }
     };
 
-    loadMessages();
+    loadChannelMessages();
 
     const channel = supabase
-      .channel('openlms_direct_messages_channel')
+      .channel(`openlms_dm_${selectedCourseId}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'direct_messages' },
+        {
+          event: '*',
+          schema: 'public',
+          table: 'direct_messages',
+          filter: `course_id=eq.${selectedCourseId}`,
+        },
         () => {
-          loadMessages();
+          loadChannelMessages();
         }
       )
       .subscribe();
 
     return () => {
+      active = false;
       supabase.removeChannel(channel);
     };
-  }, [user]);
+  }, [user?.id, selectedCourseId]);
 
   // Marcar mensajes recibidos en el curso seleccionado como leídos (is_read = true)
   useEffect(() => {

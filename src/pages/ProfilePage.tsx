@@ -18,6 +18,7 @@ import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { getCachedAreas } from '../services/apiCache';
 import { uploadHybridBinaryFile } from '../services/hybridFileService';
 import { fetchAreas } from '../services/openLmsApi';
 import type { AreaRecord } from '../types/database';
@@ -63,7 +64,7 @@ export const ProfilePage: React.FC = () => {
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
 
   // Tarjeta 2: Rol Docente y Áreas de Enseñanza
-  const [areas, setAreas] = useState<AreaRecord[]>([]);
+  const [areas, setAreas] = useState<AreaRecord[]>(() => getCachedAreas());
   const [selectedAreas, setSelectedAreas] = useState<string[]>([]);
   const [areaSearch, setAreaSearch] = useState('');
   const [savingAreas, setSavingAreas] = useState(false);
@@ -78,8 +79,9 @@ export const ProfilePage: React.FC = () => {
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
   useEffect(() => {
+    if (areas.length > 0) return;
     fetchAreas().then(setAreas);
-  }, []);
+  }, [areas.length]);
 
   useEffect(() => {
     if (user) {
@@ -129,9 +131,9 @@ export const ProfilePage: React.FC = () => {
       });
 
       setAvatarArchivoId(uploaded.archivoId);
-      setAvatarUrl(uploaded.blobUrl);
+      setAvatarUrl(uploaded.urlRelativa);
       setProfileSuccess(
-        `Avatar persistido atómicamente en PostgreSQL BYTEA (ID: ${uploaded.archivoId.slice(
+        `Avatar optimizado (${Math.round(uploaded.tamanoBytes / 1024)} KB) y persistido en PostgreSQL BYTEA (ID: ${uploaded.archivoId.slice(
           0,
           8
         )}...)`

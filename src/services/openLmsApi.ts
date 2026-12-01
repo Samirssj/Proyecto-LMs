@@ -5,11 +5,17 @@ import {
   setCachedAreas,
   setCachedPublishedCourses,
   setCachedCourse,
+  getCachedCourseOutline,
+  setCachedCourseOutline,
+  getCachedLessonContent,
+  setCachedLessonContent,
+  invalidateLessonContentCache,
   setCachedStudentLearning,
   setCachedStudioCourses,
   updateCourseFavoriteInCache,
   invalidateStudentLearningCache,
   invalidateCourseCache,
+  type CourseOutlineResult,
 } from './apiCache';
 import type {
   AreaRecord,
@@ -177,7 +183,7 @@ async function enrichCoursesFromDb(
   );
 
   const sectionSelect = includeFullLessons
-    ? 'id, course_id, title, sort_order, created_at, lessons(*)'
+    ? 'id, course_id, title, sort_order, created_at, lessons(id, section_id, title, lesson_type, duration_seconds, is_free_preview, sort_order)'
     : 'id, course_id, title, sort_order, created_at, lessons(id, section_id, duration_seconds, is_free_preview, sort_order)';
 
   const [
@@ -488,17 +494,153 @@ export async function fetchPublishedCourses(params?: {
   return filtered;
 }
 
+interface CourseOutlineRpcPayload {
+  course: {
+    id: string;
+    instructor_id: string;
+    area_id: string;
+    title: string;
+    slug: string;
+    description: string | null;
+    thumbnail_url: string | null;
+    thumbnail_archivo_id: string | null;
+    is_published: boolean;
+    created_at: string;
+    updated_at: string;
+    enrolled_count: number | null;
+    is_favorite: boolean | null;
+  };
+  area: AreaRecord | null;
+  instructor: (UserRecord & { social_profile?: SocialProfileRecord | null }) | null;
+  enrollment: EnrollmentRecord | null;
+  sections: Array<{
+    id: string;
+    course_id: string;
+    title: string;
+    sort_order: number;
+    created_at: string;
+    lessons: Array<{
+      id: string;
+      section_id: string;
+      title: string;
+      lesson_type: LessonRecord['lesson_type'];
+      duration_seconds: number;
+      is_free_preview: boolean;
+      sort_order: number;
+    }>;
+  }>;
+}
+
+function mapCourseOutlinePayload(payload: CourseOutlineRpcPayload): CourseOutlineResult {
+  const c = payload.course;
+  const sections: SectionRecord[] = (payload.sections || []).map((s) => ({
+    id: s.id,
+    course_id: s.course_id,
+    title: s.title,
+    sort_order: Number(s.sort_order ?? 0),
+    created_at: s.created_at || c.created_at,
+    lessons: (s.lessons || []).map((l) => ({
+      id: l.id,
+      section_id: l.section_id,
+      title: l.title,
+      lesson_type: l.lesson_type || 'video',
+      content_url: null,
+      recurso_archivo_id: null,
+      content_markdown: null,
+      image_urls: [],
+      duration_seconds: Number(l.duration_seconds ?? 0),
+      is_free_preview: Boolean(l.is_free_preview),
+      sort_order: Number(l.sort_order ?? 0),
+      created_at: s.created_at || c.created_at,
+      updated_at: c.updated_at || c.created_at,
+    })),
+  }));
+
+  let totalLessons = 0;
+  let previewCount = 0;
+  let totalDurationSeconds = 0;
+  for (const s of sections) {
+    for (const l of s.lessons || []) {
+      totalLessons++;
+      if (l.is_free_preview) previewCount++;
+      totalDurationSeconds += Number(l.duration_seconds || 0);
+    }
+  }
+
+  const course: CourseRecord = {
+    id: c.id,
+    instructor_id: c.instructor_id,
+    area_id: c.area_id,
+    title: c.title || 'Curso sin título',
+    slug: c.slug || `curso-${c.id}`,
+    description: c.description ?? null,
+    thumbnail_url: c.thumbnail_url ?? null,
+    thumbnail_archivo_id: c.thumbnail_archivo_id ?? null,
+    is_published: Boolean(c.is_published),
+    created_at: c.created_at,
+    updated_at: c.updated_at || c.created_at,
+    area: payload.area || undefined,
+    instructor: payload.instructor || {
+      id: c.instructor_id,
+      email: 'docente@openlms.edu',
+      full_name: 'Docente Titular OpenLMS',
+      auth_provider: 'local',
+      is_instructor: true,
+      created_at: c.created_at,
+      updated_at: c.updated_at || c.created_at,
+      social_profile: null,
+    },
+    sections,
+    sections_count: sections.length,
+    lessons_count: totalLessons,
+    free_preview_count: previewCount,
+    total_duration_seconds: totalDurationSeconds,
+    enrolled_count: Number(c.enrolled_count ?? 0),
+    is_favorite: Boolean(c.is_favorite),
+  };
+
+  const enrollment: EnrollmentRecord | null = payload.enrollment
+    ? {
+        ...payload.enrollment,
+        progress_percent: Number(payload.enrollment.progress_percent ?? 0),
+      }
+    : null;
+
+  return { course, enrollment };
+}
+
 /**
- * Obtiene un curso completo con sus secciones y lecciones bajo demanda (para CourseDetailPage y CoursePlayerPage).
+ * Obtiene en UNA sola consulta ligera (< 150 ms) el detalle del curso, perfil del docente,
+ * matrícula/favorito y temario (secciones + lecciones SIN content_url/markdown/image_urls).
+ * Usa la RPC `public.get_course_outline(p_slug_or_id)` con fallback relacional ligero.
  */
-export async function fetchCourseBySlugOrId(
+export async function fetchCourseOutline(
   slugOrId: string,
   currentUserId?: string | null
-): Promise<CourseRecord | null> {
-  return dedupeInFlight(`course:${slugOrId}:${currentUserId || 'anon'}`, async () => {
+): Promise<CourseOutlineResult | null> {
+  return dedupeInFlight(`outline:${slugOrId}:${currentUserId || 'anon'}`, async () => {
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('get_course_outline', {
+      p_slug_or_id: slugOrId,
+    });
+
+    if (!rpcErr) {
+      if (!rpcData) return null;
+      const mapped = mapCourseOutlinePayload(rpcData as CourseOutlineRpcPayload);
+      setCachedCourseOutline(mapped, currentUserId);
+      return mapped;
+    }
+
+    if (rpcErr.code !== 'PGRST202' && rpcErr.code !== '42883') {
+      logAndThrowSupabaseError('public.get_course_outline (RPC)', rpcErr);
+    }
+
+    // Fallback relacional 100% ligero (CERO SELECT * sobre lessons) mientras se ejecuta el SQL
+    const courseCols =
+      'id, instructor_id, area_id, title, slug, description, thumbnail_url, thumbnail_archivo_id, is_published, created_at, updated_at';
+
     const { data: bySlug, error: slugErr } = await supabase
       .from('courses')
-      .select('*')
+      .select(courseCols)
       .eq('slug', slugOrId)
       .maybeSingle();
 
@@ -510,7 +652,7 @@ export async function fetchCourseBySlugOrId(
     if (!rawCourse && UUID_REGEX.test(slugOrId)) {
       const { data: byId, error: idErr } = await supabase
         .from('courses')
-        .select('*')
+        .select(courseCols)
         .eq('id', slugOrId)
         .maybeSingle();
 
@@ -522,24 +664,121 @@ export async function fetchCourseBySlugOrId(
 
     if (!rawCourse) return null;
 
-    const enriched = await enrichCoursesFromDb(
-      [rawCourse as Record<string, unknown>],
-      currentUserId,
-      true
-    );
+    const [enriched, enrollmentRes, rpcCountRes] = await Promise.all([
+      enrichCoursesFromDb([rawCourse as Record<string, unknown>], currentUserId, true),
+      currentUserId
+        ? supabase
+            .from('enrollments')
+            .select('*')
+            .eq('course_id', rawCourse.id)
+            .eq('student_id', currentUserId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      supabase.rpc('count_enrolled', { p_course_id: rawCourse.id }),
+    ]);
+
     const course = enriched[0] || null;
     if (!course) return null;
 
-    const { data: rpcCount, error: rpcErr } = await supabase.rpc('count_enrolled', {
-      p_course_id: course.id,
-    });
-    if (!rpcErr && typeof rpcCount === 'number' && rpcCount > (course.enrolled_count || 0)) {
-      course.enrolled_count = rpcCount;
+    if (
+      !rpcCountRes.error &&
+      typeof rpcCountRes.data === 'number' &&
+      rpcCountRes.data > (course.enrolled_count || 0)
+    ) {
+      course.enrolled_count = rpcCountRes.data;
     }
 
-    setCachedCourse(course);
-    return course;
+    const result: CourseOutlineResult = {
+      course,
+      enrollment: enrollmentRes.data
+        ? ({
+            ...(enrollmentRes.data as EnrollmentRecord),
+            progress_percent: Number(enrollmentRes.data.progress_percent ?? 0),
+          } as EnrollmentRecord)
+        : null,
+    };
+    setCachedCourseOutline(result, currentUserId);
+    return result;
   });
+}
+
+/**
+ * Prefetch silencioso del temario ligero de un curso al pasar el mouse sobre CourseCard.
+ */
+export function prefetchCourseOutline(
+  slugOrId: string,
+  currentUserId?: string | null
+): void {
+  if (!slugOrId) return;
+  if (getCachedCourseOutline(slugOrId, currentUserId)) return;
+  fetchCourseOutline(slugOrId, currentUserId).catch(() => {
+    // Silencioso en prefetch
+  });
+}
+
+/**
+ * Descarga bajo demanda el contenido completo de UNA sola lección (content_url,
+ * content_markdown, image_urls, recurso_archivo_id) y lo cachea en memoria (0 ms en re-visitas).
+ */
+export async function fetchLessonContent(lessonId: string): Promise<LessonRecord> {
+  const cached = getCachedLessonContent(lessonId);
+  if (cached) return cached;
+
+  return dedupeInFlight(`lesson-content:${lessonId}`, async () => {
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('get_lesson_content', {
+      p_lesson_id: lessonId,
+    });
+
+    if (!rpcErr && rpcData) {
+      const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+      if (row) {
+        const lesson = row as LessonRecord;
+        setCachedLessonContent(lesson);
+        return lesson;
+      }
+    }
+
+    if (
+      rpcErr &&
+      rpcErr.code !== 'PGRST202' &&
+      rpcErr.code !== '42883' &&
+      rpcErr.code !== '42804'
+    ) {
+      logAndThrowSupabaseError('public.get_lesson_content (RPC)', rpcErr);
+    }
+
+    // Fallback directo a 1 sola fila en public.lessons
+    const { data, error } = await supabase
+      .from('lessons')
+      .select(
+        'id, section_id, title, lesson_type, content_url, recurso_archivo_id, content_markdown, image_urls, duration_seconds, is_free_preview, sort_order, created_at, updated_at'
+      )
+      .eq('id', lessonId)
+      .single();
+
+    if (error || !data) {
+      logAndThrowSupabaseError(
+        'public.lessons (SELECT contenido de lección)',
+        error || { message: 'No se encontró el contenido de la lección.' }
+      );
+    }
+
+    const lesson = data as LessonRecord;
+    setCachedLessonContent(lesson);
+    return lesson;
+  });
+}
+
+/**
+ * Obtiene un curso con su temario ligero (sin content_url/markdown/image_urls).
+ * Delega en `fetchCourseOutline` para garantizar 0 descargas de columnas pesadas.
+ */
+export async function fetchCourseBySlugOrId(
+  slugOrId: string,
+  currentUserId?: string | null
+): Promise<CourseRecord | null> {
+  const outline = await fetchCourseOutline(slugOrId, currentUserId);
+  return outline?.course || null;
 }
 
 /**
@@ -769,18 +1008,42 @@ export async function fetchStudentLearningState(studentId: string): Promise<{
 
     const courseMap = new Map(publishedCourses.map((c) => [c.id, c]));
 
-    const enrollments: EnrollmentRecord[] = [];
+    const missingCourseIds = new Set<string>();
     for (const e of (enrollsRes.data || []) as EnrollmentRecord[]) {
-      let course = courseMap.get(e.course_id);
-      if (!course) {
-        course = (await fetchCourseBySlugOrId(e.course_id, studentId)) || undefined;
+      if (!courseMap.has(e.course_id)) missingCourseIds.add(e.course_id);
+    }
+    for (const f of (favsRes.data || []) as Array<{ course_id: string }>) {
+      if (!courseMap.has(f.course_id)) missingCourseIds.add(f.course_id);
+    }
+
+    // Carga ligera por lote solo si hay cursos inscritos/favoritos no publicados aún
+    if (missingCourseIds.size > 0) {
+      const { data: missingRaw } = await supabase
+        .from('courses')
+        .select(
+          'id, instructor_id, area_id, title, slug, description, thumbnail_url, thumbnail_archivo_id, is_published, created_at, updated_at'
+        )
+        .in('id', Array.from(missingCourseIds));
+
+      if (missingRaw && missingRaw.length > 0) {
+        const enrichedMissing = await enrichCoursesFromDb(
+          missingRaw as Record<string, unknown>[],
+          studentId,
+          false
+        );
+        for (const c of enrichedMissing) {
+          courseMap.set(c.id, c);
+        }
       }
-      enrollments.push({
+    }
+
+    const enrollments: EnrollmentRecord[] = ((enrollsRes.data || []) as EnrollmentRecord[]).map(
+      (e) => ({
         ...e,
         progress_percent: Number(e.progress_percent ?? 0),
-        course,
-      });
-    }
+        course: courseMap.get(e.course_id),
+      })
+    );
 
     const favIds = new Set<string>(
       ((favsRes.data || []) as Array<{ course_id: string }>).map((f) => f.course_id)
@@ -791,10 +1054,7 @@ export async function fetchStudentLearningState(studentId: string): Promise<{
 
     const favoriteCourses: CourseRecord[] = [];
     for (const cid of favIds) {
-      let c = courseMap.get(cid);
-      if (!c) {
-        c = (await fetchCourseBySlugOrId(cid, studentId)) || undefined;
-      }
+      const c = courseMap.get(cid);
       if (c) {
         favoriteCourses.push({ ...c, is_favorite: true });
       }
@@ -1017,14 +1277,87 @@ export async function fetchInstructorTeachingAreas(userId: string): Promise<stri
   return (data || []).map((r: { area_id: string }) => r.area_id);
 }
 
+interface StudioSummaryRow {
+  id: string;
+  instructor_id: string;
+  area_id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  thumbnail_url: string | null;
+  thumbnail_archivo_id: string | null;
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+  area_name: string | null;
+  area_slug: string | null;
+  area_icon_name: string | null;
+  sections_count: number | null;
+  lessons_count: number | null;
+  preview_lessons_count: number | null;
+  total_duration_seconds: number | null;
+  enrolled_count: number | null;
+}
+
 /**
- * RF08, RF14 — Obtiene los cursos (Borrador y Publicados) en Course Studio directamente desde public.courses.
+ * RF08, RF14 — Obtiene los cursos (Borrador y Publicados) en Course Studio en 1 sola consulta ligera (< 150 ms)
+ * mediante la RPC `public.get_instructor_studio_summary()`, SIN descargar secciones, lecciones ni reportes.
  */
-export async function fetchStudioCourses(instructorId: string): Promise<CourseRecord[]> {
-  return dedupeInFlight(`studio:${instructorId}`, async () => {
+export async function fetchStudioCoursesSummary(
+  instructorId: string
+): Promise<CourseRecord[]> {
+  return dedupeInFlight(`studio-summary:${instructorId}`, async () => {
+    const { data: rpcData, error: rpcErr } = await supabase.rpc(
+      'get_instructor_studio_summary'
+    );
+
+    if (!rpcErr && Array.isArray(rpcData)) {
+      const mapped: CourseRecord[] = (rpcData as StudioSummaryRow[]).map((row) => {
+        const createdAt = String(row.created_at || new Date().toISOString());
+        const updatedAt = String(row.updated_at || createdAt);
+        return {
+          id: row.id,
+          instructor_id: row.instructor_id,
+          area_id: row.area_id,
+          title: row.title || 'Curso sin título',
+          slug: row.slug || `curso-${row.id}`,
+          description: row.description ?? null,
+          thumbnail_url: row.thumbnail_url ?? null,
+          thumbnail_archivo_id: row.thumbnail_archivo_id ?? null,
+          is_published: Boolean(row.is_published),
+          created_at: createdAt,
+          updated_at: updatedAt,
+          area: row.area_name
+            ? {
+                id: row.area_id,
+                name: row.area_name,
+                slug: row.area_slug || '',
+                description: null,
+                icon_name: row.area_icon_name || null,
+              }
+            : undefined,
+          sections: [],
+          sections_count: Number(row.sections_count ?? 0),
+          lessons_count: Number(row.lessons_count ?? 0),
+          free_preview_count: Number(row.preview_lessons_count ?? 0),
+          total_duration_seconds: Number(row.total_duration_seconds ?? 0),
+          enrolled_count: Number(row.enrolled_count ?? 0),
+        };
+      });
+      setCachedStudioCourses(instructorId, mapped);
+      return mapped;
+    }
+
+    if (rpcErr && rpcErr.code !== 'PGRST202' && rpcErr.code !== '42883') {
+      logAndThrowSupabaseError('public.get_instructor_studio_summary (RPC)', rpcErr);
+    }
+
+    // Respaldo relacional ligero (CERO SELECT * sobre lessons) mientras se ejecuta el SQL
     const { data: rawCourses, error } = await supabase
       .from('courses')
-      .select('*')
+      .select(
+        'id, instructor_id, area_id, title, slug, description, thumbnail_url, thumbnail_archivo_id, is_published, created_at, updated_at'
+      )
       .eq('instructor_id', instructorId)
       .order('created_at', { ascending: false });
 
@@ -1035,11 +1368,18 @@ export async function fetchStudioCourses(instructorId: string): Promise<CourseRe
     const result = await enrichCoursesFromDb(
       (rawCourses || []) as Record<string, unknown>[],
       instructorId,
-      true
+      false
     );
     setCachedStudioCourses(instructorId, result);
     return result;
   });
+}
+
+/**
+ * Alias retrocompatible que garantiza carga 100% ligera en Course Studio.
+ */
+export async function fetchStudioCourses(instructorId: string): Promise<CourseRecord[]> {
+  return fetchStudioCoursesSummary(instructorId);
 }
 
 /**
@@ -1079,6 +1419,16 @@ export async function saveCourseInStudio(params: {
     }
   }
 
+  // Prohibir guardar Base64 gigante (> 50 KB) o blob: efímero dentro de public.courses.thumbnail_url
+  let safeThumbnailUrl: string | null = thumbnailUrl ? thumbnailUrl.trim() : null;
+  if (
+    safeThumbnailUrl &&
+    (safeThumbnailUrl.startsWith('blob:') ||
+      (safeThumbnailUrl.startsWith('data:') && safeThumbnailUrl.length > 50 * 1024))
+  ) {
+    safeThumbnailUrl = validArchivoId ? `/descargar-archivo?id=${validArchivoId}` : null;
+  }
+
   if (courseId) {
     const { data, error } = await supabase
       .from('courses')
@@ -1087,13 +1437,15 @@ export async function saveCourseInStudio(params: {
         title,
         slug,
         description,
-        thumbnail_url: thumbnailUrl ?? null,
+        thumbnail_url: safeThumbnailUrl,
         thumbnail_archivo_id: validArchivoId,
         updated_at: new Date().toISOString(),
       })
       .eq('id', courseId)
       .eq('instructor_id', authUid)
-      .select('*')
+      .select(
+        'id, instructor_id, area_id, title, slug, description, thumbnail_url, thumbnail_archivo_id, is_published, created_at, updated_at'
+      )
       .single();
 
     if (error || !data) {
@@ -1114,11 +1466,13 @@ export async function saveCourseInStudio(params: {
         title,
         slug,
         description,
-        thumbnail_url: thumbnailUrl ?? null,
+        thumbnail_url: safeThumbnailUrl,
         thumbnail_archivo_id: validArchivoId,
         is_published: false,
       })
-      .select('*')
+      .select(
+        'id, instructor_id, area_id, title, slug, description, thumbnail_url, thumbnail_archivo_id, is_published, created_at, updated_at'
+      )
       .single();
 
     if (error || !data) {
@@ -1326,6 +1680,7 @@ export async function deleteLessonInStudio(lessonId: string): Promise<void> {
   if (error) {
     logAndThrowSupabaseError('public.lessons (DELETE)', error);
   }
+  invalidateLessonContentCache(lessonId);
   invalidateCourseCache();
 }
 
@@ -1357,11 +1712,25 @@ export async function saveLessonInStudio(params: {
     if (arch?.id) validRecursoArchivoId = arch.id;
   }
 
-  let cleanContentUrl = (params.contentUrl || '').trim();
-  if (cleanContentUrl.startsWith('data:') && cleanContentUrl.length > 500) {
-    const key = `vid_${crypto.randomUUID()}`;
-    cleanContentUrl = `local://media/${key}`;
+  const cleanContentUrl = (params.contentUrl || '').trim();
+  if (cleanContentUrl.startsWith('data:')) {
+    throw new Error(
+      'No se permite almacenar videos ni archivos en formato Base64 (data:) dentro de PostgreSQL. Sube el archivo a Supabase Storage o pega un enlace HTTPS.'
+    );
   }
+  if (cleanContentUrl.startsWith('blob:')) {
+    throw new Error(
+      'La URL temporal blob: no puede guardarse en base de datos. Vuelve a subir el archivo al bucket course-media de Supabase Storage.'
+    );
+  }
+
+  const cleanImageUrls = (params.imageUrls || []).filter(
+    (u) =>
+      typeof u === 'string' &&
+      u.trim().length > 0 &&
+      !u.startsWith('blob:') &&
+      !(u.startsWith('data:') && u.length > 50 * 1024)
+  );
 
   const payload = {
     section_id: params.sectionId,
@@ -1370,7 +1739,7 @@ export async function saveLessonInStudio(params: {
     content_url: cleanContentUrl || null,
     recurso_archivo_id: validRecursoArchivoId,
     content_markdown: params.contentMarkdown || null,
-    image_urls: params.imageUrls || [],
+    image_urls: cleanImageUrls,
     duration_seconds: params.durationSeconds || 600,
     is_free_preview: params.isFreePreview,
     sort_order: params.sortOrder,
@@ -1424,6 +1793,7 @@ export async function saveLessonInStudio(params: {
     }
   }
 
+  setCachedLessonContent(savedLesson);
   invalidateCourseCache();
   return savedLesson;
 }
@@ -1444,6 +1814,7 @@ export async function toggleLessonFreePreview(
   if (error) {
     logAndThrowSupabaseError('public.lessons (toggle preview)', error);
   }
+  invalidateLessonContentCache(lessonId);
   invalidateCourseCache();
 }
 

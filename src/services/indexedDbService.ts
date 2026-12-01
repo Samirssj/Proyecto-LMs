@@ -9,9 +9,15 @@ const DB_NAME = 'OpenLMS_MediaDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'media_blobs';
 
+let cachedDbPromise: Promise<IDBDatabase> | null = null;
+
 function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  if (cachedDbPromise) {
+    return cachedDbPromise;
+  }
+  cachedDbPromise = new Promise((resolve, reject) => {
     if (typeof window === 'undefined' || !window.indexedDB) {
+      cachedDbPromise = null;
       return reject(new Error('IndexedDB no está disponible en este entorno.'));
     }
     const req = window.indexedDB.open(DB_NAME, DB_VERSION);
@@ -21,9 +27,19 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_NAME);
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = () => {
+        cachedDbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      cachedDbPromise = null;
+      reject(req.error);
+    };
   });
+  return cachedDbPromise;
 }
 
 /**

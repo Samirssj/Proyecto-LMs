@@ -41,7 +41,8 @@ import {
   deleteLessonInStudio,
   deleteSectionInStudio,
   fetchAreas,
-  fetchStudioCourses,
+  fetchCourseOutline,
+  fetchStudioCoursesSummary,
   publishCourseInStudio,
   saveCourseInStudio,
   saveLessonInStudio,
@@ -106,6 +107,10 @@ export const CourseStudioPage: React.FC = () => {
   const [editingCourseId, setEditingCourseId] = useState<string | undefined>(
     undefined
   );
+  const [editingCourseOutline, setEditingCourseOutline] = useState<CourseRecord | null>(
+    null
+  );
+  const [loadingOutline, setLoadingOutline] = useState(false);
   const [courseTitle, setCourseTitle] = useState('');
   const [courseSlug, setCourseSlug] = useState('');
   const [courseAreaId, setCourseAreaId] = useState('');
@@ -175,7 +180,27 @@ export const CourseStudioPage: React.FC = () => {
     }
   }, [user, authLoading]);
 
-  const reloadStudioData = async () => {
+  const loadEditingCourseOutline = async (courseId: string) => {
+    if (!user?.id || !courseId) return;
+    setLoadingOutline(true);
+    try {
+      const outline = await fetchCourseOutline(courseId, user.id);
+      if (outline?.course) {
+        setEditingCourseOutline(outline.course);
+        setSelectedSectionId((prev) =>
+          prev && outline.course.sections?.some((s) => s.id === prev)
+            ? prev
+            : outline.course.sections?.[0]?.id || ''
+        );
+      }
+    } catch (err) {
+      console.warn('[CourseStudioPage] Error cargando temario ligero:', err);
+    } finally {
+      setLoadingOutline(false);
+    }
+  };
+
+  const reloadStudioData = async (refreshOutlineCourseId?: string) => {
     if (!user || !user.is_instructor) {
       setLoading(false);
       return;
@@ -186,12 +211,16 @@ export const CourseStudioPage: React.FC = () => {
     try {
       const [areasList, myCourses] = await Promise.all([
         fetchAreas(),
-        fetchStudioCourses(user.id),
+        fetchStudioCoursesSummary(user.id),
       ]);
       setAreas(areasList);
       setStudioCourses(myCourses);
       if (!courseAreaId && areasList.length > 0) {
         setCourseAreaId(areasList[0].id);
+      }
+      const targetOutlineId = refreshOutlineCourseId ?? editingCourseId;
+      if (targetOutlineId && activeStudioTab === 'builder') {
+        await loadEditingCourseOutline(targetOutlineId);
       }
     } finally {
       setLoading(false);
@@ -309,10 +338,19 @@ export const CourseStudioPage: React.FC = () => {
     );
   }
 
-  const activeEditingCourse = studioCourses.find((c) => c.id === editingCourseId);
+  const activeEditingCourse = useMemo(() => {
+    const base = studioCourses.find((c) => c.id === editingCourseId);
+    if (editingCourseOutline && editingCourseOutline.id === editingCourseId) {
+      return base
+        ? { ...base, sections: editingCourseOutline.sections }
+        : editingCourseOutline;
+    }
+    return base;
+  }, [studioCourses, editingCourseId, editingCourseOutline]);
 
   const handleStartCreateNewCourse = () => {
     setEditingCourseId(undefined);
+    setEditingCourseOutline(null);
     setCourseTitle('');
     setCourseSlug('');
     setCourseDescription('');
@@ -324,6 +362,7 @@ export const CourseStudioPage: React.FC = () => {
 
   const handleStartEditCourse = (course: CourseRecord) => {
     setEditingCourseId(course.id);
+    setEditingCourseOutline(null);
     setCourseTitle(course.title);
     setCourseSlug(course.slug);
     setCourseAreaId(course.area_id);
@@ -332,6 +371,7 @@ export const CourseStudioPage: React.FC = () => {
     setThumbnailArchivoId(course.thumbnail_archivo_id);
     setSelectedSectionId(course.sections?.[0]?.id || '');
     setActiveStudioTab('builder');
+    void loadEditingCourseOutline(course.id);
   };
 
   const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -345,16 +385,16 @@ export const CourseStudioPage: React.FC = () => {
         file,
         usuarioId: user.id,
         titulo: `Portada: ${courseTitle || file.name}`,
-        descripcion: 'Imagen de portada de curso persistida en BYTEA',
+        descripcion: 'Imagen de portada de curso comprimida y persistida en BYTEA',
         tipo: 'imagen',
         tipoEntidad: 'course_thumbnail',
         onProgress: setThumbProgress,
       });
       setThumbnailArchivoId(res.archivoId);
-      setThumbnailUrl(res.blobUrl);
+      setThumbnailUrl(res.urlRelativa);
       setFeedback({
         type: 'success',
-        text: 'Imagen de portada cargada exitosamente.',
+        text: `Portada optimizada (${Math.round(res.tamanoBytes / 1024)} KB) y cargada exitosamente.`,
       });
     } catch (err) {
       setFeedback({
@@ -390,7 +430,7 @@ export const CourseStudioPage: React.FC = () => {
 
       setEditingCourseId(saved.id);
       setCourseSlug(saved.slug);
-      await reloadStudioData();
+      await reloadStudioData(saved.id);
       setFeedback({
         type: 'success',
         text: editingCourseId
@@ -537,17 +577,11 @@ export const CourseStudioPage: React.FC = () => {
         onProgress: setMediaUploadProgress,
       });
 
-      // Si el contentUrl resultante es una cadena data: Base64 pesada, se limpia
-      let cleanUrl = result.contentUrl;
-      if (cleanUrl.startsWith('data:') && cleanUrl.length > 500) {
-        cleanUrl = result.blobUrl || `local://media/${result.archivoId || crypto.randomUUID()}`;
-      }
-
-      setLessonContentUrl(cleanUrl);
+      setLessonContentUrl(result.contentUrl);
       setLessonRecursoArchivoId(result.archivoId);
       setFeedback({
         type: 'success',
-        text: 'Archivo multimedia subido y verificado correctamente.',
+        text: 'Archivo multimedia subido a Supabase Storage (streaming HTTP Range) correctamente.',
       });
     } catch (err) {
       setMediaUploadError(
@@ -1215,6 +1249,12 @@ export const CourseStudioPage: React.FC = () => {
                   </form>
 
                   {/* Lista de Secciones y Lecciones existentes con Switch Preview Libre en Tiempo Real (RF09) */}
+                  {loadingOutline && !activeEditingCourse?.sections?.length && (
+                    <div className="space-y-3 pt-2 animate-pulse">
+                      <div className="h-14 rounded-2xl bg-white/[0.06]" />
+                      <div className="h-14 rounded-2xl bg-white/[0.04]" />
+                    </div>
+                  )}
                   {activeEditingCourse?.sections &&
                     activeEditingCourse.sections.length > 0 && (
                       <div className="space-y-3 pt-2">

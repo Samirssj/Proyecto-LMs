@@ -25,11 +25,13 @@ export default defineConfig({
             }
             if (
               id.includes('jspdf') ||
-              id.includes('xlsx') ||
               id.includes('html2canvas') ||
               id.includes('dompurify')
             ) {
-              return 'vendor-reports';
+              return 'vendor-pdf';
+            }
+            if (id.includes('xlsx')) {
+              return 'vendor-xlsx';
             }
           }
         },

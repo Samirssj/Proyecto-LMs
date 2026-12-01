@@ -4,6 +4,7 @@ import { BookOpen, Clock, Gift, Heart, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
   isAuthSessionRequiredError,
+  prefetchCourseOutline,
   toggleCourseFavorite,
 } from '../../services/openLmsApi';
 import type { CourseRecord } from '../../types/database';
@@ -114,6 +115,8 @@ export const CourseCard: React.FC<CourseCardProps> = ({
   return (
     <Link
       to={`/courses/${course.slug}`}
+      onMouseEnter={() => prefetchCourseOutline(course.slug, user?.id)}
+      onFocus={() => prefetchCourseOutline(course.slug, user?.id)}
       className="group block rounded-[24px] overflow-hidden glass-card glass-hover shadow-lg flex flex-col justify-between transition-all"
     >
       <div>

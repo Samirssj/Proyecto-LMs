@@ -2,11 +2,17 @@ import type {
   AreaRecord,
   CourseRecord,
   EnrollmentRecord,
+  LessonRecord,
 } from '../types/database';
 
 export interface StudentLearningCache {
   enrollments: EnrollmentRecord[];
   favoriteCourses: CourseRecord[];
+}
+
+export interface CourseOutlineResult {
+  course: CourseRecord;
+  enrollment: EnrollmentRecord | null;
 }
 
 /**
@@ -20,6 +26,8 @@ let cachedAreas: AreaRecord[] = [];
 const cachedPublishedCourses: Map<string, CourseRecord[]> = new Map();
 const cachedStudentLearning: Map<string, StudentLearningCache> = new Map();
 const cachedCoursesBySlugOrId: Map<string, CourseRecord> = new Map();
+const cachedCourseOutlines: Map<string, CourseOutlineResult> = new Map();
+const cachedLessonContent: Map<string, LessonRecord> = new Map();
 const cachedStudioCourses: Map<string, CourseRecord[]> = new Map();
 const inFlightRequests: Map<string, Promise<unknown>> = new Map();
 
@@ -82,6 +90,42 @@ export function setCachedCourse(course: CourseRecord): void {
   cachedCoursesBySlugOrId.set(course.id, course);
 }
 
+export function getCachedCourseOutline(
+  slugOrId: string,
+  userId?: string | null
+): CourseOutlineResult | null {
+  const key = `${slugOrId}::${userId || 'anon'}`;
+  return cachedCourseOutlines.get(key) || null;
+}
+
+export function setCachedCourseOutline(
+  outline: CourseOutlineResult,
+  userId?: string | null
+): void {
+  if (!outline?.course) return;
+  const uid = userId || 'anon';
+  cachedCourseOutlines.set(`${outline.course.slug}::${uid}`, outline);
+  cachedCourseOutlines.set(`${outline.course.id}::${uid}`, outline);
+  setCachedCourse(outline.course);
+}
+
+export function getCachedLessonContent(lessonId: string): LessonRecord | null {
+  return cachedLessonContent.get(lessonId) || null;
+}
+
+export function setCachedLessonContent(lesson: LessonRecord): void {
+  if (!lesson?.id) return;
+  cachedLessonContent.set(lesson.id, lesson);
+}
+
+export function invalidateLessonContentCache(lessonId?: string): void {
+  if (lessonId) {
+    cachedLessonContent.delete(lessonId);
+  } else {
+    cachedLessonContent.clear();
+  }
+}
+
 export function getCachedStudioCourses(instructorId: string): CourseRecord[] | null {
   return cachedStudioCourses.get(instructorId) || null;
 }
@@ -101,6 +145,15 @@ export function updateCourseFavoriteInCache(
     cachedCoursesBySlugOrId.set(current.slug, updated);
     cachedCoursesBySlugOrId.set(current.id, updated);
   }
+
+  cachedCourseOutlines.forEach((outline, key) => {
+    if (outline.course.id === courseId) {
+      cachedCourseOutlines.set(key, {
+        ...outline,
+        course: { ...outline.course, is_favorite: isFav },
+      });
+    }
+  });
 
   cachedPublishedCourses.forEach((list, key) => {
     cachedPublishedCourses.set(
@@ -130,6 +183,12 @@ export function updateCourseFavoriteInCache(
 
 export function invalidateStudentLearningCache(userId: string): void {
   cachedStudentLearning.delete(userId);
+  // También invalidar outlines cacheados de este usuario para reflejar cambios de matrícula
+  for (const key of Array.from(cachedCourseOutlines.keys())) {
+    if (key.endsWith(`::${userId}`)) {
+      cachedCourseOutlines.delete(key);
+    }
+  }
 }
 
 export function invalidateCourseCache(courseId?: string): void {
@@ -141,6 +200,13 @@ export function invalidateCourseCache(courseId?: string): void {
     } else {
       cachedCoursesBySlugOrId.delete(courseId);
     }
+    for (const [key, val] of Array.from(cachedCourseOutlines.entries())) {
+      if (val.course.id === courseId) {
+        cachedCourseOutlines.delete(key);
+      }
+    }
+  } else {
+    cachedCourseOutlines.clear();
   }
   cachedStudioCourses.clear();
   cachedPublishedCourses.clear();
@@ -151,6 +217,8 @@ export function invalidateAllCache(): void {
   cachedPublishedCourses.clear();
   cachedStudentLearning.clear();
   cachedCoursesBySlugOrId.clear();
+  cachedCourseOutlines.clear();
+  cachedLessonContent.clear();
   cachedStudioCourses.clear();
   inFlightRequests.clear();
 }

@@ -26,14 +26,18 @@ import {
 } from '../services/hybridFileService';
 import {
   enrollInCourseFree,
-  fetchCourseBySlugOrId,
+  fetchCourseOutline,
+  fetchLessonContent,
   fetchLessonProgressMap,
-  fetchStudentLearningState,
   saveLessonProgress,
   sendCourseDirectMessage,
   unenrollFromCourse,
 } from '../services/openLmsApi';
-import { getCachedCourse } from '../services/apiCache';
+import {
+  getCachedCourse,
+  getCachedCourseOutline,
+  getCachedLessonContent,
+} from '../services/apiCache';
 import type {
   CourseRecord,
   EnrollmentRecord,
@@ -47,10 +51,19 @@ export const CoursePlayerPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const cachedCourse = useMemo(() => getCachedCourse(courseSlug, user?.id), [courseSlug, user?.id]);
+  const cachedOutline = useMemo(
+    () => getCachedCourseOutline(courseSlug, user?.id),
+    [courseSlug, user?.id]
+  );
+  const cachedCourse = useMemo(
+    () => cachedOutline?.course || getCachedCourse(courseSlug, user?.id),
+    [cachedOutline, courseSlug, user?.id]
+  );
 
   const [course, setCourse] = useState<CourseRecord | null>(cachedCourse);
-  const [enrollment, setEnrollment] = useState<EnrollmentRecord | null>(null);
+  const [enrollment, setEnrollment] = useState<EnrollmentRecord | null>(
+    cachedOutline?.enrollment || null
+  );
   const [progressMap, setProgressMap] = useState<Record<string, LessonProgressRecord>>({});
   const [activeLesson, setActiveLesson] = useState<LessonRecord | null>(() => {
     if (!cachedCourse?.sections?.[0]?.lessons?.[0]) return null;
@@ -58,12 +71,16 @@ export const CoursePlayerPage: React.FC = () => {
     if (requestedId) {
       for (const s of cachedCourse.sections) {
         for (const l of s.lessons || []) {
-          if (l.id === requestedId) return l;
+          if (l.id === requestedId) {
+            return getCachedLessonContent(l.id) || l;
+          }
         }
       }
     }
-    return cachedCourse.sections[0].lessons[0];
+    const first = cachedCourse.sections[0].lessons[0];
+    return getCachedLessonContent(first.id) || first;
   });
+  const [loadingLessonContent, setLoadingLessonContent] = useState(false);
   const [lessonBinaryImages, setLessonBinaryImages] = useState<
     Array<{ archivoId: string; caption: string; blobUrl: string }>
   >([]);
@@ -107,10 +124,52 @@ export const CoursePlayerPage: React.FC = () => {
     return list;
   }, [course]);
 
+  // Descarga bajo demanda del contenido de la lección activa (cacheado en memoria -> 0 ms al alternar)
+  const activeLessonId = activeLesson?.id || null;
+  useEffect(() => {
+    if (!activeLessonId) return;
+    const cachedFull = getCachedLessonContent(activeLessonId);
+    if (cachedFull) {
+      setActiveLesson((prev) =>
+        prev &&
+        prev.id === cachedFull.id &&
+        prev.content_url === cachedFull.content_url &&
+        prev.content_markdown === cachedFull.content_markdown
+          ? prev
+          : cachedFull
+      );
+      setLoadingLessonContent(false);
+      return;
+    }
+
+    let isMounted = true;
+    setLoadingLessonContent(true);
+
+    fetchLessonContent(activeLessonId)
+      .then((fullLesson) => {
+        if (!isMounted) return;
+        setActiveLesson((prev) => (prev?.id === fullLesson.id ? fullLesson : prev));
+      })
+      .catch((err) => {
+        console.warn('[OpenLMS CoursePlayerPage] Error cargando contenido de lección:', err);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingLessonContent(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [activeLessonId]);
+
   // Resolver automáticamente la URL de video cada vez que cambia la lección
   useEffect(() => {
     if (!activeLesson || activeLesson.lesson_type !== 'video') {
       setResolvedVideoUrl(null);
+      return;
+    }
+    if (loadingLessonContent && !activeLesson.content_url && !activeLesson.recurso_archivo_id) {
+      setResolvingVideo(true);
       return;
     }
 
@@ -140,7 +199,13 @@ export const CoursePlayerPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [activeLesson?.id, activeLesson?.content_url, activeLesson?.recurso_archivo_id]);
+  }, [
+    activeLesson?.id,
+    activeLesson?.lesson_type,
+    activeLesson?.content_url,
+    activeLesson?.recurso_archivo_id,
+    loadingLessonContent,
+  ]);
 
   const handleUnenrollCourse = async () => {
     if (!course || !user) return;
@@ -169,9 +234,10 @@ export const CoursePlayerPage: React.FC = () => {
       setLoading(true);
     }
 
-    fetchCourseBySlugOrId(courseSlug, user?.id)
-      .then(async (courseData) => {
-        if (!active || !courseData) return;
+    fetchCourseOutline(courseSlug, user?.id)
+      .then(async (outline) => {
+        if (!active || !outline?.course) return;
+        const courseData = outline.course;
         setCourse(courseData);
 
         const flat: LessonRecord[] = [];
@@ -179,15 +245,11 @@ export const CoursePlayerPage: React.FC = () => {
           for (const l of s.lessons || []) flat.push(l);
         }
 
-        let currentEnrollment: EnrollmentRecord | null = null;
+        let currentEnrollment: EnrollmentRecord | null = outline.enrollment;
         let progMap: Record<string, LessonProgressRecord> = {};
 
         if (user) {
-          const state = await fetchStudentLearningState(user.id);
-          currentEnrollment =
-            state.enrollments.find((e) => e.course_id === courseData.id) || null;
-
-          // Si el usuario autenticado entra al aula virtual, aseguramos su matrícula gratuita (RN01)
+          // Si el usuario autenticado entra al aula virtual sin matrícula previa, aseguramos su matrícula gratuita (RN01)
           if (!currentEnrollment) {
             const enrolledRes = await enrollInCourseFree({
               courseId: courseData.id,
@@ -214,7 +276,7 @@ export const CoursePlayerPage: React.FC = () => {
           flat[0] ||
           null;
 
-        setActiveLesson(chosen);
+        setActiveLesson(chosen ? getCachedLessonContent(chosen.id) || chosen : null);
       })
       .catch((err) => {
         console.error('[OpenLMS CoursePlayerPage] Error cargando curso o matrícula:', err);
@@ -233,7 +295,7 @@ export const CoursePlayerPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [courseSlug, user]);
+  }, [courseSlug, user?.id]);
 
   // Cargar imágenes binarias BYTEA cuando cambia la lección activa
   useEffect(() => {

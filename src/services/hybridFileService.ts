@@ -10,6 +10,103 @@ const blobUrlCache = new Map<string, string>();
 const inFlightBlobRequests = new Map<string, Promise<string | null>>();
 
 /**
+ * Lectura síncrona de Blob URL ya resuelto en memoria (0 ms en re-renders / navegación SPA).
+ */
+export function getCachedBinaryBlobUrl(key?: string | null): string | null {
+  if (!key) return null;
+  return blobUrlCache.get(key) || null;
+}
+
+/**
+ * Compresión automática de imágenes en cliente usando <canvas> antes de persistir en BYTEA:
+ * - Ancho máximo: 1280px (512px para avatares)
+ * - Formato preferido: image/webp (fallback automático a image/jpeg)
+ * - Calidad inicial 0.82 con ajuste adaptativo para mantener el peso objetivo < 250 KB.
+ */
+export async function compressImageForBytea(
+  file: File,
+  options?: { maxWidth?: number; quality?: number; targetMaxBytes?: number }
+): Promise<File> {
+  if (
+    typeof window === 'undefined' ||
+    typeof document === 'undefined' ||
+    !file.type.startsWith('image/') ||
+    file.type === 'image/svg+xml' ||
+    file.type === 'image/gif'
+  ) {
+    return file;
+  }
+
+  const maxWidth = options?.maxWidth ?? 1280;
+  const initialQuality = options?.quality ?? 0.82;
+  const targetMaxBytes = options?.targetMaxBytes ?? 250 * 1024;
+
+  try {
+    const objectUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = objectUrl;
+    }).finally(() => {
+      URL.revokeObjectURL(objectUrl);
+    });
+
+    const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1;
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const canvasToBlob = (mime: string, q: number): Promise<Blob | null> =>
+      new Promise((resolve) => canvas.toBlob((b) => resolve(b), mime, q));
+
+    // Intentar WebP primero; si el navegador devuelve PNG o null, usar JPEG
+    let preferredMime = 'image/webp';
+    let bestBlob = await canvasToBlob(preferredMime, initialQuality);
+    if (!bestBlob || bestBlob.type !== 'image/webp') {
+      preferredMime = 'image/jpeg';
+      bestBlob = await canvasToBlob(preferredMime, initialQuality);
+    }
+
+    if (!bestBlob) return file;
+
+    // Reducir calidad suavemente solo si supera 250 KB
+    const fallbackQualities = [0.72, 0.62, 0.52];
+    for (const q of fallbackQualities) {
+      if (bestBlob.size <= targetMaxBytes) break;
+      const smaller = await canvasToBlob(preferredMime, q);
+      if (smaller && smaller.size < bestBlob.size) {
+        bestBlob = smaller;
+      }
+    }
+
+    // Si la compresión no redujo tamaño respecto al archivo original compacto, conservar el original
+    if (bestBlob.size >= file.size && file.size <= targetMaxBytes) {
+      return file;
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
+    const nextExt = preferredMime === 'image/webp' ? '.webp' : '.jpg';
+    return new File([bestBlob], `${baseName}${nextExt}`, {
+      type: preferredMime,
+      lastModified: Date.now(),
+    });
+  } catch (err) {
+    console.warn('[hybridFileService] Compresión de imagen omitida, usando original:', err);
+    return file;
+  }
+}
+
+/**
  * Circuit breaker en memoria para el backend Java opcional (localhost:8080).
  * Si falla o supera 800 ms, evita reintentar durante 5 minutos para no frenar el frontend.
  */
@@ -104,20 +201,32 @@ export async function uploadHybridBinaryFile(
   params: UploadHybridFileParams
 ): Promise<UploadHybridFileResult> {
   const {
-    file,
+    file: originalFile,
     usuarioId,
     titulo,
     descripcion = '',
-    tipo = file.type.startsWith('image/')
+    tipo = originalFile.type.startsWith('image/')
       ? 'imagen'
-      : file.type.startsWith('video/')
+      : originalFile.type.startsWith('video/')
       ? 'video'
       : 'presentacion',
     tipoEntidad,
     onProgress,
   } = params;
 
-  onProgress?.(15);
+  onProgress?.(10);
+
+  // Compresión automática de imágenes en cliente (<canvas> WebP/JPEG, <= 1280px, < 250 KB)
+  const file =
+    tipo === 'imagen' || originalFile.type.startsWith('image/')
+      ? await compressImageForBytea(originalFile, {
+          maxWidth: tipoEntidad === 'avatar' ? 512 : 1280,
+          quality: 0.82,
+          targetMaxBytes: 250 * 1024,
+        })
+      : originalFile;
+
+  onProgress?.(20);
 
   const ext = file.name.includes('.')
     ? file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
@@ -176,7 +285,7 @@ export async function uploadHybridBinaryFile(
     }
   }
 
-  onProgress?.(40);
+  onProgress?.(45);
   const arrayBuffer = await file.arrayBuffer();
   const uint8 = new Uint8Array(arrayBuffer);
   const byteaHex = uint8ArrayToByteaHex(uint8);
@@ -184,15 +293,7 @@ export async function uploadHybridBinaryFile(
   onProgress?.(70);
 
   let archivoId = '';
-  let localBlobUrl = '';
-
-  const toDataUrl = (f: File): Promise<string> =>
-    new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => resolve(URL.createObjectURL(f));
-      reader.readAsDataURL(f);
-    });
+  const localBlobUrl = URL.createObjectURL(file);
 
   const { data, error } = await supabase.rpc('guardar_archivo_binario_atomico', {
     p_usuario_id: usuarioId,
@@ -209,33 +310,10 @@ export async function uploadHybridBinaryFile(
   });
 
   if (error) {
-    console.warn('[hybridFileService] Fallback local seguro tras error en RPC de base de datos:', error.message);
-    localBlobUrl = URL.createObjectURL(file);
-    try {
-      const { data: newArch } = await supabase
-        .from('archivos')
-        .insert({
-          usuario_id: usuarioId,
-          titulo: titulo || file.name,
-          descripcion: descripcion,
-          tipo: tipo,
-          tipo_entidad: tipoEntidad,
-          nombre_original: file.name,
-          nombre_unico: nombreUnico,
-          url_relativa: urlRelativa,
-          en_disco_local: true,
-          mime_type: mimeType,
-          tamano_bytes: file.size,
-        })
-        .select('id')
-        .maybeSingle();
-
-      if (newArch?.id) {
-        archivoId = newArch.id;
-      }
-    } catch {
-      archivoId = '';
-    }
+    console.warn('[hybridFileService] Error en guardar_archivo_binario_atomico:', error.message);
+    throw new Error(
+      `No se pudo guardar el archivo binario en PostgreSQL: ${error.message}`
+    );
   } else {
     // Extraer el id devuelto por guardar_archivo_binario_atomico
     if (typeof data === 'string') {
@@ -256,7 +334,6 @@ export async function uploadHybridBinaryFile(
         .maybeSingle();
       if (row?.id) archivoId = row.id;
     }
-    localBlobUrl = URL.createObjectURL(file);
   }
 
   onProgress?.(100);
@@ -271,7 +348,7 @@ export async function uploadHybridBinaryFile(
   return {
     archivoId,
     nombreUnico,
-    urlRelativa: localBlobUrl,
+    urlRelativa: archivoId ? `/descargar-archivo?id=${archivoId}` : urlRelativa,
     blobUrl: localBlobUrl,
     mimeType,
     tamanoBytes: file.size,
@@ -279,8 +356,9 @@ export async function uploadHybridBinaryFile(
 }
 
 /**
- * Sube un video pesado o presentación a Supabase Storage ('course-media') con URLs prefirmadas
- * o mediante el servicio híbrido BYTEA si el bucket no existe o el archivo es compacto.
+ * Sube un video o presentación pesada EXCLUSIVAMENTE a Supabase Storage (bucket 'course-media')
+ * devolviendo una URL ligera HTTP que soporta Range Requests para streaming instantáneo.
+ * NUNCA almacena Base64 (data:) ni videos multi-MB dentro de columnas SQL de PostgreSQL.
  */
 export async function uploadCourseMediaWithSignedUrl(params: {
   file: File;
@@ -289,85 +367,69 @@ export async function uploadCourseMediaWithSignedUrl(params: {
   tipoEntidad: ArchivoEntidadEnum;
   onProgress?: (percent: number) => void;
 }): Promise<{ contentUrl: string; archivoId: string | null; blobUrl?: string }> {
-  const { file, usuarioId, courseId = 'general', tipoEntidad, onProgress } = params;
+  const { file, courseId = 'general', onProgress } = params;
   onProgress?.(10);
 
+  const safeCourseId = courseId.replace(/[^a-zA-Z0-9_-]/g, '') || 'general';
   const ext = file.name.includes('.')
     ? file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
-    : '.mp4';
-  const storagePath = `${courseId}/${crypto.randomUUID()}${ext}`;
+    : file.type.startsWith('video/')
+    ? '.mp4'
+    : '.pdf';
+  const storagePath = `${safeCourseId}/${crypto.randomUUID()}${ext}`;
+  const contentType = file.type || (ext === '.mp4' ? 'video/mp4' : 'application/octet-stream');
 
-  // 1) Intentamos primero subida directa o URL prefirmada en el bucket 'course-media'
-  try {
-    onProgress?.(25);
-    const { data: directUp, error: directErr } = await supabase.storage
+  onProgress?.(25);
+  const { data: directUp, error: directErr } = await supabase.storage
+    .from('course-media')
+    .upload(storagePath, file, {
+      cacheControl: '31536000',
+      upsert: true,
+      contentType,
+    });
+
+  if (!directErr && directUp) {
+    onProgress?.(90);
+    const { data: publicData } = supabase.storage
       .from('course-media')
-      .upload(storagePath, file, {
-        cacheControl: '3600',
-        upsert: true,
-        contentType: file.type || 'video/mp4',
+      .getPublicUrl(storagePath);
+    onProgress?.(100);
+    return {
+      contentUrl: publicData.publicUrl,
+      archivoId: null,
+    };
+  }
+
+  // Segundo intento vía URL prefirmada de Supabase Storage
+  const { data: signedUpload, error: signErr } = await supabase.storage
+    .from('course-media')
+    .createSignedUploadUrl(storagePath);
+
+  if (!signErr && signedUpload?.token) {
+    onProgress?.(55);
+    const { error: upErr } = await supabase.storage
+      .from('course-media')
+      .uploadToSignedUrl(storagePath, signedUpload.token, file, {
+        contentType,
       });
 
-    if (!directErr && directUp) {
+    if (!upErr) {
       onProgress?.(90);
-      const publicData = supabase.storage.from('course-media').getPublicUrl(storagePath);
+      const { data: publicData } = supabase.storage
+        .from('course-media')
+        .getPublicUrl(storagePath);
       onProgress?.(100);
       return {
-        contentUrl: publicData.data.publicUrl,
+        contentUrl: publicData.publicUrl,
         archivoId: null,
       };
     }
-
-    const { data: signedUpload, error: signErr } = await supabase.storage
-      .from('course-media')
-      .createSignedUploadUrl(storagePath);
-
-    if (!signErr && signedUpload?.token) {
-      onProgress?.(45);
-      const { error: upErr } = await supabase.storage
-        .from('course-media')
-        .uploadToSignedUrl(storagePath, signedUpload.token, file);
-
-      if (!upErr) {
-        onProgress?.(85);
-        const { data: signedRead } = await supabase.storage
-          .from('course-media')
-          .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
-
-        const publicData = supabase.storage.from('course-media').getPublicUrl(storagePath);
-        onProgress?.(100);
-        return {
-          contentUrl: signedRead?.signedUrl || publicData.data.publicUrl,
-          archivoId: null,
-        };
-      }
-    }
-  } catch {
-    // Continúa al almacenamiento híbrido BYTEA en PostgreSQL y persistencia IndexedDB
   }
 
-  // 2) Almacenamiento híbrido BYTEA atómico + IndexedDB local
-  const result = await uploadHybridBinaryFile({
-    file,
-    usuarioId,
-    titulo: file.name,
-    descripcion: `Recurso multimedia (${tipoEntidad})`,
-    tipo: file.type.startsWith('video/') ? 'video' : 'presentacion',
-    tipoEntidad,
-    onProgress,
-  });
-
-  // Guardar copia completa del video en IndexedDB para reproducción local instantánea
-  if (result.archivoId) {
-    await storeMediaBlob(result.archivoId, file);
-  }
-  await storeMediaBlob(result.nombreUnico, file);
-
-  return {
-    contentUrl: result.blobUrl || `/descargar-archivo?id=${result.archivoId}`,
-    archivoId: result.archivoId,
-    blobUrl: result.blobUrl,
-  };
+  const storageReason = directErr?.message || signErr?.message || 'Error en Supabase Storage';
+  throw new Error(
+    `No se pudo subir el archivo multimedia al bucket 'course-media' de Supabase Storage (${storageReason}). Verifica que ejecutaste supabase_global_speed_fix.sql y que tu sesión esté activa.`
+  );
 }
 
 /**

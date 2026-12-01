@@ -1,11 +1,36 @@
 import React, { useEffect, useState } from 'react';
-import { resolveBinaryBlobUrl } from '../../services/hybridFileService';
+import {
+  getCachedBinaryBlobUrl,
+  resolveBinaryBlobUrl,
+} from '../../services/hybridFileService';
 
 interface HybridImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   archivoId?: string | null;
   nombreUnico?: string | null;
   fallbackUrl?: string | null;
   placeholderText?: string;
+}
+
+function extractArchivoKeys(
+  archivoId?: string | null,
+  nombreUnico?: string | null,
+  fallbackUrl?: string | null
+): { extractedId: string | null; extractedNombre: string | null } {
+  let extractedId = archivoId || null;
+  let extractedNombre = nombreUnico || null;
+  if (!extractedId && fallbackUrl?.includes('/descargar-archivo')) {
+    try {
+      const qIndex = fallbackUrl.indexOf('?');
+      if (qIndex !== -1) {
+        const params = new URLSearchParams(fallbackUrl.slice(qIndex + 1));
+        extractedId = params.get('id');
+        extractedNombre = params.get('nombre');
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return { extractedId, extractedNombre };
 }
 
 export const HybridImage: React.FC<HybridImageProps> = ({
@@ -18,7 +43,16 @@ export const HybridImage: React.FC<HybridImageProps> = ({
   ...rest
 }) => {
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(() => {
-    if (!archivoId && !nombreUnico && fallbackUrl && !fallbackUrl.includes('/descargar-archivo')) {
+    const { extractedId, extractedNombre } = extractArchivoKeys(
+      archivoId,
+      nombreUnico,
+      fallbackUrl
+    );
+    const cached =
+      getCachedBinaryBlobUrl(extractedId) || getCachedBinaryBlobUrl(extractedNombre);
+    if (cached) return cached;
+
+    if (!extractedId && !extractedNombre && fallbackUrl && !fallbackUrl.includes('/descargar-archivo')) {
       return fallbackUrl;
     }
     return null;
@@ -29,20 +63,17 @@ export const HybridImage: React.FC<HybridImageProps> = ({
     let active = true;
     setHasError(false);
 
-    // Extraer archivoId si fallbackUrl tiene el formato /descargar-archivo?id=...
-    let extractedId = archivoId || null;
-    let extractedNombre = nombreUnico || null;
-    if (!extractedId && fallbackUrl?.includes('/descargar-archivo')) {
-      try {
-        const qIndex = fallbackUrl.indexOf('?');
-        if (qIndex !== -1) {
-          const params = new URLSearchParams(fallbackUrl.slice(qIndex + 1));
-          extractedId = params.get('id');
-          extractedNombre = params.get('nombre');
-        }
-      } catch {
-        // ignore
-      }
+    const { extractedId, extractedNombre } = extractArchivoKeys(
+      archivoId,
+      nombreUnico,
+      fallbackUrl
+    );
+
+    const memCached =
+      getCachedBinaryBlobUrl(extractedId) || getCachedBinaryBlobUrl(extractedNombre);
+    if (memCached) {
+      setResolvedSrc(memCached);
+      return;
     }
 
     resolveBinaryBlobUrl({

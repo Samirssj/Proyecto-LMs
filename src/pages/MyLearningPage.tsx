@@ -136,29 +136,30 @@ export const MyLearningPage: React.FC = () => {
     }
   };
 
-  // Cargar vistas RP01 y RP02 cuando cambian los filtros
+  // Cargar vistas RP01 y RP02 bajo demanda (SOLO cuando el usuario abre la pestaña de Reportes / Exportar PDF)
   useEffect(() => {
-    if (!user) return;
+    if (!user || activeTab !== 'reports') return;
     fetchRp01StudentProgress({
       studentId: user.id,
       courseId: rp01CourseFilter,
       statusFilter: rp01StatusFilter,
     }).then(setRp01Rows);
-  }, [user, rp01CourseFilter, rp01StatusFilter, enrollments.length]);
+  }, [user?.id, rp01CourseFilter, rp01StatusFilter, enrollments.length, activeTab]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || activeTab !== 'reports') return;
     fetchRp02EnrolledAndFavorites({
       userId: user.id,
       areaName: rp02AreaFilter,
       statusFilter: rp02StatusFilter,
     }).then(setRp02Rows);
   }, [
-    user,
+    user?.id,
     rp02AreaFilter,
     rp02StatusFilter,
     enrollments.length,
     favoriteCourses.length,
+    activeTab,
   ]);
 
   const inProgressEnrollments = useMemo(

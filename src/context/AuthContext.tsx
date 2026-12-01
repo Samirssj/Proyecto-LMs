@@ -644,18 +644,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error(userErr.message);
     }
 
+    const rawAvatarUrl =
+      params.avatarUrl !== undefined
+        ? params.avatarUrl
+        : socialProfile?.avatar_url || null;
+    const nextAvatarArchivoId =
+      params.avatarArchivoId !== undefined
+        ? params.avatarArchivoId
+        : socialProfile?.avatar_archivo_id || null;
+    const safeAvatarUrl =
+      rawAvatarUrl &&
+      (rawAvatarUrl.startsWith('blob:') ||
+        (rawAvatarUrl.startsWith('data:') && rawAvatarUrl.length > 50 * 1024))
+        ? nextAvatarArchivoId
+          ? `/descargar-archivo?id=${nextAvatarArchivoId}`
+          : null
+        : rawAvatarUrl;
+
     const nextProfile: SocialProfileRecord = {
       user_id: authUid,
       headline: params.headline.trim() || null,
       bio: params.bio.trim() || null,
-      avatar_url:
-        params.avatarUrl !== undefined
-          ? params.avatarUrl
-          : socialProfile?.avatar_url || null,
-      avatar_archivo_id:
-        params.avatarArchivoId !== undefined
-          ? params.avatarArchivoId
-          : socialProfile?.avatar_archivo_id || null,
+      avatar_url: safeAvatarUrl,
+      avatar_archivo_id: nextAvatarArchivoId,
       website_url: params.websiteUrl.trim() || null,
       github_url: params.githubUrl.trim() || null,
       social_links: {

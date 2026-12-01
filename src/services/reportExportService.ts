@@ -1,6 +1,3 @@
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
 import { supabase } from '../lib/supabase';
 import type {
   VwRp01StudentProgress,
@@ -435,15 +432,20 @@ export async function fetchRp05AccessAuditLogs(params: {
 
 /**
  * Exportación Oficial en PDF con identidad visual de OpenLMS (#1E1F20 / #00BCFF)
+ * Carga dinámicamente jspdf y jspdf-autotable solo cuando el usuario hace clic en exportar PDF.
  */
-export function exportReportToPdf(params: {
+export async function exportReportToPdf(params: {
   reportCode: 'RP01' | 'RP02' | 'RP03' | 'RP04' | 'RP05';
   title: string;
   subtitle: string;
   headers: string[];
   rows: (string | number)[][];
   fileName: string;
-}): void {
+}): Promise<void> {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
   const { reportCode, title, subtitle, headers, rows, fileName } = params;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
 
@@ -494,13 +496,15 @@ export function exportReportToPdf(params: {
 
 /**
  * Exportación Oficial en Excel (.xlsx)
+ * Carga dinámicamente SheetJS (xlsx) únicamente al pulsar Exportar Excel.
  */
-export function exportReportToExcel(params: {
+export async function exportReportToExcel(params: {
   sheetName: string;
   headers: string[];
   rows: (string | number)[][];
   fileName: string;
-}): void {
+}): Promise<void> {
+  const XLSX = await import('xlsx');
   const { sheetName, headers, rows, fileName } = params;
   const worksheetData = [headers, ...rows];
   const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);

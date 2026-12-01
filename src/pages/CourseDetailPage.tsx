@@ -26,12 +26,19 @@ import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { getCachedCourse, getCachedStudentLearning } from '../services/apiCache';
-import { getStreamingEmbedUrl } from '../services/hybridFileService';
+import {
+  getCachedCourse,
+  getCachedCourseOutline,
+  getCachedStudentLearning,
+} from '../services/apiCache';
+import {
+  getStreamingEmbedUrl,
+  resolveLessonVideoUrl,
+} from '../services/hybridFileService';
 import {
   enrollInCourseFree,
-  fetchCourseBySlugOrId,
-  fetchStudentLearningState,
+  fetchCourseOutline,
+  fetchLessonContent,
   isAuthSessionRequiredError,
   toggleCourseFavorite,
   unenrollFromCourse,
@@ -45,17 +52,25 @@ export const CourseDetailPage: React.FC = () => {
   const isLight = theme === 'light';
   const navigate = useNavigate();
 
-  const cachedCourse = useMemo(() => getCachedCourse(slug, user?.id), [slug, user?.id]);
+  const cachedOutline = useMemo(
+    () => getCachedCourseOutline(slug, user?.id),
+    [slug, user?.id]
+  );
+  const cachedCourse = useMemo(
+    () => cachedOutline?.course || getCachedCourse(slug, user?.id),
+    [cachedOutline, slug, user?.id]
+  );
   const cachedLearning = useMemo(() => (user ? getCachedStudentLearning(user.id) : null), [user?.id]);
   const cachedEnrollment = useMemo(() => {
+    if (cachedOutline?.enrollment) return cachedOutline.enrollment;
     if (!cachedLearning || !cachedCourse) return null;
     return cachedLearning.enrollments.find((e) => e.course_id === cachedCourse.id) ?? null;
-  }, [cachedLearning, cachedCourse]);
+  }, [cachedOutline, cachedLearning, cachedCourse]);
 
   const [course, setCourse] = useState<CourseRecord | null>(cachedCourse);
   const [myEnrollment, setMyEnrollment] = useState<EnrollmentRecord | null>(cachedEnrollment);
   const [isFavorite, setIsFavorite] = useState(Boolean(cachedCourse?.is_favorite));
-  // SWR: Si el curso ya está en caché, no bloqueamos la UI con skeleton
+  // SWR: Si el curso ya está en caché (ej. prefetch en hover), no bloqueamos la UI con skeleton
   const [loading, setLoading] = useState<boolean>(!cachedCourse);
   const [enrolling, setEnrolling] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>(() => {
@@ -68,6 +83,35 @@ export const CourseDetailPage: React.FC = () => {
     return initMap;
   });
   const [previewModalLesson, setPreviewModalLesson] = useState<LessonRecord | null>(null);
+  const [loadingPreviewLesson, setLoadingPreviewLesson] = useState(false);
+  const [previewResolvedVideoUrl, setPreviewResolvedVideoUrl] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
+  const handleOpenPreviewLesson = async (lesson: LessonRecord) => {
+    setPreviewModalLesson(lesson);
+    setPreviewError(null);
+    setPreviewResolvedVideoUrl(null);
+    setLoadingPreviewLesson(true);
+    try {
+      const fullLesson = await fetchLessonContent(lesson.id);
+      setPreviewModalLesson(fullLesson);
+      if (fullLesson.lesson_type === 'video') {
+        const videoUrl = await resolveLessonVideoUrl({
+          content_url: fullLesson.content_url,
+          recurso_archivo_id: fullLesson.recurso_archivo_id,
+        });
+        setPreviewResolvedVideoUrl(videoUrl);
+      }
+    } catch (err) {
+      setPreviewError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cargar el contenido de la previsualización.'
+      );
+    } finally {
+      setLoadingPreviewLesson(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -75,11 +119,13 @@ export const CourseDetailPage: React.FC = () => {
       setLoading(true);
     }
 
-    fetchCourseBySlugOrId(slug, user?.id)
-      .then(async (courseData) => {
+    fetchCourseOutline(slug, user?.id)
+      .then((outline) => {
         if (!active) return;
+        const courseData = outline?.course || null;
         setCourse(courseData);
         setIsFavorite(Boolean(courseData?.is_favorite));
+        setMyEnrollment(outline?.enrollment || null);
 
         if (courseData?.sections) {
           const initMap: Record<string, boolean> = {};
@@ -87,12 +133,6 @@ export const CourseDetailPage: React.FC = () => {
             initMap[s.id] = true;
           });
           setExpandedSections(initMap);
-        }
-
-        if (user && courseData) {
-          const state = await fetchStudentLearningState(user.id);
-          const found = state.enrollments.find((e) => e.course_id === courseData.id);
-          if (active) setMyEnrollment(found || null);
         }
       })
       .finally(() => {
@@ -102,7 +142,7 @@ export const CourseDetailPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [slug, user]);
+  }, [slug, user?.id]);
 
   const formatDuration = (sec: number) => {
     const mins = Math.floor((sec || 0) / 60);
@@ -432,7 +472,7 @@ export const CourseDetailPage: React.FC = () => {
                                 {canPlayFree ? (
                                   <button
                                     type="button"
-                                    onClick={() => setPreviewModalLesson(lesson)}
+                                    onClick={() => handleOpenPreviewLesson(lesson)}
                                     className="touch-target px-4 py-2 rounded-full apple-btn-primary text-xs font-semibold flex items-center gap-1.5 shadow-md transition"
                                   >
                                     <Play className="w-3.5 h-3.5 fill-current" />
@@ -622,9 +662,21 @@ export const CourseDetailPage: React.FC = () => {
             </div>
 
             <div className="p-6 overflow-y-auto space-y-5 bg-[#1E1F20]">
-              {previewModalLesson.lesson_type === 'video' ? (
+              {loadingPreviewLesson ? (
+                <div className="aspect-video rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col items-center justify-center gap-3 animate-pulse">
+                  <div className="w-8 h-8 rounded-full border-2 border-[#0A84FF] border-t-transparent animate-spin" />
+                  <span className="text-xs text-[#A1A1AA]">
+                    Cargando contenido de la lección bajo demanda...
+                  </span>
+                </div>
+              ) : previewError ? (
+                <div className="p-4 rounded-2xl bg-red-500/15 border border-red-500/30 text-sm text-red-300">
+                  {previewError}
+                </div>
+              ) : previewModalLesson.lesson_type === 'video' ? (
                 (() => {
-                  const streamingEmbed = getStreamingEmbedUrl(previewModalLesson.content_url);
+                  const rawUrl = previewResolvedVideoUrl || previewModalLesson.content_url;
+                  const streamingEmbed = getStreamingEmbedUrl(rawUrl);
                   return (
                     <div className="rounded-2xl overflow-hidden border border-white/10 bg-black aspect-video relative">
                       {streamingEmbed ? (
@@ -638,11 +690,12 @@ export const CourseDetailPage: React.FC = () => {
                       ) : (
                         <video
                           src={
-                            previewModalLesson.content_url ||
+                            rawUrl ||
                             'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
                           }
                           controls
                           autoPlay
+                          preload="metadata"
                           className="w-full h-full object-contain"
                         />
                       )}
