@@ -1,5 +1,8 @@
 import { supabase } from '../lib/supabase';
 import type {
+  AdminCourseItem,
+  AdminDashboardSummary,
+  AdminUserItem,
   VwRp01StudentProgress,
   VwRp02EnrolledAndFavorites,
   VwRp03EnrolledByCourse,
@@ -544,5 +547,277 @@ export function exportReportToCsv(params: {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Auditoría Global del Panel Administrador en PDF (carga dinámica de jspdf + autotable)
+ */
+export async function exportAdminGlobalAuditPdf(params: {
+  summary: AdminDashboardSummary;
+  users: AdminUserItem[];
+  courses: AdminCourseItem[];
+  generatedBy: string;
+}): Promise<void> {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+
+  const { summary, users, courses, generatedBy } = params;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const completionRate =
+    summary.total_enrollments > 0
+      ? Math.round((summary.completed_enrollments / summary.total_enrollments) * 100)
+      : 0;
+
+  // Cabecera sobria Apple Graphite
+  doc.setFillColor(26, 26, 30);
+  doc.rect(0, 0, pageWidth, 78, 'F');
+
+  doc.setFillColor(245, 245, 247);
+  doc.roundedRect(36, 18, 96, 22, 4, 4, 'F');
+  doc.setTextColor(26, 26, 30);
+  doc.setFontSize(9.5);
+  doc.setFont('helvetica', 'bold');
+  doc.text('OpenLMS ADMIN', 46, 32.5);
+
+  doc.setTextColor(245, 245, 247);
+  doc.setFontSize(15);
+  doc.text('Auditoría Global Ejecutiva de la Plataforma', 146, 34);
+
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(180, 180, 188);
+  doc.text(
+    `Emitido por: ${generatedBy}  |  Fecha: ${new Date().toLocaleString('es-ES')}`,
+    36,
+    58
+  );
+
+  // Tabla 1: KPIs globales
+  autoTable(doc, {
+    startY: 94,
+    head: [['Indicador Global', 'Valor', 'Detalle']],
+    body: [
+      [
+        'Usuarios Registrados',
+        summary.total_users,
+        `${summary.total_admins} admin · ${summary.total_instructors} docentes · ${summary.total_students} estudiantes`,
+      ],
+      [
+        'Cursos en Plataforma',
+        summary.total_courses,
+        `${summary.published_courses} publicados · ${summary.draft_courses} borradores`,
+      ],
+      [
+        'Matrículas Totales',
+        summary.total_enrollments,
+        `${summary.completed_enrollments} completadas (${completionRate}% de finalización)`,
+      ],
+      [
+        'Contenido y Recursos',
+        summary.total_lessons,
+        `${summary.total_areas} áreas temáticas · ${summary.total_attachments} adjuntos · ${summary.total_messages} mensajes`,
+      ],
+    ],
+    styles: { fontSize: 9, cellPadding: 6 },
+    headStyles: { fillColor: [36, 36, 41], textColor: [245, 245, 247], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [245, 245, 247] },
+  });
+
+  // Tabla 2: Distribución por Área Temática
+  const afterKpisY =
+    ((doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 220) + 18;
+
+  autoTable(doc, {
+    startY: afterKpisY,
+    head: [['Área Temática', 'Slug', 'Cursos Totales', 'Publicados', 'Matrículas']],
+    body:
+      summary.areas_breakdown.length > 0
+        ? summary.areas_breakdown.map((a) => [
+            a.area_name,
+            a.area_slug,
+            a.courses_count,
+            a.published_courses_count,
+            a.enrollments_count,
+          ])
+        : [['Sin áreas temáticas registradas', '-', 0, 0, 0]],
+    styles: { fontSize: 8.5, cellPadding: 5.5 },
+    headStyles: { fillColor: [36, 36, 41], textColor: [245, 245, 247], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [245, 245, 247] },
+  });
+
+  // Página 2: Cursos
+  doc.addPage();
+  doc.setTextColor(29, 29, 31);
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`Catálogo Global de Cursos (${courses.length})`, 36, 42);
+
+  autoTable(doc, {
+    startY: 54,
+    head: [['Curso', 'Docente', 'Área', 'Estado', 'Secciones', 'Lecciones', 'Inscritos']],
+    body:
+      courses.length > 0
+        ? courses.map((c) => [
+            c.title,
+            c.instructor_name,
+            c.area_name,
+            c.is_published ? 'Publicado' : 'Borrador',
+            c.sections_count,
+            c.lessons_count,
+            c.enrolled_count,
+          ])
+        : [['Sin cursos registrados', '-', '-', '-', 0, 0, 0]],
+    styles: { fontSize: 8.5, cellPadding: 5 },
+    headStyles: { fillColor: [36, 36, 41], textColor: [245, 245, 247], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [245, 245, 247] },
+  });
+
+  // Página 3: Usuarios y Roles
+  doc.addPage();
+  doc.setTextColor(29, 29, 31);
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`Directorio de Usuarios y Roles (${users.length})`, 36, 42);
+
+  autoTable(doc, {
+    startY: 54,
+    head: [['Nombre', 'Correo', 'Proveedor', 'Roles', 'Cursos Creados', 'Matrículas']],
+    body:
+      users.length > 0
+        ? users.map((u) => {
+            const roles = [
+              u.is_admin ? 'Administrador' : null,
+              u.is_instructor ? 'Docente' : 'Estudiante',
+            ]
+              .filter(Boolean)
+              .join(' · ');
+            return [
+              u.full_name,
+              u.email,
+              u.auth_provider,
+              roles,
+              u.courses_created_count,
+              u.enrollments_count,
+            ];
+          })
+        : [['Sin usuarios registrados', '-', '-', '-', 0, 0]],
+    styles: { fontSize: 8.5, cellPadding: 5 },
+    headStyles: { fillColor: [36, 36, 41], textColor: [245, 245, 247], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [245, 245, 247] },
+  });
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  doc.save(`openlms_auditoria_global_${stamp}.pdf`);
+}
+
+/**
+ * Auditoría Global del Panel Administrador en Excel (.xlsx, carga dinámica de xlsx)
+ */
+export async function exportAdminGlobalAuditExcel(params: {
+  summary: AdminDashboardSummary;
+  users: AdminUserItem[];
+  courses: AdminCourseItem[];
+}): Promise<void> {
+  const XLSX = await import('xlsx');
+  const { summary, users, courses } = params;
+  const completionRate =
+    summary.total_enrollments > 0
+      ? Math.round((summary.completed_enrollments / summary.total_enrollments) * 100)
+      : 0;
+
+  const wb = XLSX.utils.book_new();
+
+  const kpiSheet = XLSX.utils.aoa_to_sheet([
+    ['Métrica', 'Valor'],
+    ['Usuarios Totales', summary.total_users],
+    ['Administradores', summary.total_admins],
+    ['Docentes', summary.total_instructors],
+    ['Estudiantes', summary.total_students],
+    ['Cursos Totales', summary.total_courses],
+    ['Cursos Publicados', summary.published_courses],
+    ['Cursos en Borrador', summary.draft_courses],
+    ['Matrículas Totales', summary.total_enrollments],
+    ['Matrículas Completadas', summary.completed_enrollments],
+    ['Tasa de Finalización (%)', completionRate],
+    ['Áreas Temáticas', summary.total_areas],
+    ['Lecciones Totales', summary.total_lessons],
+    ['Archivos Adjuntos', summary.total_attachments],
+    ['Mensajes Directos', summary.total_messages],
+  ]);
+  XLSX.utils.book_append_sheet(wb, kpiSheet, 'Resumen Global');
+
+  const areasSheet = XLSX.utils.aoa_to_sheet([
+    ['Área Temática', 'Slug', 'Cursos Totales', 'Cursos Publicados', 'Matrículas'],
+    ...summary.areas_breakdown.map((a) => [
+      a.area_name,
+      a.area_slug,
+      a.courses_count,
+      a.published_courses_count,
+      a.enrollments_count,
+    ]),
+  ]);
+  XLSX.utils.book_append_sheet(wb, areasSheet, 'Áreas Temáticas');
+
+  const coursesSheet = XLSX.utils.aoa_to_sheet([
+    [
+      'ID',
+      'Título',
+      'Slug',
+      'Docente',
+      'Correo Docente',
+      'Área',
+      'Estado',
+      'Secciones',
+      'Lecciones',
+      'Inscritos',
+      'Creado',
+    ],
+    ...courses.map((c) => [
+      c.id,
+      c.title,
+      c.slug,
+      c.instructor_name,
+      c.instructor_email,
+      c.area_name,
+      c.is_published ? 'Publicado' : 'Borrador',
+      c.sections_count,
+      c.lessons_count,
+      c.enrolled_count,
+      c.created_at,
+    ]),
+  ]);
+  XLSX.utils.book_append_sheet(wb, coursesSheet, 'Cursos');
+
+  const usersSheet = XLSX.utils.aoa_to_sheet([
+    [
+      'ID',
+      'Nombre',
+      'Correo',
+      'Proveedor',
+      'Administrador',
+      'Docente',
+      'Cursos Creados',
+      'Matrículas',
+      'Creado',
+    ],
+    ...users.map((u) => [
+      u.id,
+      u.full_name,
+      u.email,
+      u.auth_provider,
+      u.is_admin ? 'Sí' : 'No',
+      u.is_instructor ? 'Sí' : 'No',
+      u.courses_created_count,
+      u.enrollments_count,
+      u.created_at,
+    ]),
+  ]);
+  XLSX.utils.book_append_sheet(wb, usersSheet, 'Usuarios y Roles');
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `openlms_auditoria_global_${stamp}.xlsx`);
 }
 

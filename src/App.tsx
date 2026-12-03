@@ -9,7 +9,7 @@ import {
 } from 'react-router-dom';
 import { AlertCircle, X } from 'lucide-react';
 import { AppShell } from './components/layout/AppShell';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AnimatedIcon } from './components/common/AnimatedIcon';
 import { invalidateAllCache } from './services/apiCache';
@@ -39,6 +39,9 @@ const MyLearningPage = React.lazy(() =>
 );
 const ProfilePage = React.lazy(() =>
   import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+const AdminDashboardPage = React.lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
 
 /**
@@ -154,6 +157,17 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 }
 
+const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return <RouteLoadingSkeleton />;
+  }
+  if (!user || user.is_admin !== true) {
+    return <Navigate to="/catalog" replace />;
+  }
+  return <>{children}</>;
+};
+
 const AppRoutes: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -221,6 +235,14 @@ const AppRoutes: React.FC = () => {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/messages" element={<MessagesPage />} />
             <Route path="/studio" element={<CourseStudioPage />} />
+            <Route
+              path="/admin"
+              element={
+                <AdminRoute>
+                  <AdminDashboardPage />
+                </AdminRoute>
+              }
+            />
             <Route path="*" element={<Navigate to="/catalog" replace />} />
           </Routes>
         </Suspense>

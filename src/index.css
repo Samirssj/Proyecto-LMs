@@ -100,9 +100,9 @@ html.light {
   --status-warning: #9A6000;
   --status-warning-bg: rgba(154, 96, 0, 0.10);
   --status-warning-border: rgba(154, 96, 0, 0.30);
-  --status-error: #C92A2A;
-  --status-error-bg: rgba(201, 42, 42, 0.10);
-  --status-error-border: rgba(201, 42, 42, 0.30);
+  --status-error: #B42318;
+  --status-error-bg: rgba(180, 35, 24, 0.09);
+  --status-error-border: rgba(180, 35, 24, 0.30);
   --status-indigo: #515154;
   --ambient-orb-1: rgba(229, 229, 234, 0.55);
   --ambient-orb-2: rgba(239, 236, 230, 0.45);

@@ -15,9 +15,14 @@ import {
   updateCourseFavoriteInCache,
   invalidateStudentLearningCache,
   invalidateCourseCache,
+  invalidateAreasCache,
   type CourseOutlineResult,
 } from './apiCache';
 import type {
+  AdminAreaBreakdownItem,
+  AdminCourseItem,
+  AdminDashboardSummary,
+  AdminUserItem,
   AreaRecord,
   CourseRecord,
   DirectMessageRecord,
@@ -2370,4 +2375,290 @@ export async function sendCourseDirectMessage(params: {
   }
 
   return data as DirectMessageRecord;
+}
+
+/* ============================================================================
+ * MÓDULO DE ADMINISTRADOR GENERAL (RBAC ESTRICTO EN SUPABASE)
+ * ============================================================================ */
+
+/**
+ * Obtiene los KPIs globales y distribución por área temática vía RPC protegida
+ * `public.get_admin_dashboard_summary()`.
+ */
+export async function fetchAdminDashboardSummary(): Promise<AdminDashboardSummary> {
+  await requireSupabaseAuthUid();
+
+  const { data, error } = await supabase.rpc('get_admin_dashboard_summary');
+  if (error || !data) {
+    logAndThrowSupabaseError(
+      'RPC get_admin_dashboard_summary',
+      error || { message: 'No se pudo obtener el resumen administrativo.' }
+    );
+  }
+
+  const raw = data as Record<string, unknown>;
+  const rawBreakdown = Array.isArray(raw.areas_breakdown) ? raw.areas_breakdown : [];
+
+  const areas_breakdown: AdminAreaBreakdownItem[] = rawBreakdown.map((item) => {
+    const r = item as Record<string, unknown>;
+    return {
+      area_id: String(r.area_id || ''),
+      area_name: String(r.area_name || 'General'),
+      area_slug: String(r.area_slug || ''),
+      courses_count: Number(r.courses_count ?? 0),
+      published_courses_count: Number(r.published_courses_count ?? 0),
+      enrollments_count: Number(r.enrollments_count ?? 0),
+    };
+  });
+
+  return {
+    total_users: Number(raw.total_users ?? 0),
+    total_instructors: Number(raw.total_instructors ?? 0),
+    total_students: Number(raw.total_students ?? 0),
+    total_admins: Number(raw.total_admins ?? 0),
+    total_courses: Number(raw.total_courses ?? 0),
+    published_courses: Number(raw.published_courses ?? 0),
+    draft_courses: Number(raw.draft_courses ?? 0),
+    total_enrollments: Number(raw.total_enrollments ?? 0),
+    completed_enrollments: Number(raw.completed_enrollments ?? 0),
+    total_areas: Number(raw.total_areas ?? 0),
+    total_lessons: Number(raw.total_lessons ?? 0),
+    total_attachments: Number(raw.total_attachments ?? 0),
+    total_messages: Number(raw.total_messages ?? 0),
+    areas_breakdown,
+  };
+}
+
+/**
+ * Obtiene el listado ligero de todos los usuarios para el Panel Administrativo.
+ */
+export async function fetchAdminUsers(): Promise<AdminUserItem[]> {
+  await requireSupabaseAuthUid();
+
+  const { data, error } = await supabase.rpc('get_admin_users_list');
+  if (error) {
+    logAndThrowSupabaseError('RPC get_admin_users_list', error);
+  }
+
+  return ((data || []) as Record<string, unknown>[]).map((r) => ({
+    id: String(r.id || ''),
+    email: String(r.email || ''),
+    full_name: String(r.full_name || 'Usuario OpenLMS'),
+    auth_provider: String(r.auth_provider || 'local'),
+    is_instructor: Boolean(r.is_instructor),
+    is_admin: Boolean(r.is_admin),
+    created_at: String(r.created_at || ''),
+    updated_at: String(r.updated_at || r.created_at || ''),
+    avatar_url: r.avatar_url ? String(r.avatar_url) : null,
+    avatar_archivo_id: r.avatar_archivo_id ? String(r.avatar_archivo_id) : null,
+    courses_created_count: Number(r.courses_created_count ?? 0),
+    enrollments_count: Number(r.enrollments_count ?? 0),
+  }));
+}
+
+/**
+ * Obtiene el listado ligero de todos los cursos (publicados y borradores) para moderación.
+ */
+export async function fetchAdminCourses(): Promise<AdminCourseItem[]> {
+  await requireSupabaseAuthUid();
+
+  const { data, error } = await supabase.rpc('get_admin_courses_list');
+  if (error) {
+    logAndThrowSupabaseError('RPC get_admin_courses_list', error);
+  }
+
+  return ((data || []) as Record<string, unknown>[]).map((r) => ({
+    id: String(r.id || ''),
+    instructor_id: String(r.instructor_id || ''),
+    instructor_name: String(r.instructor_name || 'Docente OpenLMS'),
+    instructor_email: String(r.instructor_email || ''),
+    area_id: String(r.area_id || ''),
+    area_name: String(r.area_name || 'General'),
+    area_slug: String(r.area_slug || ''),
+    title: String(r.title || 'Curso sin título'),
+    slug: String(r.slug || ''),
+    thumbnail_url: r.thumbnail_url ? String(r.thumbnail_url) : null,
+    thumbnail_archivo_id: r.thumbnail_archivo_id ? String(r.thumbnail_archivo_id) : null,
+    is_published: Boolean(r.is_published),
+    sections_count: Number(r.sections_count ?? 0),
+    lessons_count: Number(r.lessons_count ?? 0),
+    enrolled_count: Number(r.enrolled_count ?? 0),
+    created_at: String(r.created_at || ''),
+    updated_at: String(r.updated_at || r.created_at || ''),
+  }));
+}
+
+/**
+ * Actualiza los roles `is_instructor` e `is_admin` de un usuario vía RPC protegida.
+ */
+export async function adminUpdateUserRoles(params: {
+  targetUserId: string;
+  isInstructor: boolean;
+  isAdmin: boolean;
+}): Promise<{ id: string; is_instructor: boolean; is_admin: boolean }> {
+  await requireSupabaseAuthUid();
+
+  const { data, error } = await supabase.rpc('admin_update_user_roles', {
+    p_target_user_id: params.targetUserId,
+    p_is_instructor: params.isInstructor,
+    p_is_admin: params.isAdmin,
+  });
+
+  if (error || !data) {
+    logAndThrowSupabaseError(
+      'RPC admin_update_user_roles',
+      error || { message: 'No se pudieron actualizar los roles del usuario.' }
+    );
+  }
+
+  const row = data as Record<string, unknown>;
+  return {
+    id: String(row.id || params.targetUserId),
+    is_instructor: Boolean(row.is_instructor),
+    is_admin: Boolean(row.is_admin),
+  };
+}
+
+/**
+ * Publica o despublica cualquier curso del catálogo por moderación administrativa.
+ */
+export async function adminToggleCoursePublish(
+  courseId: string,
+  isPublished: boolean
+): Promise<{ id: string; is_published: boolean }> {
+  await requireSupabaseAuthUid();
+
+  const { data, error } = await supabase.rpc('admin_toggle_course_publish', {
+    p_course_id: courseId,
+    p_is_published: isPublished,
+  });
+
+  if (error || !data) {
+    logAndThrowSupabaseError(
+      'RPC admin_toggle_course_publish',
+      error || { message: 'No se pudo actualizar el estado de publicación del curso.' }
+    );
+  }
+
+  invalidateCourseCache(courseId);
+
+  const row = data as Record<string, unknown>;
+  return {
+    id: String(row.id || courseId),
+    is_published: Boolean(row.is_published),
+  };
+}
+
+/**
+ * Elimina un curso como administrador y limpia también sus objetos físicos
+ * en el bucket `course-media` de Supabase Storage.
+ */
+export async function adminDeleteCourse(courseId: string): Promise<{
+  deletedCourseId: string;
+  removedStorageCount: number;
+}> {
+  await requireSupabaseAuthUid();
+
+  const { data, error } = await supabase.rpc('admin_delete_course', {
+    p_course_id: courseId,
+  });
+
+  if (error || !data) {
+    logAndThrowSupabaseError(
+      'RPC admin_delete_course',
+      error || { message: 'No se pudo eliminar el curso.' }
+    );
+  }
+
+  const payload = data as { deleted_course_id?: string; storage_paths?: unknown };
+  const storagePaths = Array.isArray(payload.storage_paths)
+    ? payload.storage_paths
+        .map((p) => String(p || '').trim())
+        .filter((p) => p.length > 0)
+    : [];
+
+  let removedStorageCount = 0;
+  if (storagePaths.length > 0) {
+    // Borrar en lotes de 50 archivos para evitar límites de URL/payload
+    for (let i = 0; i < storagePaths.length; i += 50) {
+      const batch = storagePaths.slice(i, i + 50);
+      const { error: storageErr } = await supabase.storage
+        .from('course-media')
+        .remove(batch);
+      if (storageErr) {
+        console.warn(
+          '[OpenLMS Admin Storage] No se pudieron limpiar algunos archivos en course-media:',
+          storageErr.message
+        );
+      } else {
+        removedStorageCount += batch.length;
+      }
+    }
+  }
+
+  invalidateCourseCache(courseId);
+
+  return {
+    deletedCourseId: String(payload.deleted_course_id || courseId),
+    removedStorageCount,
+  };
+}
+
+/**
+ * Crea o actualiza un área temática en `public.areas` vía RPC administrativa.
+ */
+export async function adminUpsertArea(params: {
+  id?: string | null;
+  name: string;
+  slug: string;
+  description?: string | null;
+  iconName?: string | null;
+}): Promise<AreaRecord> {
+  await requireSupabaseAuthUid();
+
+  const { data, error } = await supabase.rpc('admin_upsert_area', {
+    p_id: params.id || null,
+    p_name: params.name.trim(),
+    p_slug: params.slug.trim().toLowerCase(),
+    p_description: params.description?.trim() || null,
+    p_icon_name: params.iconName?.trim() || 'BookOpen',
+  });
+
+  if (error || !data) {
+    logAndThrowSupabaseError(
+      'RPC admin_upsert_area',
+      error || { message: 'No se pudo guardar el área temática.' }
+    );
+  }
+
+  invalidateAreasCache();
+  invalidateCourseCache();
+
+  const row = data as Record<string, unknown>;
+  return {
+    id: String(row.id || ''),
+    name: String(row.name || params.name),
+    slug: String(row.slug || params.slug),
+    description: row.description ? String(row.description) : null,
+    icon_name: row.icon_name ? String(row.icon_name) : null,
+    created_at: row.created_at ? String(row.created_at) : undefined,
+  };
+}
+
+/**
+ * Elimina un área temática sin cursos asociados vía RPC administrativa.
+ */
+export async function adminDeleteArea(areaId: string): Promise<void> {
+  await requireSupabaseAuthUid();
+
+  const { error } = await supabase.rpc('admin_delete_area', {
+    p_area_id: areaId,
+  });
+
+  if (error) {
+    logAndThrowSupabaseError('RPC admin_delete_area', error);
+  }
+
+  invalidateAreasCache();
+  invalidateCourseCache();
 }

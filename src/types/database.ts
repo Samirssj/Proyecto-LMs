@@ -16,6 +16,7 @@ export interface UserRecord {
   full_name: string;
   auth_provider: AuthProviderType;
   is_instructor: boolean;
+  is_admin: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -94,7 +95,9 @@ export interface CourseRecord {
   updated_at: string;
   // Enriched joined fields
   area?: AreaRecord;
-  instructor?: UserRecord & { social_profile?: SocialProfileRecord | null };
+  instructor?: (Omit<UserRecord, 'is_admin'> & { is_admin?: boolean }) & {
+    social_profile?: SocialProfileRecord | null;
+  };
   enrolled_count?: number;
   free_preview_count?: number;
   lessons_count?: number;
@@ -315,5 +318,67 @@ export interface VwRp05AccessAuditLogs {
   http_status: number;
   reason: string;
   occurred_at: string;
+}
+
+/* Módulo de Administrador General (RBAC PostgreSQL) */
+export interface AdminAreaBreakdownItem {
+  area_id: string;
+  area_name: string;
+  area_slug: string;
+  courses_count: number;
+  published_courses_count: number;
+  enrollments_count: number;
+}
+
+export interface AdminDashboardSummary {
+  total_users: number;
+  total_instructors: number;
+  total_students: number;
+  total_admins: number;
+  total_courses: number;
+  published_courses: number;
+  draft_courses: number;
+  total_enrollments: number;
+  completed_enrollments: number;
+  total_areas: number;
+  total_lessons: number;
+  total_attachments: number;
+  total_messages: number;
+  areas_breakdown: AdminAreaBreakdownItem[];
+}
+
+export interface AdminUserItem {
+  id: string;
+  email: string;
+  full_name: string;
+  auth_provider: AuthProviderType | string;
+  is_instructor: boolean;
+  is_admin: boolean;
+  created_at: string;
+  updated_at: string;
+  avatar_url: string | null;
+  avatar_archivo_id: string | null;
+  courses_created_count: number;
+  enrollments_count: number;
+}
+
+export interface AdminCourseItem {
+  id: string;
+  instructor_id: string;
+  instructor_name: string;
+  instructor_email: string;
+  area_id: string;
+  area_name: string;
+  area_slug: string;
+  title: string;
+  slug: string;
+  thumbnail_url: string | null;
+  thumbnail_archivo_id: string | null;
+  is_published: boolean;
+  sections_count: number;
+  lessons_count: number;
+  enrolled_count: number;
+  created_at: string;
+  updated_at: string;
 }
 

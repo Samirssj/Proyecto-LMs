@@ -98,8 +98,13 @@ function readVerifiedCachedAuth(): {
     if (!cached) return null;
     const parsed = JSON.parse(cached);
     if (parsed?.user?.id && parsed.user.id === tokenUid) {
+      const normalizedUser: UserRecord = {
+        ...(parsed.user as UserRecord),
+        is_instructor: Boolean(parsed.user.is_instructor),
+        is_admin: Boolean(parsed.user.is_admin),
+      };
       return {
-        user: parsed.user as UserRecord,
+        user: normalizedUser,
         socialProfile: (parsed.socialProfile as SocialProfileRecord) || null,
         teachingAreaIds: Array.isArray(parsed.teachingAreaIds) ? parsed.teachingAreaIds : [],
       };
@@ -186,7 +191,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         let userRecord: UserRecord;
         if (existingUser) {
-          userRecord = { ...(existingUser as UserRecord), id: authUser.id };
+          userRecord = {
+            ...(existingUser as UserRecord),
+            id: authUser.id,
+            is_instructor: Boolean(existingUser.is_instructor),
+            is_admin: Boolean(existingUser.is_admin),
+          };
         } else {
           // Verificar si ya existe otro registro con el mismo email pero distinto UUID (desfase histórico)
           const { data: emailMatch } = await supabase
@@ -212,6 +222,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             full_name: fullName,
             auth_provider: authProvider,
             is_instructor: false,
+            is_admin: false,
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           };
@@ -228,7 +239,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             );
           }
           userRecord = inserted
-            ? { ...(inserted as UserRecord), id: authUser.id }
+            ? {
+                ...(inserted as UserRecord),
+                id: authUser.id,
+                is_instructor: Boolean(inserted.is_instructor),
+                is_admin: Boolean(inserted.is_admin),
+              }
             : newRow;
         }
 
@@ -281,6 +297,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           prev.id === userRecord.id &&
           prev.full_name === userRecord.full_name &&
           prev.is_instructor === userRecord.is_instructor &&
+          prev.is_admin === userRecord.is_admin &&
           prev.updated_at === userRecord.updated_at
             ? prev
             : userRecord
@@ -595,6 +612,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       full_name: 'Docente OpenLMS',
       auth_provider: 'local',
       is_instructor: true,
+      is_admin: false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };

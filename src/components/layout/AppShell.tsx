@@ -14,6 +14,7 @@ import {
   Moon,
   Search,
   Share,
+  ShieldCheck,
   Sun,
   User,
   WifiOff,
@@ -268,6 +269,22 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 <span>Enseñar</span>
               </button>
             )}
+
+            {user?.is_admin === true && (
+              <NavLink
+                to="/admin"
+                className={({ isActive }) =>
+                  `px-3.5 py-1.5 rounded-full whitespace-nowrap inline-flex items-center gap-1.5 transition-all duration-200 ${
+                    isActive
+                      ? 'glass-nav-active'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                  }`
+                }
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Admin</span>
+              </NavLink>
+            )}
           </nav>
 
           {/* 3. Derecha: Utilidades Compactas (Spotlight Search + Theme Toggle + Perfil) */}
@@ -397,13 +414,32 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       <p className="text-[11px] text-[var(--text-secondary)] truncate">
                         {user.email}
                       </p>
-                      <span className="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[var(--text-secondary)]">
-                        {user.is_instructor ? 'Docente Verificado' : 'Estudiante'}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                        {user.is_admin === true && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-surface-2)] text-[var(--text-primary)] border border-[var(--border-subtle)]">
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>Administrador</span>
+                          </span>
+                        )}
+                        <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[var(--text-secondary)]">
+                          {user.is_instructor ? 'Docente Verificado' : 'Estudiante'}
+                        </span>
+                      </div>
                     </div>
 
                     {/* Enlaces y Acciones */}
                     <div className="py-1 space-y-0.5 text-xs">
+                      {user.is_admin === true && (
+                        <Link
+                          to="/admin"
+                          onClick={() => setProfileMenuOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition font-medium"
+                        >
+                          <ShieldCheck className="w-4 h-4 text-[var(--text-secondary)]" />
+                          <span>Admin</span>
+                        </Link>
+                      )}
+
                       <Link
                         to="/profile"
                         onClick={() => setProfileMenuOpen(false)}
@@ -662,6 +698,23 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 </button>
               )}
 
+              {user?.is_admin === true && (
+                <NavLink
+                  to="/admin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition ${
+                      isActive
+                        ? 'glass-nav-active'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                    }`
+                  }
+                >
+                  <ShieldCheck className="w-5 h-5 shrink-0" />
+                  <span>Admin</span>
+                </NavLink>
+              )}
+
               {user && (
                 <NavLink
                   to="/profile"
@@ -742,7 +795,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         aria-label="Navegación principal móvil"
         className="fixed bottom-0 inset-x-0 z-40 md:hidden pointer-events-none px-2.5 sm:px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
-        <div className="pointer-events-auto max-w-md mx-auto rounded-2xl glass-thick border border-black/10 dark:border-white/15 shadow-2xl px-1 py-1 grid grid-cols-4 gap-0.5">
+        <div
+          className={`pointer-events-auto max-w-md mx-auto rounded-2xl glass-thick border border-black/10 dark:border-white/15 shadow-2xl px-1 py-1 grid ${
+            user?.is_admin === true ? 'grid-cols-5' : 'grid-cols-4'
+          } gap-0.5`}
+        >
           <NavLink
             to="/catalog"
             className={({ isActive }) =>
@@ -814,6 +871,22 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <span className="text-[10px] font-medium truncate max-w-full">
                 {user ? 'Perfil' : 'Acceder'}
               </span>
+            </NavLink>
+          )}
+
+          {user?.is_admin === true && (
+            <NavLink
+              to="/admin"
+              className={({ isActive }) =>
+                `min-h-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all min-w-0 ${
+                  isActive
+                    ? 'glass-nav-active'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`
+              }
+            >
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span className="text-[10px] font-medium truncate max-w-full">Admin</span>
             </NavLink>
           )}
         </div>

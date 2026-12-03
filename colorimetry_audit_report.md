@@ -1,7 +1,7 @@
 # Reporte de Auditoría Colorimétrica Objetiva — OpenLMS
 
-- **Fecha de medición:** 2026-12-01T20:41:00.949Z
-- **Archivos escaneados:** 29 (`src/**/*.{css,tsx,ts}`)
+- **Fecha de medición:** 2026-12-03T09:12:05.149Z
+- **Archivos escaneados:** 30 (`src/**/*.{css,tsx,ts}`)
 - **Rutas auditadas en Chrome Headless (Dark + Light):** 7 (`/catalog`, `/courses/aprende-a-detectar-y-defenderte-del-phishing-hacking-etico`, `/auth`, `/my-learning`, `/messages`, `/profile`, `/studio`)
 
 ## Tabla Comparativa Final (Antes vs. Después)
@@ -10,18 +10,18 @@
 | --- | ---: | ---: | ---: |
 | Colores hex únicos hardcodeados fuera de tokens | 43 | **0** | -43 |
 | Ocurrencias de colores hardcodeados en UI | 431 | **0** | -431 |
-| Referencias a tokens CSS (`var(--*)`) | 449 | **741** | +292 |
+| Referencias a tokens CSS (`var(--*)`) | 449 | **827** | +378 |
 | Índice de Adherencia a Tokens (%) | 51% | **100%** | +49.0 pp |
 | Marcadores de IA detectados (`cyan/sky/purple/neón`) | 4 | **0** | -4 |
 | Sombras con tintes artificiales (*glows*) | 0 | **0** | 0 |
 | Fallos WCAG 2.1 AA en **Modo Oscuro** | 31 | **0** | -31 |
 | Fallos WCAG 2.1 AA en **Modo Claro** | 88 | **0** | -88 |
 | Total Fallos WCAG 2.1 AA (Dark + Light) | 119 | **0** | -119 |
-| Máx. tonos saturados ($S > 70\%$) por pantalla (Dark / Light) | 1 / 1 | **1 / 0** | — |
+| Máx. tonos saturados ($S > 70\%$) por pantalla (Dark / Light) | 1 / 1 | **1 / 1** | — |
 
 ## 1. Auditoría Estática de Código (`src/**/*.{css,tsx,ts}`)
 
-- **Índice de Adherencia a Tokens:** **100%** (741 referencias `var(--*)` vs. 0 colores hardcodeados en componentes/páginas).
+- **Índice de Adherencia a Tokens:** **100%** (827 referencias `var(--*)` vs. 0 colores hardcodeados en componentes/páginas).
 - **Colores hex únicos fuera de `src/index.css`:** **0**
 - **Clases utilitarias de color Tailwind distintas:** 114
 - **Sombras con tinte (*glows*):** 0
@@ -53,6 +53,6 @@ _0 fallos de contraste WCAG 2.1 AA en Modo Oscuro._
 | `/my-learning` | 10 | 0 | 38.1% / 61.9% / 0% | 0 |
 | `/messages` | 10 | 0 | 38.6% / 61.4% / 0% | 0 |
 | `/profile` | 9 | 0 | 38.8% / 61.2% / 0% | 0 |
-| `/studio` | 12 | 0 | 35% / 65% / 0% | 0 |
+| `/studio` | 12 | 0 | 35% / 65% / 0% | 1 |
 
 _0 fallos de contraste WCAG 2.1 AA en Modo Claro._

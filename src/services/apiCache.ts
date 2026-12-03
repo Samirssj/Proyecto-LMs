@@ -55,6 +55,10 @@ export function setCachedAreas(areas: AreaRecord[]): void {
   cachedAreas = areas;
 }
 
+export function invalidateAreasCache(): void {
+  cachedAreas = [];
+}
+
 export function getCachedPublishedCourses(userId?: string | null): CourseRecord[] {
   const key = userId || 'anon';
   return cachedPublishedCourses.get(key) || [];
