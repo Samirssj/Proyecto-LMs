@@ -4,9 +4,11 @@ const SUPABASE_URL =
   import.meta.env.VITE_SUPABASE_URL || 'https://fwcusczcthoyhvdhaypu.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY =
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
   'sb_publishable_xJmJI_Ln2r30wx6_2wbmXw_bmsus9W7';
 export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
+  (import.meta.env.VITE_API_BASE_URL || '').trim() ||
+  (import.meta.env.PROD ? '' : 'http://localhost:8080/api/v1');
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {

@@ -9,6 +9,7 @@ import {
 } from 'react-router-dom';
 import { AlertCircle, X } from 'lucide-react';
 import { AppShell } from './components/layout/AppShell';
+import { SuspendedAccountScreen } from './components/auth/SuspendedAccountScreen';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AnimatedIcon } from './components/common/AnimatedIcon';
@@ -169,6 +170,7 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 };
 
 const AppRoutes: React.FC = () => {
+  const { user, isSuspended } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const isAuthRoute = location.pathname.startsWith('/auth');
@@ -181,6 +183,10 @@ const AppRoutes: React.FC = () => {
       setOauthErrorBanner(oauthErr.message);
     }
   }, [isAuthRoute, location.search, location.hash]);
+
+  if (user && isSuspended) {
+    return <SuspendedAccountScreen />;
+  }
 
   if (isAuthRoute) {
     return (

@@ -29,9 +29,9 @@
   --status-warning: #E59400;
   --status-warning-bg: rgba(229, 148, 0, 0.14);
   --status-warning-border: rgba(229, 148, 0, 0.35);
-  --status-error: #FF453A;
-  --status-error-bg: rgba(255, 69, 58, 0.14);
-  --status-error-border: rgba(255, 69, 58, 0.35);
+  --status-error: #FF6961;
+  --status-error-bg: rgba(255, 105, 97, 0.14);
+  --status-error-border: rgba(255, 105, 97, 0.35);
   --status-indigo: #B4B4BC;
   --ambient-orb-1: rgba(154, 154, 160, 0.07);
   --ambient-orb-2: rgba(191, 168, 143, 0.06);
@@ -65,9 +65,9 @@ html.dark {
   --status-warning: #E59400;
   --status-warning-bg: rgba(229, 148, 0, 0.14);
   --status-warning-border: rgba(229, 148, 0, 0.35);
-  --status-error: #FF453A;
-  --status-error-bg: rgba(255, 69, 58, 0.14);
-  --status-error-border: rgba(255, 69, 58, 0.35);
+  --status-error: #FF6961;
+  --status-error-bg: rgba(255, 105, 97, 0.14);
+  --status-error-border: rgba(255, 105, 97, 0.35);
   --status-indigo: #B4B4BC;
   --ambient-orb-1: rgba(154, 154, 160, 0.07);
   --ambient-orb-2: rgba(191, 168, 143, 0.06);
@@ -97,9 +97,9 @@ html.light {
   --status-success: #1D7A34;
   --status-success-bg: rgba(29, 122, 52, 0.10);
   --status-success-border: rgba(29, 122, 52, 0.30);
-  --status-warning: #9A6000;
-  --status-warning-bg: rgba(154, 96, 0, 0.10);
-  --status-warning-border: rgba(154, 96, 0, 0.30);
+  --status-warning: #8A5300;
+  --status-warning-bg: rgba(138, 83, 0, 0.09);
+  --status-warning-border: rgba(138, 83, 0, 0.30);
   --status-error: #B42318;
   --status-error-bg: rgba(180, 35, 24, 0.09);
   --status-error-border: rgba(180, 35, 24, 0.30);

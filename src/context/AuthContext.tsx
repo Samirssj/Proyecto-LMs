@@ -20,6 +20,9 @@ interface AuthContextValue {
   teachingAreaIds: string[];
   activeMode: ActiveRoleMode;
   loading: boolean;
+  isSuspended: boolean;
+  suspendedUntil: string | null;
+  suspensionReason: string | null;
   isTeachingModalOpen: boolean;
   openTeachingModal: () => void;
   closeTeachingModal: () => void;
@@ -98,10 +101,18 @@ function readVerifiedCachedAuth(): {
     if (!cached) return null;
     const parsed = JSON.parse(cached);
     if (parsed?.user?.id && parsed.user.id === tokenUid) {
+      const suspendedUntil = parsed.user.suspended_until ? String(parsed.user.suspended_until) : null;
+      const isSuspendedNow = Boolean(
+        suspendedUntil && new Date(suspendedUntil).getTime() > Date.now()
+      );
       const normalizedUser: UserRecord = {
         ...(parsed.user as UserRecord),
         is_instructor: Boolean(parsed.user.is_instructor),
         is_admin: Boolean(parsed.user.is_admin),
+        suspended_until: suspendedUntil,
+        suspension_reason: parsed.user.suspension_reason ? String(parsed.user.suspension_reason) : null,
+        suspended_at: parsed.user.suspended_at ? String(parsed.user.suspended_at) : null,
+        is_suspended: isSuspendedNow,
       };
       return {
         user: normalizedUser,
@@ -191,11 +202,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         let userRecord: UserRecord;
         if (existingUser) {
+          const rawExisting = existingUser as Record<string, unknown>;
+          const suspendedUntil = rawExisting.suspended_until
+            ? String(rawExisting.suspended_until)
+            : null;
+          const suspensionReason = rawExisting.suspension_reason
+            ? String(rawExisting.suspension_reason)
+            : null;
+          const suspendedAt = rawExisting.suspended_at
+            ? String(rawExisting.suspended_at)
+            : null;
+          const isSuspendedNow = Boolean(
+            suspendedUntil && new Date(suspendedUntil).getTime() > Date.now()
+          );
           userRecord = {
             ...(existingUser as UserRecord),
             id: authUser.id,
             is_instructor: Boolean(existingUser.is_instructor),
             is_admin: Boolean(existingUser.is_admin),
+            suspended_until: suspendedUntil,
+            suspension_reason: suspensionReason,
+            suspended_at: suspendedAt,
+            is_suspended: isSuspendedNow,
           };
         } else {
           // Verificar si ya existe otro registro con el mismo email pero distinto UUID (desfase histórico)
@@ -298,6 +326,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           prev.full_name === userRecord.full_name &&
           prev.is_instructor === userRecord.is_instructor &&
           prev.is_admin === userRecord.is_admin &&
+          prev.suspended_until === userRecord.suspended_until &&
+          prev.suspension_reason === userRecord.suspension_reason &&
           prev.updated_at === userRecord.updated_at
             ? prev
             : userRecord
@@ -480,6 +510,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           'https://fwcusczcthoyhvdhaypu.supabase.co';
         const apikey =
           import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+          import.meta.env.VITE_SUPABASE_ANON_KEY ||
           'sb_publishable_xJmJI_Ln2r30wx6_2wbmXw_bmsus9W7';
         const res = await fetch(`${supabaseUrl}/auth/v1/settings`, {
           headers: { apikey },
@@ -727,6 +758,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     clearLocalAuthState();
   };
 
+  const suspendedUntil = user?.suspended_until || null;
+  const suspensionReason = user?.suspension_reason || null;
+  const isSuspended = Boolean(
+    suspendedUntil && new Date(suspendedUntil).getTime() > Date.now()
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -735,6 +772,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         teachingAreaIds,
         activeMode,
         loading,
+        isSuspended,
+        suspendedUntil,
+        suspensionReason,
         isTeachingModalOpen,
         openTeachingModal: () => setIsTeachingModalOpen(true),
         closeTeachingModal: () => setIsTeachingModalOpen(false),

@@ -120,6 +120,7 @@ const JAVA_CIRCUIT_COOLDOWN_MS = 5 * 60 * 1000;
 let javaBackendDownUntil = 0;
 
 function isJavaBackendAvailable(): boolean {
+  if (!API_BASE_URL) return false;
   return Date.now() >= javaBackendDownUntil;
 }
 

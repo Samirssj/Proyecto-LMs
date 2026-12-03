@@ -2416,6 +2416,7 @@ export async function fetchAdminDashboardSummary(): Promise<AdminDashboardSummar
     total_instructors: Number(raw.total_instructors ?? 0),
     total_students: Number(raw.total_students ?? 0),
     total_admins: Number(raw.total_admins ?? 0),
+    suspended_users: Number(raw.suspended_users ?? 0),
     total_courses: Number(raw.total_courses ?? 0),
     published_courses: Number(raw.published_courses ?? 0),
     draft_courses: Number(raw.draft_courses ?? 0),
@@ -2440,20 +2441,31 @@ export async function fetchAdminUsers(): Promise<AdminUserItem[]> {
     logAndThrowSupabaseError('RPC get_admin_users_list', error);
   }
 
-  return ((data || []) as Record<string, unknown>[]).map((r) => ({
-    id: String(r.id || ''),
-    email: String(r.email || ''),
-    full_name: String(r.full_name || 'Usuario OpenLMS'),
-    auth_provider: String(r.auth_provider || 'local'),
-    is_instructor: Boolean(r.is_instructor),
-    is_admin: Boolean(r.is_admin),
-    created_at: String(r.created_at || ''),
-    updated_at: String(r.updated_at || r.created_at || ''),
-    avatar_url: r.avatar_url ? String(r.avatar_url) : null,
-    avatar_archivo_id: r.avatar_archivo_id ? String(r.avatar_archivo_id) : null,
-    courses_created_count: Number(r.courses_created_count ?? 0),
-    enrollments_count: Number(r.enrollments_count ?? 0),
-  }));
+  return ((data || []) as Record<string, unknown>[]).map((r) => {
+    const suspendedUntil = r.suspended_until ? String(r.suspended_until) : null;
+    const isSuspended =
+      r.is_suspended !== undefined
+        ? Boolean(r.is_suspended)
+        : Boolean(suspendedUntil && new Date(suspendedUntil).getTime() > Date.now());
+    return {
+      id: String(r.id || ''),
+      email: String(r.email || ''),
+      full_name: String(r.full_name || 'Usuario OpenLMS'),
+      auth_provider: String(r.auth_provider || 'local'),
+      is_instructor: Boolean(r.is_instructor),
+      is_admin: Boolean(r.is_admin),
+      created_at: String(r.created_at || ''),
+      updated_at: String(r.updated_at || r.created_at || ''),
+      avatar_url: r.avatar_url ? String(r.avatar_url) : null,
+      avatar_archivo_id: r.avatar_archivo_id ? String(r.avatar_archivo_id) : null,
+      courses_created_count: Number(r.courses_created_count ?? 0),
+      enrollments_count: Number(r.enrollments_count ?? 0),
+      suspended_until: suspendedUntil,
+      suspension_reason: r.suspension_reason ? String(r.suspension_reason) : null,
+      suspended_at: r.suspended_at ? String(r.suspended_at) : null,
+      is_suspended: isSuspended,
+    };
+  });
 }
 
 /**
@@ -2661,4 +2673,118 @@ export async function adminDeleteArea(areaId: string): Promise<void> {
 
   invalidateAreasCache();
   invalidateCourseCache();
+}
+
+/**
+ * Suspende temporalmente a un usuario (estudiante o docente) con motivo y fecha exacta.
+ */
+export async function adminSuspendUser(
+  targetUserId: string,
+  suspendedUntilIso: string,
+  reason: string
+): Promise<{
+  id: string;
+  suspended_until: string;
+  suspension_reason: string;
+}> {
+  await requireSupabaseAuthUid();
+
+  const { data, error } = await supabase.rpc('admin_suspend_user', {
+    p_target_user_id: targetUserId,
+    p_suspended_until: suspendedUntilIso,
+    p_reason: reason.trim(),
+  });
+
+  if (error || !data) {
+    logAndThrowSupabaseError(
+      'RPC admin_suspend_user',
+      error || { message: 'No se pudo suspender la cuenta del usuario.' }
+    );
+  }
+
+  const row = data as Record<string, unknown>;
+  return {
+    id: String(row.id || targetUserId),
+    suspended_until: String(row.suspended_until || suspendedUntilIso),
+    suspension_reason: String(row.suspension_reason || reason.trim()),
+  };
+}
+
+/**
+ * Levanta anticipadamente la suspensión temporal de un usuario.
+ */
+export async function adminUnsuspendUser(targetUserId: string): Promise<void> {
+  await requireSupabaseAuthUid();
+
+  const { error } = await supabase.rpc('admin_unsuspend_user', {
+    p_target_user_id: targetUserId,
+  });
+
+  if (error) {
+    logAndThrowSupabaseError('RPC admin_unsuspend_user', error);
+  }
+}
+
+/**
+ * Elimina permanentemente la cuenta de un usuario (estudiante o docente),
+ * limpia los objetos físicos de sus cursos en `course-media` e invalida cachés.
+ */
+export async function adminDeleteUser(targetUserId: string): Promise<{
+  deletedUserId: string;
+  deletedEmail: string;
+  deletedCoursesCount: number;
+  removedStorageCount: number;
+}> {
+  await requireSupabaseAuthUid();
+
+  const { data, error } = await supabase.rpc('admin_delete_user', {
+    p_target_user_id: targetUserId,
+  });
+
+  if (error || !data) {
+    logAndThrowSupabaseError(
+      'RPC admin_delete_user',
+      error || { message: 'No se pudo eliminar la cuenta del usuario.' }
+    );
+  }
+
+  const payload = data as {
+    deleted_user_id?: string;
+    deleted_email?: string;
+    deleted_courses_count?: number;
+    storage_paths?: unknown;
+  };
+
+  const storagePaths = Array.isArray(payload.storage_paths)
+    ? payload.storage_paths
+        .map((p) => String(p || '').trim())
+        .filter((p) => p.length > 0)
+    : [];
+
+  let removedStorageCount = 0;
+  if (storagePaths.length > 0) {
+    for (let i = 0; i < storagePaths.length; i += 50) {
+      const batch = storagePaths.slice(i, i + 50);
+      const { error: storageErr } = await supabase.storage
+        .from('course-media')
+        .remove(batch);
+      if (storageErr) {
+        console.warn(
+          '[OpenLMS Admin Storage] No se pudieron limpiar algunos archivos del usuario en course-media:',
+          storageErr.message
+        );
+      } else {
+        removedStorageCount += batch.length;
+      }
+    }
+  }
+
+  invalidateCourseCache();
+
+  return {
+    deletedUserId: String(payload.deleted_user_id || targetUserId),
+    deletedEmail: String(payload.deleted_email || ''),
+    deletedCoursesCount: Number(payload.deleted_courses_count ?? 0),
+    removedStorageCount,
+  };
 }

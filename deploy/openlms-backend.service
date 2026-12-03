@@ -1,0 +1,35 @@
+# =============================================================================
+# OPENLMS — Servicio systemd OPCIONAL para Backend Java 21 (Hostinger VPS)
+# Ruta recomendada: /etc/systemd/system/openlms-backend.service
+#
+# Comandos:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now openlms-backend
+#   sudo systemctl status openlms-backend
+#   journalctl -u openlms-backend -f
+# =============================================================================
+
+[Unit]
+Description=OpenLMS Java 21 Optional Backend Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/openlms/backend
+EnvironmentFile=-/opt/openlms/backend/.env
+ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/openlms/backend/target/openlms-backend.jar --server.address=127.0.0.1 --server.port=8080
+Restart=always
+RestartSec=5
+SuccessExitStatus=143
+
+# Endurecimiento básico de seguridad
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/openlms/backend/uploads
+
+[Install]
+WantedBy=multi-user.target

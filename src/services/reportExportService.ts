@@ -603,7 +603,7 @@ export async function exportAdminGlobalAuditPdf(params: {
       [
         'Usuarios Registrados',
         summary.total_users,
-        `${summary.total_admins} admin · ${summary.total_instructors} docentes · ${summary.total_students} estudiantes`,
+        `${summary.total_admins} admin · ${summary.total_instructors} docentes · ${summary.total_students} estudiantes · ${summary.suspended_users} suspendidos`,
       ],
       [
         'Cursos en Plataforma',
@@ -736,6 +736,7 @@ export async function exportAdminGlobalAuditExcel(params: {
     ['Administradores', summary.total_admins],
     ['Docentes', summary.total_instructors],
     ['Estudiantes', summary.total_students],
+    ['Usuarios Suspendidos', summary.suspended_users],
     ['Cursos Totales', summary.total_courses],
     ['Cursos Publicados', summary.published_courses],
     ['Cursos en Borrador', summary.draft_courses],

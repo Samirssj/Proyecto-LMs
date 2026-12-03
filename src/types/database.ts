@@ -17,6 +17,10 @@ export interface UserRecord {
   auth_provider: AuthProviderType;
   is_instructor: boolean;
   is_admin: boolean;
+  suspended_until?: string | null;
+  suspension_reason?: string | null;
+  suspended_at?: string | null;
+  is_suspended?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -335,6 +339,7 @@ export interface AdminDashboardSummary {
   total_instructors: number;
   total_students: number;
   total_admins: number;
+  suspended_users: number;
   total_courses: number;
   published_courses: number;
   draft_courses: number;
@@ -360,6 +365,10 @@ export interface AdminUserItem {
   avatar_archivo_id: string | null;
   courses_created_count: number;
   enrollments_count: number;
+  suspended_until?: string | null;
+  suspension_reason?: string | null;
+  suspended_at?: string | null;
+  is_suspended?: boolean;
 }
 
 export interface AdminCourseItem {

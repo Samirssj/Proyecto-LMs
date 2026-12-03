@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  Ban,
   BookOpen,
   CheckCircle2,
+  Clock,
   Download,
   Edit3,
   ExternalLink,
@@ -21,6 +23,7 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -29,7 +32,10 @@ import { HybridImage } from '../components/common/HybridImage';
 import {
   adminDeleteArea,
   adminDeleteCourse,
+  adminDeleteUser,
+  adminSuspendUser,
   adminToggleCoursePublish,
+  adminUnsuspendUser,
   adminUpdateUserRoles,
   adminUpsertArea,
   fetchAdminCourses,
@@ -49,7 +55,7 @@ import type {
 } from '../types/database';
 
 type AdminTab = 'overview' | 'users' | 'courses' | 'areas';
-type UserRoleFilter = 'all' | 'admins' | 'instructors' | 'students';
+type UserRoleFilter = 'all' | 'admins' | 'instructors' | 'students' | 'suspended';
 type CourseStatusFilter = 'all' | 'published' | 'draft';
 
 const ICON_OPTIONS = [
@@ -87,6 +93,26 @@ function formatShortDate(iso: string): string {
   });
 }
 
+function formatShortDateTime(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('es-ES', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function toDatetimeLocalValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
+}
+
 export const AdminDashboardPage: React.FC = () => {
   const { user, refreshProfile } = useAuth();
 
@@ -120,6 +146,14 @@ export const AdminDashboardPage: React.FC = () => {
   } | null>(null);
   const [pendingCourseDelete, setPendingCourseDelete] = useState<AdminCourseItem | null>(null);
   const [pendingAreaDelete, setPendingAreaDelete] = useState<AreaRecord | null>(null);
+
+  // Modales de moderación de usuarios (suspensión temporal / reactivación / eliminación permanente)
+  const [pendingSuspendUser, setPendingSuspendUser] = useState<AdminUserItem | null>(null);
+  const [suspendUntilLocal, setSuspendUntilLocal] = useState('');
+  const [suspendReason, setSuspendReason] = useState('');
+  const [pendingUnsuspendUser, setPendingUnsuspendUser] = useState<AdminUserItem | null>(null);
+  const [pendingUserDelete, setPendingUserDelete] = useState<AdminUserItem | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   // Formulario CRUD de Áreas
   const [editingAreaId, setEditingAreaId] = useState<string | null>(null);
@@ -200,6 +234,11 @@ export const AdminDashboardPage: React.FC = () => {
     [users]
   );
 
+  const suspendedUsersCount = useMemo(
+    () => users.filter((u) => Boolean(u.is_suspended)).length,
+    [users]
+  );
+
   // Usuarios filtrados
   const filteredUsers = useMemo(() => {
     const q = userQuery.trim().toLowerCase();
@@ -207,6 +246,7 @@ export const AdminDashboardPage: React.FC = () => {
       if (userRoleFilter === 'admins' && !u.is_admin) return false;
       if (userRoleFilter === 'instructors' && !u.is_instructor) return false;
       if (userRoleFilter === 'students' && (u.is_instructor || u.is_admin)) return false;
+      if (userRoleFilter === 'suspended' && !u.is_suspended) return false;
       if (q) {
         return (
           u.full_name.toLowerCase().includes(q) ||
@@ -259,6 +299,110 @@ export const AdminDashboardPage: React.FC = () => {
         err instanceof Error ? err.message : 'No se pudieron actualizar los roles.'
       );
       setPendingRoleChange(null);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const openSuspendModal = (target: AdminUserItem) => {
+    const defaultUntil = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    setPendingSuspendUser(target);
+    setSuspendUntilLocal(toDatetimeLocalValue(defaultUntil));
+    setSuspendReason('');
+    setErrorMessage(null);
+  };
+
+  const applySuspendPreset = (hours: number) => {
+    const targetDate = new Date(Date.now() + hours * 60 * 60 * 1000);
+    setSuspendUntilLocal(toDatetimeLocalValue(targetDate));
+  };
+
+  const handleConfirmSuspendUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingSuspendUser) return;
+    const parsedDate = new Date(suspendUntilLocal);
+    if (!suspendUntilLocal || Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() <= Date.now()) {
+      setErrorMessage('Selecciona una fecha y hora de término posterior al momento actual.');
+      return;
+    }
+    if (!suspendReason.trim()) {
+      setErrorMessage('Ingresa un motivo claro para la suspensión temporal.');
+      return;
+    }
+
+    const target = pendingSuspendUser;
+    setBusyKey(`suspend:${target.id}`);
+    setErrorMessage(null);
+    try {
+      await adminSuspendUser(target.id, parsedDate.toISOString(), suspendReason.trim());
+      setPendingSuspendUser(null);
+      setSuspendReason('');
+      showToast(
+        `Cuenta de ${target.full_name} suspendida hasta ${formatShortDateTime(
+          parsedDate.toISOString()
+        )}.`
+      );
+      await loadAllAdminData(true);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo suspender la cuenta.'
+      );
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleConfirmUnsuspendUser = async () => {
+    if (!pendingUnsuspendUser) return;
+    const target = pendingUnsuspendUser;
+    setBusyKey(`unsuspend:${target.id}`);
+    setErrorMessage(null);
+    try {
+      await adminUnsuspendUser(target.id);
+      setPendingUnsuspendUser(null);
+      showToast(`Suspensión levantada. ${target.full_name} ya puede acceder nuevamente.`);
+      await loadAllAdminData(true);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo levantar la suspensión.'
+      );
+      setPendingUnsuspendUser(null);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleConfirmUserDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingUserDelete) return;
+    if (deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR') return;
+
+    const target = pendingUserDelete;
+    setBusyKey(`delete-user:${target.id}`);
+    setErrorMessage(null);
+    try {
+      const res = await adminDeleteUser(target.id);
+      setPendingUserDelete(null);
+      setDeleteConfirmText('');
+      const extras: string[] = [];
+      if (res.deletedCoursesCount > 0) {
+        extras.push(`${res.deletedCoursesCount} curso(s) eliminado(s)`);
+      }
+      if (res.removedStorageCount > 0) {
+        extras.push(`${res.removedStorageCount} archivo(s) limpiado(s) en Storage`);
+      }
+      showToast(
+        `Cuenta "${target.email}" eliminada permanentemente${
+          extras.length > 0 ? ` (${extras.join(', ')})` : ''
+        }.`
+      );
+      await loadAllAdminData(true);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo eliminar la cuenta del usuario.'
+      );
+      setPendingUserDelete(null);
+      setDeleteConfirmText('');
     } finally {
       setBusyKey(null);
     }
@@ -571,11 +715,19 @@ export const AdminDashboardPage: React.FC = () => {
                     <span className="text-xs font-semibold">Usuarios Totales</span>
                     <Users className="w-4 h-4 shrink-0" />
                   </div>
-                  <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                    {summary.total_users}
-                  </p>
+                  <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                    <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+                      {summary.total_users}
+                    </p>
+                    {summary.suspended_users > 0 && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full status-badge-warning">
+                        {summary.suspended_users} suspendida{summary.suspended_users === 1 ? '' : 's'}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
                     {summary.total_instructors} docentes · {summary.total_students} estudiantes · {summary.total_admins} admin
+                    {summary.suspended_users === 0 ? ' · 0 suspendidos' : ''}
                   </p>
                 </article>
 
@@ -708,6 +860,13 @@ export const AdminDashboardPage: React.FC = () => {
                       { id: 'admins', label: 'Administradores' },
                       { id: 'instructors', label: 'Docentes' },
                       { id: 'students', label: 'Estudiantes' },
+                      {
+                        id: 'suspended',
+                        label:
+                          suspendedUsersCount > 0
+                            ? `Suspendidos (${suspendedUsersCount})`
+                            : 'Suspendidos',
+                      },
                     ] as { id: UserRoleFilter; label: string }[]
                   ).map((f) => (
                     <button
@@ -735,12 +894,18 @@ export const AdminDashboardPage: React.FC = () => {
                   {filteredUsers.map((item) => {
                     const isSelf = user?.id === item.id;
                     const isOnlyAdmin = item.is_admin && activeAdminsCount <= 1;
-                    const rowBusy = busyKey === `role:${item.id}`;
+                    const isSuspendedUser = Boolean(item.is_suspended);
+                    const canModerateUser = !isSelf && !item.is_admin;
+                    const rowBusy =
+                      busyKey === `role:${item.id}` ||
+                      busyKey === `suspend:${item.id}` ||
+                      busyKey === `unsuspend:${item.id}` ||
+                      busyKey === `delete-user:${item.id}`;
 
                     return (
                       <div
                         key={item.id}
-                        className="py-4 first:pt-1 last:pb-1 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 min-w-0"
+                        className="py-4 first:pt-1 last:pb-1 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 min-w-0"
                       >
                         <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                           <HybridImage
@@ -774,6 +939,14 @@ export const AdminDashboardPage: React.FC = () => {
                                   Estudiante
                                 </span>
                               )}
+                              {isSuspendedUser && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full status-badge-error inline-flex items-center gap-1">
+                                  <Clock className="w-3 h-3 shrink-0" />
+                                  <span>
+                                    Suspendido hasta {formatShortDateTime(item.suspended_until)}
+                                  </span>
+                                </span>
+                              )}
                             </div>
                             <p className="text-xs text-[var(--text-secondary)] truncate">
                               {item.email}
@@ -787,6 +960,12 @@ export const AdminDashboardPage: React.FC = () => {
                               <span>·</span>
                               <span>Alta: {formatShortDate(item.created_at)}</span>
                             </p>
+                            {isSuspendedUser && item.suspension_reason && (
+                              <div className="mt-1.5 rounded-xl openlms-surface-2 px-3 py-2 text-[11px] text-[var(--text-secondary)] break-words">
+                                <strong className="text-[var(--text-primary)]">Motivo:</strong>{' '}
+                                {item.suspension_reason}
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -804,7 +983,7 @@ export const AdminDashboardPage: React.FC = () => {
                                   : `Conceder el rol de Docente a ${item.full_name}`,
                               })
                             }
-                            className={`touch-target px-3.5 py-2 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5 disabled:opacity-50 ${
+                            className={`touch-target px-3 py-2 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5 disabled:opacity-50 ${
                               item.is_instructor ? 'apple-btn-primary' : 'apple-btn-secondary'
                             }`}
                           >
@@ -830,13 +1009,51 @@ export const AdminDashboardPage: React.FC = () => {
                                   : `Promover a ${item.full_name} como Administrador General`,
                               })
                             }
-                            className={`touch-target px-3.5 py-2 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5 disabled:opacity-50 ${
+                            className={`touch-target px-3 py-2 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5 disabled:opacity-50 ${
                               item.is_admin ? 'apple-btn-primary' : 'apple-btn-secondary'
                             }`}
                           >
                             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                             <span>{item.is_admin ? 'Quitar Admin' : 'Hacer Admin'}</span>
                           </button>
+
+                          {canModerateUser &&
+                            (isSuspendedUser ? (
+                              <button
+                                type="button"
+                                disabled={rowBusy}
+                                onClick={() => setPendingUnsuspendUser(item)}
+                                className="touch-target px-3 py-2 rounded-full status-badge-success text-xs font-semibold transition inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-50"
+                              >
+                                <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                                <span>Quitar suspensión</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={rowBusy}
+                                onClick={() => openSuspendModal(item)}
+                                className="touch-target px-3 py-2 rounded-full status-badge-warning text-xs font-semibold transition inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-50"
+                              >
+                                <Ban className="w-3.5 h-3.5 shrink-0" />
+                                <span>Suspender</span>
+                              </button>
+                            ))}
+
+                          {canModerateUser && (
+                            <button
+                              type="button"
+                              disabled={rowBusy}
+                              onClick={() => {
+                                setPendingUserDelete(item);
+                                setDeleteConfirmText('');
+                              }}
+                              className="touch-target px-3 py-2 rounded-full status-badge-error text-xs font-semibold transition inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Eliminar cuenta</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
@@ -1415,6 +1632,283 @@ export const AdminDashboardPage: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* MODAL: SUSPENDER USUARIO TEMPORALMENTE                             */}
+      {/* ================================================================== */}
+      {pendingSuspendUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[var(--bg-canvas)]/75 backdrop-blur-md"
+          onClick={() => setPendingSuspendUser(null)}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-suspend-title"
+            onSubmit={handleConfirmSuspendUser}
+            className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl glass-dropdown p-5 sm:p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2
+                  id="modal-suspend-title"
+                  className="text-base font-bold text-[var(--text-primary)]"
+                >
+                  Suspender cuenta temporalmente
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] truncate">
+                  {pendingSuspendUser.full_name} · {pendingSuspendUser.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingSuspendUser(null)}
+                aria-label="Cerrar diálogo de suspensión"
+                className="p-1.5 rounded-full apple-btn-secondary shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-[var(--text-secondary)]">
+                Duración rápida
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {[
+                  { label: '24 horas', hours: 24 },
+                  { label: '3 días', hours: 72 },
+                  { label: '7 días', hours: 168 },
+                  { label: '30 días', hours: 720 },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => applySuspendPreset(preset.hours)}
+                    className="touch-target px-2.5 py-2 rounded-xl apple-btn-secondary text-xs font-semibold transition"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-suspend-until"
+                className="block text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Fecha y hora exacta de término
+              </label>
+              <input
+                id="admin-suspend-until"
+                type="datetime-local"
+                required
+                min={toDatetimeLocalValue(new Date(Date.now() + 60 * 1000))}
+                value={suspendUntilLocal}
+                onChange={(e) => setSuspendUntilLocal(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm openlms-input"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-suspend-reason"
+                className="block text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Motivo de la suspensión (visible para el usuario)
+              </label>
+              <textarea
+                id="admin-suspend-reason"
+                required
+                rows={3}
+                value={suspendReason}
+                onChange={(e) => setSuspendReason(e.target.value)}
+                placeholder="Explica brevemente el motivo que verá el usuario en pantalla..."
+                className="w-full px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm openlms-input resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setPendingSuspendUser(null)}
+                className="touch-target px-4 py-2 rounded-full apple-btn-secondary text-xs font-semibold"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={busyKey !== null || !suspendReason.trim() || !suspendUntilLocal}
+                className="touch-target px-4 py-2 rounded-full status-badge-warning text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {busyKey && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Aplicar suspensión</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* MODAL: QUITAR SUSPENSIÓN ANTICIPADAMENTE                           */}
+      {/* ================================================================== */}
+      {pendingUnsuspendUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[var(--bg-canvas)]/75 backdrop-blur-md"
+          onClick={() => setPendingUnsuspendUser(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-unsuspend-title"
+            className="w-full max-w-md rounded-3xl glass-dropdown p-5 sm:p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                id="modal-unsuspend-title"
+                className="text-base font-bold text-[var(--text-primary)]"
+              >
+                Levantar suspensión anticipadamente
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPendingUnsuspendUser(null)}
+                aria-label="Cerrar diálogo"
+                className="p-1.5 rounded-full apple-btn-secondary"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+              ¿Deseas reactivar inmediatamente la cuenta de{' '}
+              <strong className="text-[var(--text-primary)]">
+                {pendingUnsuspendUser.full_name}
+              </strong>{' '}
+              ({pendingUnsuspendUser.email})? Podrá volver a iniciar sesión y usar OpenLMS de inmediato.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setPendingUnsuspendUser(null)}
+                className="touch-target px-4 py-2 rounded-full apple-btn-secondary text-xs font-semibold"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={busyKey !== null}
+                onClick={handleConfirmUnsuspendUser}
+                className="touch-target px-4 py-2 rounded-full status-badge-success text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {busyKey && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Quitar suspensión</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* MODAL: ELIMINACIÓN PERMANENTE DE CUENTA (CONFIRMACIÓN ESTRICTA)    */}
+      {/* ================================================================== */}
+      {pendingUserDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[var(--bg-canvas)]/75 backdrop-blur-md"
+          onClick={() => {
+            setPendingUserDelete(null);
+            setDeleteConfirmText('');
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-user-del-title"
+            onSubmit={handleConfirmUserDelete}
+            className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl glass-dropdown p-5 sm:p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                id="modal-user-del-title"
+                className="text-base font-bold text-[var(--text-primary)]"
+              >
+                Eliminar cuenta permanentemente
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingUserDelete(null);
+                  setDeleteConfirmText('');
+                }}
+                aria-label="Cerrar diálogo de eliminación"
+                className="p-1.5 rounded-full apple-btn-secondary"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words">
+              Esta acción borrará de forma definitiva la cuenta de{' '}
+              <strong className="text-[var(--text-primary)]">
+                {pendingUserDelete.full_name}
+              </strong>{' '}
+              ({pendingUserDelete.email}) tanto de la plataforma como de Supabase Auth.
+            </p>
+
+            {pendingUserDelete.courses_created_count > 0 && (
+              <div className="rounded-2xl status-badge-error p-3.5 text-xs leading-relaxed">
+                <strong>Atención (Docente):</strong> Esta cuenta tiene{' '}
+                <strong>{pendingUserDelete.courses_created_count} curso(s)</strong> publicado(s) o en borrador que también se eliminarán en cascada junto con sus secciones, lecciones, matrículas y archivos en Storage.
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-delete-confirm-word"
+                className="block text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Escribe <strong className="text-[var(--text-primary)]">ELIMINAR</strong> para confirmar
+              </label>
+              <input
+                id="admin-delete-confirm-word"
+                type="text"
+                autoComplete="off"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="ELIMINAR"
+                className="w-full px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm openlms-input"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingUserDelete(null);
+                  setDeleteConfirmText('');
+                }}
+                className="touch-target px-4 py-2 rounded-full apple-btn-secondary text-xs font-semibold"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  busyKey !== null ||
+                  deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR'
+                }
+                className="touch-target px-4 py-2 rounded-full status-badge-error text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-45"
+              >
+                {busyKey && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Eliminar cuenta</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
