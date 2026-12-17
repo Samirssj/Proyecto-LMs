@@ -10,6 +10,7 @@ import {
 import type { CourseRecord } from '../../types/database';
 import { stripHtmlToPlainText } from '../../utils/richText';
 import { HybridImage } from '../common/HybridImage';
+import { RichTextContent } from '../ui/RichTextContent';
 
 interface CourseCardProps {
   course: CourseRecord;
@@ -129,8 +130,8 @@ export const CourseCard: React.FC<CourseCardProps> = ({
               <HybridImage
                 archivoId={course.thumbnail_archivo_id}
                 fallbackUrl={course.thumbnail_url}
-                placeholderText={course.area?.name || course.title}
-                alt={course.title}
+                placeholderText={course.area?.name || stripHtmlToPlainText(course.title)}
+                alt={stripHtmlToPlainText(course.title)}
                 loading="lazy"
                 decoding="async"
                 className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
@@ -202,7 +203,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
           )}
           {/* Título Principal en 2 líneas máximo */}
           <h3 className="text-base font-semibold leading-snug line-clamp-2 text-[var(--text-primary)] group-hover:opacity-80 transition-opacity">
-            {course.title}
+            <RichTextContent html={course.title} inline />
           </h3>
 
           {/* Docente / Instructor con Avatar Circular */}

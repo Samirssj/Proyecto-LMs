@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { CourseCard } from '../components/catalog/CourseCard';
 import { HybridImage } from '../components/common/HybridImage';
+import { RichTextContent } from '../components/ui/RichTextContent';
 import { stripHtmlToPlainText } from '../utils/richText';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -279,7 +280,7 @@ export const CatalogPage: React.FC = () => {
       const q = urlQuery.trim().toLowerCase();
       list = list.filter(
         (c) =>
-          (c.title && c.title.toLowerCase().includes(q)) ||
+          (c.title && stripHtmlToPlainText(c.title).toLowerCase().includes(q)) ||
           (c.description && stripHtmlToPlainText(c.description).toLowerCase().includes(q)) ||
           (c.instructor?.full_name &&
             c.instructor.full_name.toLowerCase().includes(q)) ||
@@ -380,7 +381,7 @@ export const CatalogPage: React.FC = () => {
               <HybridImage
                 archivoId={activeBgCourse.thumbnail_archivo_id}
                 fallbackUrl={activeBgCourse.thumbnail_url}
-                placeholderText={activeBgCourse.title}
+                placeholderText={stripHtmlToPlainText(activeBgCourse.title)}
                 loading="eager"
                 className="w-full h-full object-cover object-center transition-all duration-700 opacity-65 md:opacity-80 lg:opacity-95"
               />
@@ -473,13 +474,13 @@ export const CatalogPage: React.FC = () => {
                 <Link
                   to={`/courses/${activeBgCourse.slug || activeBgCourse.id}`}
                   className="inline-flex items-center gap-2.5 sm:gap-3.5 p-2 pr-3 sm:pr-4 rounded-2xl glass-card border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:scale-[1.02] active:scale-95 transition-all shadow-lg group/preview max-w-full"
-                  title={`Ver curso: ${activeBgCourse.title}`}
+                  title={`Ver curso: ${stripHtmlToPlainText(activeBgCourse.title)}`}
                 >
                   <div className="w-12 h-10 sm:w-16 sm:h-12 rounded-xl overflow-hidden flex-shrink-0 bg-black/10 dark:bg-black/50 border border-[var(--border-subtle)] shadow-inner">
                     <HybridImage
                       archivoId={activeBgCourse.thumbnail_archivo_id}
                       fallbackUrl={activeBgCourse.thumbnail_url}
-                      placeholderText={activeBgCourse.title}
+                      placeholderText={stripHtmlToPlainText(activeBgCourse.title)}
                       className="w-full h-full object-cover group-hover/preview:scale-110 transition-transform duration-500"
                     />
                   </div>
@@ -489,7 +490,7 @@ export const CatalogPage: React.FC = () => {
                       <span className="truncate">{activeBgCourse.area?.name || 'Tecnología'}</span>
                     </div>
                     <h4 className="text-xs font-bold text-[var(--text-primary)] truncate">
-                      {activeBgCourse.title}
+                      <RichTextContent html={activeBgCourse.title} inline />
                     </h4>
                     <p className="text-[11px] text-[var(--text-secondary)] truncate">
                       {activeBgCourse.instructor?.full_name || 'Docente OpenLMS'}
@@ -507,13 +508,13 @@ export const CatalogPage: React.FC = () => {
               <Link
                 to={`/courses/${activeBgCourse.slug || activeBgCourse.id}`}
                 className="pointer-events-auto glass-card border border-[var(--border-subtle)] hover:border-[var(--border-strong)] rounded-2xl p-3.5 sm:p-4 text-right max-w-xs shadow-xl hover:scale-[1.03] transition-all group/hero-focus"
-                title={`Explorar curso: ${activeBgCourse.title}`}
+                title={`Explorar curso: ${stripHtmlToPlainText(activeBgCourse.title)}`}
               >
                 <span className="text-[10px] text-[var(--text-secondary)] font-semibold uppercase tracking-wider block mb-1">
                   En Portada • {activeBgCourse.area?.name || 'Tecnología'}
                 </span>
                 <p className="text-xs font-bold text-[var(--text-primary)] line-clamp-2 transition-colors">
-                  {activeBgCourse.title}
+                  <RichTextContent html={activeBgCourse.title} inline />
                 </p>
                 <div className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] group-hover/hero-focus:text-[var(--text-primary)] font-semibold mt-2 transition-colors">
                   <span>Ver curso completo</span>

@@ -26,6 +26,7 @@ import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
 import { LessonAttachmentsPanel } from '../components/lessons/LessonAttachmentsPanel';
 import { RichTextContent } from '../components/ui/RichTextContent';
+import { stripHtmlToPlainText } from '../utils/richText';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -221,7 +222,7 @@ export const CourseDetailPage: React.FC = () => {
   const handleUnenroll = async () => {
     if (!course || !user) return;
     const confirmed = window.confirm(
-      `¿Estás seguro de que deseas desmatricularte del curso "${course.title}"?\n\nEsta acción eliminará tu progreso y tu matrícula activa.`
+      `¿Estás seguro de que deseas desmatricularte del curso "${stripHtmlToPlainText(course.title)}"?\n\nEsta acción eliminará tu progreso y tu matrícula activa.`
     );
     if (!confirmed) return;
 
@@ -318,7 +319,7 @@ export const CourseDetailPage: React.FC = () => {
             </div>
 
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight text-[var(--text-primary)]">
-              {course.title}
+              <RichTextContent html={course.title} inline />
             </h1>
 
             <RichTextContent
@@ -422,7 +423,7 @@ export const CourseDetailPage: React.FC = () => {
                           {idx + 1}
                         </span>
                         <span className="font-semibold text-sm sm:text-base truncate text-[var(--text-primary)]">
-                          {section.title}
+                          <RichTextContent html={section.title} inline />
                         </span>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
@@ -461,7 +462,9 @@ export const CourseDetailPage: React.FC = () => {
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-sm font-semibold text-[var(--text-primary)]">{lesson.title}</p>
+                                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                                  <RichTextContent html={lesson.title} inline />
+                                </p>
                               </div>
 
                               <div className="shrink-0 flex items-center gap-2">
@@ -513,7 +516,7 @@ export const CourseDetailPage: React.FC = () => {
               <HybridImage
                 archivoId={course.thumbnail_archivo_id}
                 fallbackUrl={course.thumbnail_url}
-                placeholderText={course.title}
+                placeholderText={stripHtmlToPlainText(course.title)}
                 className="w-full h-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end p-4">
@@ -670,7 +673,7 @@ export const CourseDetailPage: React.FC = () => {
         <div className="pointer-events-auto max-w-xl mx-auto rounded-2xl glass-thick border border-[var(--border-subtle)] shadow-2xl px-3 py-2.5 flex items-center justify-between gap-2.5">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-[var(--text-primary)] truncate">
-              {course.title}
+              <RichTextContent html={course.title} inline />
             </p>
             <p className="text-[10px] font-semibold text-[var(--status-success)] truncate">
               {isCourseOwner
@@ -729,7 +732,7 @@ export const CourseDetailPage: React.FC = () => {
                   {renderLessonTypeBadge(previewModalLesson.lesson_type)}
                 </div>
                 <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] truncate mt-1">
-                  {previewModalLesson.title}
+                  <RichTextContent html={previewModalLesson.title} inline />
                 </h3>
               </div>
               <button
@@ -762,7 +765,7 @@ export const CourseDetailPage: React.FC = () => {
                       {streamingEmbed ? (
                         <iframe
                           src={streamingEmbed.embedUrl}
-                          title={previewModalLesson.title}
+                          title={stripHtmlToPlainText(previewModalLesson.title)}
                           className="w-full h-full border-0"
                           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                           allowFullScreen

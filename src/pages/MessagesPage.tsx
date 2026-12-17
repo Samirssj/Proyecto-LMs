@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { HybridImage } from '../components/common/HybridImage';
+import { RichTextContent } from '../components/ui/RichTextContent';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
@@ -473,7 +474,7 @@ export const MessagesPage: React.FC = () => {
                       </div>
 
                       <p className="text-xs font-medium text-[var(--text-secondary)] line-clamp-1 mt-0.5">
-                        {thread.course_title}
+                        <RichTextContent html={thread.course_title} inline />
                       </p>
 
                       <div className="flex items-center justify-between gap-2 mt-1">
@@ -541,7 +542,7 @@ export const MessagesPage: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] truncate mt-0.5">
-                      {activeThread.course_title}
+                      <RichTextContent html={activeThread.course_title} inline />
                       <span className="hidden sm:inline text-[var(--text-tertiary)]">
                         {' '}· {activeThread.area_name}
                       </span>

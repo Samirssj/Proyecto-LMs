@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { stripHtmlToPlainText } from '../utils/richText';
 import type {
   AdminCourseItem,
   AdminDashboardSummary,
@@ -661,7 +662,7 @@ export async function exportAdminGlobalAuditPdf(params: {
     body:
       courses.length > 0
         ? courses.map((c) => [
-            c.title,
+            stripHtmlToPlainText(c.title),
             c.instructor_name,
             c.area_name,
             c.is_published ? 'Publicado' : 'Borrador',
@@ -778,7 +779,7 @@ export async function exportAdminGlobalAuditExcel(params: {
     ],
     ...courses.map((c) => [
       c.id,
-      c.title,
+      stripHtmlToPlainText(c.title),
       c.slug,
       c.instructor_name,
       c.instructor_email,

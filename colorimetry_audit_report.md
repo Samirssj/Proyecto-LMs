@@ -1,14 +1,14 @@
 # Reporte de Auditoría Colorimétrica Objetiva — OpenLMS
 
-- **Fecha de medición:** 2026-12-17T21:51:28.623Z
+- **Fecha de medición:** 2026-12-17T22:11:56.473Z
 - **Archivos escaneados:** 35 (`src/**/*.{css,tsx,ts}`)
 - **Rutas auditadas en Chrome Headless (Dark + Light):** 7 (`/catalog`, `/courses/wifi-hacking`, `/auth`, `/my-learning`, `/messages`, `/profile`, `/studio`)
 
 ## 1. Auditoría Estática de Código (`src/**/*.{css,tsx,ts}`)
 
-- **Índice de Adherencia a Tokens:** **100%** (949 referencias `var(--*)` vs. 0 colores hardcodeados en componentes/páginas).
+- **Índice de Adherencia a Tokens:** **100%** (956 referencias `var(--*)` vs. 0 colores hardcodeados en componentes/páginas).
 - **Colores hex únicos fuera de `src/index.css`:** **0**
-- **Clases utilitarias de color Tailwind distintas:** 114
+- **Clases utilitarias de color Tailwind distintas:** 111
 - **Sombras con tinte (*glows*):** 0
 - **Marcadores de IA (`cyan/sky/blue/purple/neón`):** **0**
 

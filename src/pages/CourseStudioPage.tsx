@@ -33,7 +33,12 @@ import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
 import { getAttachmentCategoryMeta } from '../components/lessons/LessonAttachmentsPanel';
 import { RichTextEditor } from '../components/ui/RichTextEditor';
-import { sanitizeRichHtml, stripHtmlToPlainText } from '../utils/richText';
+import { RichTextContent } from '../components/ui/RichTextContent';
+import {
+  normalizeInlineRichOutput,
+  sanitizeRichHtml,
+  stripHtmlToPlainText,
+} from '../utils/richText';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { logAccessAudit } from '../lib/supabase';
@@ -105,7 +110,7 @@ interface StudioAttachmentItem {
 }
 
 function slugifyText(input: string): string {
-  return input
+  return stripHtmlToPlainText(input)
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -583,7 +588,7 @@ export const CourseStudioPage: React.FC = () => {
       const res = await uploadHybridBinaryFile({
         file,
         usuarioId: user.id,
-        titulo: `Portada: ${courseTitle || file.name}`,
+        titulo: `Portada: ${stripHtmlToPlainText(courseTitle) || file.name}`,
         descripcion: 'Imagen de portada de curso comprimida y persistida en BYTEA',
         tipo: 'imagen',
         tipoEntidad: 'course_thumbnail',
@@ -608,7 +613,14 @@ export const CourseStudioPage: React.FC = () => {
 
   const handleSaveCourseMetadata = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!courseTitle.trim() || !courseAreaId) return;
+    const plainCourseTitle = stripHtmlToPlainText(courseTitle);
+    if (!plainCourseTitle || !courseAreaId) {
+      setFeedback({
+        type: 'error',
+        text: 'Ingresa un título de curso y selecciona un área temática antes de guardar.',
+      });
+      return;
+    }
     if (!stripHtmlToPlainText(courseDescription)) {
       setFeedback({
         type: 'error',
@@ -620,15 +632,16 @@ export const CourseStudioPage: React.FC = () => {
     setSavingCourse(true);
     setFeedback(null);
     try {
+      const normalizedTitle = normalizeInlineRichOutput(courseTitle);
       const finalSlug =
         courseSlug.trim() ||
-        `${slugifyText(courseTitle)}-${Math.floor(100 + Math.random() * 900)}`;
+        `${slugifyText(plainCourseTitle)}-${Math.floor(100 + Math.random() * 900)}`;
 
       const saved = await saveCourseInStudio({
         courseId: editingCourseId,
         instructorId: user.id,
         areaId: courseAreaId,
-        title: courseTitle.trim(),
+        title: normalizedTitle,
         slug: finalSlug,
         description: sanitizeRichHtml(courseDescription),
         thumbnailUrl,
@@ -654,14 +667,23 @@ export const CourseStudioPage: React.FC = () => {
     }
   };
 
-  const handleAddSection = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingCourseId || !newSectionTitle.trim()) return;
+  const handleAddSection = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const plainSectionTitle = stripHtmlToPlainText(newSectionTitle);
+    if (!editingCourseId || !plainSectionTitle) {
+      if (editingCourseId) {
+        setFeedback({
+          type: 'error',
+          text: 'Ingresa el título de la nueva sección antes de agregarla.',
+        });
+      }
+      return;
+    }
     const nextOrder = (activeEditingCourse?.sections?.length || 0) + 1;
     try {
       const created = await createSectionInStudio({
         courseId: editingCourseId,
-        title: newSectionTitle.trim(),
+        title: normalizeInlineRichOutput(newSectionTitle),
         sortOrder: nextOrder,
       });
       setNewSectionTitle('');
@@ -669,7 +691,7 @@ export const CourseStudioPage: React.FC = () => {
       await reloadStudioData();
       setFeedback({
         type: 'success',
-        text: `Sección "${created.title}" agregada al curso.`,
+        text: `Sección "${stripHtmlToPlainText(created.title)}" agregada al curso.`,
       });
     } catch (err) {
       setFeedback({
@@ -690,13 +712,13 @@ export const CourseStudioPage: React.FC = () => {
   };
 
   const handleUpdateSection = async (sectionId: string) => {
-    if (!editingSectionTitle.trim()) return;
+    if (!stripHtmlToPlainText(editingSectionTitle)) return;
     setSavingSection(true);
     setFeedback(null);
     try {
       await updateSectionInStudio({
         sectionId,
-        title: editingSectionTitle.trim(),
+        title: normalizeInlineRichOutput(editingSectionTitle),
       });
       setEditingSectionId(null);
       setEditingSectionTitle('');
@@ -716,8 +738,9 @@ export const CourseStudioPage: React.FC = () => {
   };
 
   const handleDeleteSection = async (sec: { id: string; title: string }) => {
+    const plainTitle = stripHtmlToPlainText(sec.title);
     const confirmed = window.confirm(
-      `¿Estás seguro de que deseas eliminar la sección "${sec.title}" y todas sus lecciones?\n\nEsta acción no se puede deshacer.`
+      `¿Estás seguro de que deseas eliminar la sección "${plainTitle}" y todas sus lecciones?\n\nEsta acción no se puede deshacer.`
     );
     if (!confirmed) return;
 
@@ -733,7 +756,7 @@ export const CourseStudioPage: React.FC = () => {
       await reloadStudioData();
       setFeedback({
         type: 'success',
-        text: `La sección "${sec.title}" fue eliminada.`,
+        text: `La sección "${plainTitle}" fue eliminada.`,
       });
     } catch (err) {
       setFeedback({
@@ -744,8 +767,9 @@ export const CourseStudioPage: React.FC = () => {
   };
 
   const handleDeleteLesson = async (lessonId: string, title: string) => {
+    const plainTitle = stripHtmlToPlainText(title);
     const confirmed = window.confirm(
-      `¿Estás seguro de que deseas eliminar la lección "${title}"?\n\nEsta acción no se puede deshacer.`
+      `¿Estás seguro de que deseas eliminar la lección "${plainTitle}"?\n\nEsta acción no se puede deshacer.`
     );
     if (!confirmed) return;
 
@@ -755,7 +779,7 @@ export const CourseStudioPage: React.FC = () => {
       await reloadStudioData();
       setFeedback({
         type: 'success',
-        text: `La lección "${title}" fue eliminada correctamente.`,
+        text: `La lección "${plainTitle}" fue eliminada correctamente.`,
       });
     } catch (err) {
       setFeedback({
@@ -1049,7 +1073,7 @@ export const CourseStudioPage: React.FC = () => {
 
   const handleSaveLesson = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSectionId || !lessonTitle.trim()) {
+    if (!selectedSectionId || !stripHtmlToPlainText(lessonTitle)) {
       setFeedback({
         type: 'error',
         text: 'Selecciona una sección e ingresa el título de la lección.',
@@ -1078,7 +1102,7 @@ export const CourseStudioPage: React.FC = () => {
       const savedLesson = await saveLessonInStudio({
         lessonId: editingLessonId,
         sectionId: selectedSectionId,
-        title: lessonTitle.trim(),
+        title: normalizeInlineRichOutput(lessonTitle),
         lessonType,
         contentUrl: lessonContentUrl || null,
         recursoArchivoId: lessonRecursoArchivoId,
@@ -1142,7 +1166,7 @@ export const CourseStudioPage: React.FC = () => {
       await reloadStudioData();
       setFeedback({
         type: 'success',
-        text: `Curso "${course.title}" publicado exitosamente en el catálogo.`,
+        text: `Curso "${stripHtmlToPlainText(course.title)}" publicado exitosamente en el catálogo.`,
       });
     } catch (err) {
       setFeedback({
@@ -1158,7 +1182,7 @@ export const CourseStudioPage: React.FC = () => {
       await reloadStudioData();
       setFeedback({
         type: 'success',
-        text: `Curso "${course.title}" cambiado a estado Borrador.`,
+        text: `Curso "${stripHtmlToPlainText(course.title)}" cambiado a estado Borrador.`,
       });
     } catch (err) {
       setFeedback({
@@ -1171,8 +1195,9 @@ export const CourseStudioPage: React.FC = () => {
   const [deletingCourse, setDeletingCourse] = useState(false);
 
   const handleDeleteCourse = async (course: CourseRecord) => {
+    const plainTitle = stripHtmlToPlainText(course.title);
     const confirmed = window.confirm(
-      `¿Estás seguro de que deseas eliminar permanentemente el curso "${course.title}"?\n\nEsta acción borrará todas sus secciones y lecciones, y no se podrá deshacer.`
+      `¿Estás seguro de que deseas eliminar permanentemente el curso "${plainTitle}"?\n\nEsta acción borrará todas sus secciones y lecciones, y no se podrá deshacer.`
     );
     if (!confirmed) return;
 
@@ -1186,7 +1211,7 @@ export const CourseStudioPage: React.FC = () => {
       await reloadStudioData();
       setFeedback({
         type: 'success',
-        text: `El curso "${course.title}" fue eliminado exitosamente.`,
+        text: `El curso "${plainTitle}" fue eliminado exitosamente.`,
       });
     } catch (err) {
       setFeedback({
@@ -1376,7 +1401,7 @@ export const CourseStudioPage: React.FC = () => {
                       <HybridImage
                         archivoId={course.thumbnail_archivo_id}
                         fallbackUrl={course.thumbnail_url}
-                        placeholderText={course.title}
+                        placeholderText={stripHtmlToPlainText(course.title)}
                         className="w-full h-full object-cover"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/30" />
@@ -1401,7 +1426,7 @@ export const CourseStudioPage: React.FC = () => {
 
                     <div className="p-5 space-y-3">
                       <h3 className="text-base font-bold line-clamp-2 text-[var(--text-primary)]">
-                        {course.title}
+                        <RichTextContent html={course.title} inline />
                       </h3>
                       <div className="grid grid-cols-2 gap-2 text-xs font-medium text-[var(--text-secondary)]">
                         <div className="p-2.5 rounded-2xl glass-pill flex items-center gap-2 tabular-nums">
@@ -1492,21 +1517,24 @@ export const CourseStudioPage: React.FC = () => {
 
             <form onSubmit={handleSaveCourseMetadata} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase mb-1.5 text-[var(--text-secondary)]">
+                <label
+                  htmlFor="studio-course-title"
+                  className="block text-xs font-semibold uppercase mb-1.5 text-[var(--text-secondary)]"
+                >
                   Título del Curso
                 </label>
-                <input
-                  type="text"
-                  required
+                <RichTextEditor
+                  id="studio-course-title"
+                  variant="inline"
+                  ariaLabel="Título del Curso"
                   value={courseTitle}
-                  onChange={(e) => {
-                    setCourseTitle(e.target.value);
+                  onChange={(nextTitle) => {
+                    setCourseTitle(nextTitle);
                     if (!editingCourseId) {
-                      setCourseSlug(slugifyText(e.target.value));
+                      setCourseSlug(slugifyText(stripHtmlToPlainText(nextTitle)));
                     }
                   }}
                   placeholder="Ej. Programación en Python y Hacking Ético"
-                  className="w-full px-4 py-2.5 rounded-xl openlms-input text-sm transition"
                 />
               </div>
 
@@ -1578,7 +1606,7 @@ export const CourseStudioPage: React.FC = () => {
                   <HybridImage
                     archivoId={thumbnailArchivoId}
                     fallbackUrl={thumbnailUrl}
-                    placeholderText={courseTitle || 'Portada'}
+                    placeholderText={stripHtmlToPlainText(courseTitle) || 'Portada'}
                     className="w-full h-36 rounded-xl object-cover border border-[var(--border-subtle)] shadow-sm"
                   />
                 )}
@@ -1669,22 +1697,21 @@ export const CourseStudioPage: React.FC = () => {
                   <h3 className="text-base font-bold text-[var(--text-primary)]">
                     Paso 2: Estructura de Secciones
                   </h3>
-                  <form onSubmit={handleAddSection} className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
-                    <input
-                      type="text"
-                      required
-                      value={newSectionTitle}
-                      onChange={(e) => setNewSectionTitle(e.target.value)}
-                      placeholder="Ej. Módulo 1: Fundamentos y Arquitectura"
-                      className={`flex-1 px-4 py-2.5 rounded-xl border text-sm transition ${
-                        isLight
-                          ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-black/40'
-                          : 'bg-white/[0.05] border-white/10 text-white placeholder-white/30 focus:border-white/30'
-                      }`}
-                    />
+                  <form onSubmit={handleAddSection} className="flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-3">
+                    <div className="flex-1 min-w-0">
+                      <RichTextEditor
+                        id="studio-new-section-title"
+                        variant="inline"
+                        ariaLabel="Título de nueva sección"
+                        value={newSectionTitle}
+                        onChange={setNewSectionTitle}
+                        onSubmitEnter={() => void handleAddSection()}
+                        placeholder="Ej. Módulo 1: Fundamentos y Arquitectura"
+                      />
+                    </div>
                     <button
                       type="submit"
-                      className="touch-target px-5 py-2.5 rounded-full apple-btn-primary text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                      className="touch-target px-5 py-2.5 rounded-full apple-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Agregar Sección</span>
@@ -1724,27 +1751,24 @@ export const CourseStudioPage: React.FC = () => {
                                 }`}
                               >
                                 {isEditingThisSection ? (
-                                  <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                                    <input
-                                      type="text"
-                                      autoFocus
-                                      value={editingSectionTitle}
-                                      onChange={(e) => setEditingSectionTitle(e.target.value)}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                          e.preventDefault();
-                                          handleUpdateSection(sec.id);
-                                        } else if (e.key === 'Escape') {
-                                          setEditingSectionId(null);
-                                        }
-                                      }}
-                                      className="flex-1 px-3 py-1.5 rounded-lg openlms-input text-xs font-semibold"
-                                    />
+                                  <div className="flex items-start gap-2 flex-1 min-w-[200px]">
+                                    <div className="flex-1 min-w-0">
+                                      <RichTextEditor
+                                        id={`studio-edit-section-${sec.id}`}
+                                        variant="inline"
+                                        ariaLabel="Editar título de la sección"
+                                        value={editingSectionTitle}
+                                        onChange={setEditingSectionTitle}
+                                        onSubmitEnter={() => void handleUpdateSection(sec.id)}
+                                        onEscapeKey={() => setEditingSectionId(null)}
+                                        placeholder="Título de la sección..."
+                                      />
+                                    </div>
                                     <button
                                       type="button"
                                       disabled={savingSection}
                                       onClick={() => handleUpdateSection(sec.id)}
-                                      className="p-1.5 rounded-lg apple-btn-primary text-xs font-bold transition flex items-center justify-center"
+                                      className="p-2 rounded-lg apple-btn-primary text-xs font-bold transition flex items-center justify-center shrink-0"
                                       title="Guardar nombre"
                                     >
                                       <Check className="w-3.5 h-3.5" />
@@ -1752,7 +1776,7 @@ export const CourseStudioPage: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={() => setEditingSectionId(null)}
-                                      className="p-1.5 rounded-lg apple-btn-secondary text-xs font-bold transition flex items-center justify-center"
+                                      className="p-2 rounded-lg apple-btn-secondary text-xs font-bold transition flex items-center justify-center shrink-0"
                                       title="Cancelar"
                                     >
                                       <X className="w-3.5 h-3.5" />
@@ -1764,7 +1788,7 @@ export const CourseStudioPage: React.FC = () => {
                                       Sección {idx + 1}:
                                     </span>
                                     <span className="text-xs font-semibold truncate text-[var(--text-primary)]">
-                                      {sec.title}
+                                      <RichTextContent html={sec.title} inline />
                                     </span>
                                     {isSelected && (
                                       <span className="text-[10px] px-2 py-0.5 rounded-full shrink-0 font-semibold border openlms-surface-2 text-[var(--text-primary)]">
@@ -1824,7 +1848,7 @@ export const CourseStudioPage: React.FC = () => {
                                     >
                                       <div className="min-w-0">
                                         <p className="text-xs sm:text-sm font-semibold truncate text-[var(--text-primary)]">
-                                          {les.title}
+                                          <RichTextContent html={les.title} inline />
                                         </p>
                                         <span className="text-[11px] tabular-nums text-[var(--text-secondary)]">
                                           Tipo: {les.lesson_type} · {les.duration_seconds}s
@@ -1937,23 +1961,26 @@ export const CourseStudioPage: React.FC = () => {
                           <option value="">Seleccionar sección...</option>
                           {(activeEditingCourse?.sections || []).map((s) => (
                             <option key={s.id} value={s.id}>
-                              {s.title}
+                              {stripHtmlToPlainText(s.title)}
                             </option>
                           ))}
                         </select>
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold mb-1.5 text-[var(--text-secondary)]">
+                        <label
+                          htmlFor="studio-lesson-title"
+                          className="block text-xs font-semibold mb-1.5 text-[var(--text-secondary)]"
+                        >
                           Título de la lección
                         </label>
-                        <input
-                          type="text"
-                          required
+                        <RichTextEditor
+                          id="studio-lesson-title"
+                          variant="inline"
+                          ariaLabel="Título de la lección"
                           value={lessonTitle}
-                          onChange={(e) => setLessonTitle(e.target.value)}
+                          onChange={setLessonTitle}
                           placeholder="Ej. 1.1 Configuración de Firewall Zero Trust"
-                          className="w-full px-3.5 py-2.5 rounded-xl openlms-input text-sm transition"
                         />
                       </div>
                     </div>
@@ -2413,7 +2440,7 @@ export const CourseStudioPage: React.FC = () => {
                 ) : (
                   studioCourses.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.title}
+                      {stripHtmlToPlainText(c.title)}
                     </option>
                   ))
                 )}
@@ -2699,7 +2726,7 @@ export const CourseStudioPage: React.FC = () => {
                   <option value="all">Todos mis cursos</option>
                   {(studioCourses || []).map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.title}
+                      {stripHtmlToPlainText(c.title)}
                     </option>
                   ))}
                 </select>
@@ -2732,7 +2759,7 @@ export const CourseStudioPage: React.FC = () => {
                         '% Avance',
                       ],
                       rows: rp03Rows.map((r) => [
-                        r.course_title,
+                        stripHtmlToPlainText(r.course_title),
                         r.student_name,
                         r.student_email,
                         new Date(r.enrolled_at).toLocaleString('es-ES'),
@@ -2762,7 +2789,7 @@ export const CourseStudioPage: React.FC = () => {
                         '% Avance',
                       ],
                       rows: rp03Rows.map((r) => [
-                        r.course_title,
+                        stripHtmlToPlainText(r.course_title),
                         r.student_name,
                         r.student_email,
                         new Date(r.enrolled_at).toLocaleString('es-ES'),
@@ -2800,7 +2827,9 @@ export const CourseStudioPage: React.FC = () => {
                   ) : (
                     rp03Rows.map((r, i) => (
                       <tr key={i} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
-                        <td className="py-3 px-4 font-semibold text-[var(--text-primary)]">{r.course_title}</td>
+                        <td className="py-3 px-4 font-semibold text-[var(--text-primary)]">
+                          <RichTextContent html={r.course_title} inline />
+                        </td>
                         <td className="py-3 px-4 text-[var(--text-primary)]">{r.student_name}</td>
                         <td className="py-3 px-4 text-xs text-[var(--text-secondary)]">
                           {r.student_email}
@@ -2875,7 +2904,7 @@ export const CourseStudioPage: React.FC = () => {
                         'Fecha Creación',
                       ],
                       rows: rp04Rows.map((r) => [
-                        r.course_title,
+                        stripHtmlToPlainText(r.course_title),
                         r.area_name,
                         r.is_published ? 'Publicado' : 'Borrador',
                         r.enrolled_count,
@@ -2907,7 +2936,7 @@ export const CourseStudioPage: React.FC = () => {
                         'Creación',
                       ],
                       rows: rp04Rows.map((r) => [
-                        r.course_title,
+                        stripHtmlToPlainText(r.course_title),
                         r.area_name,
                         r.is_published ? 'Publicado' : 'Borrador',
                         String(r.enrolled_count),
@@ -2947,7 +2976,9 @@ export const CourseStudioPage: React.FC = () => {
                   ) : (
                     rp04Rows.map((r, i) => (
                       <tr key={i} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
-                        <td className="py-3 px-4 font-semibold text-[var(--text-primary)]">{r.course_title}</td>
+                        <td className="py-3 px-4 font-semibold text-[var(--text-primary)]">
+                          <RichTextContent html={r.course_title} inline />
+                        </td>
                         <td className="py-3 px-4 text-[var(--text-secondary)]">{r.area_name}</td>
                         <td className="py-3 px-4">
                           <span

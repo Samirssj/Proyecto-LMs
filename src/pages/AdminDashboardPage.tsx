@@ -29,6 +29,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { HybridImage } from '../components/common/HybridImage';
+import { RichTextContent } from '../components/ui/RichTextContent';
+import { stripHtmlToPlainText } from '../utils/richText';
 import {
   adminDeleteArea,
   adminDeleteCourse,
@@ -266,7 +268,7 @@ export const AdminDashboardPage: React.FC = () => {
       if (courseAreaFilter !== 'all' && c.area_id !== courseAreaFilter) return false;
       if (q) {
         return (
-          c.title.toLowerCase().includes(q) ||
+          stripHtmlToPlainText(c.title).toLowerCase().includes(q) ||
           c.instructor_name.toLowerCase().includes(q) ||
           c.instructor_email.toLowerCase().includes(q) ||
           c.area_name.toLowerCase().includes(q)
@@ -414,11 +416,12 @@ export const AdminDashboardPage: React.FC = () => {
     setBusyKey(`publish:${course.id}`);
     setErrorMessage(null);
     try {
+      const plainCourseTitle = stripHtmlToPlainText(course.title);
       await adminToggleCoursePublish(course.id, nextState);
       showToast(
         nextState
-          ? `Curso "${course.title}" publicado en el catálogo.`
-          : `Curso "${course.title}" movido a borrador.`
+          ? `Curso "${plainCourseTitle}" publicado en el catálogo.`
+          : `Curso "${plainCourseTitle}" movido a borrador.`
       );
       await loadAllAdminData(true);
     } catch (err) {
@@ -439,7 +442,7 @@ export const AdminDashboardPage: React.FC = () => {
       const res = await adminDeleteCourse(target.id);
       setPendingCourseDelete(null);
       showToast(
-        `Curso "${target.title}" eliminado permanentemente${
+        `Curso "${stripHtmlToPlainText(target.title)}" eliminado permanentemente${
           res.removedStorageCount > 0
             ? ` (${res.removedStorageCount} archivo(s) limpiado(s) en Storage)`
             : ''
@@ -1146,7 +1149,7 @@ export const AdminDashboardPage: React.FC = () => {
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <h3 className="text-sm font-bold text-[var(--text-primary)] break-words">
-                                {course.title}
+                                <RichTextContent html={course.title} inline />
                               </h3>
                               <span
                                 className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${
@@ -1555,7 +1558,7 @@ export const AdminDashboardPage: React.FC = () => {
               </button>
             </div>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              ¿Deseas eliminar <strong className="text-[var(--text-primary)]">"{pendingCourseDelete.title}"</strong>? Se borrarán sus secciones, lecciones, adjuntos en Storage, matrículas y mensajes asociados. Esta acción no se puede deshacer.
+              ¿Deseas eliminar <strong className="text-[var(--text-primary)]">"{stripHtmlToPlainText(pendingCourseDelete.title)}"</strong>? Se borrarán sus secciones, lecciones, adjuntos en Storage, matrículas y mensajes asociados. Esta acción no se puede deshacer.
             </p>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button

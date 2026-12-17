@@ -27,6 +27,8 @@ import { fetchPublishedCourses } from '../../services/openLmsApi';
 import type { CourseRecord } from '../../types/database';
 import { HybridImage } from '../common/HybridImage';
 import { EnableInstructorModal } from '../modals/EnableInstructorModal';
+import { RichTextContent } from '../ui/RichTextContent';
+import { stripHtmlToPlainText } from '../../utils/richText';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -132,7 +134,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         (c) =>
           c &&
           c.is_published &&
-          ((c.title && c.title.toLowerCase().includes(q)) ||
+          ((c.title && stripHtmlToPlainText(c.title).toLowerCase().includes(q)) ||
             (c.instructor?.full_name &&
               c.instructor.full_name.toLowerCase().includes(q)) ||
             (c.area?.name && c.area.name.toLowerCase().includes(q)))
@@ -348,7 +350,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                           />
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-semibold truncate text-[var(--text-primary)]">
-                              {course.title}
+                              <RichTextContent html={course.title} inline />
                             </p>
                             <p className="text-[11px] truncate text-[var(--text-secondary)]">
                               {course.instructor?.full_name || 'Docente OpenLMS'}
@@ -568,7 +570,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                         />
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-semibold truncate text-[var(--text-primary)]">
-                            {course.title}
+                            <RichTextContent html={course.title} inline />
                           </p>
                           <p className="text-[10px] truncate text-[var(--text-secondary)]">
                             {course.instructor?.full_name || 'Docente OpenLMS'}

@@ -16,6 +16,7 @@ import {
   User,
 } from 'lucide-react';
 import { HybridImage } from '../components/common/HybridImage';
+import { RichTextContent } from '../components/ui/RichTextContent';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -816,7 +817,7 @@ export const ProfilePage: React.FC = () => {
                         to={`/courses/${enr.course?.slug || enr.course_id}`}
                         className="text-sm font-bold text-[var(--text-primary)] hover:underline break-words block"
                       >
-                        {enr.course?.title || 'Curso OpenLMS'}
+                        <RichTextContent html={enr.course?.title || 'Curso OpenLMS'} inline />
                       </Link>
                       <p className="text-[11px] text-[var(--text-secondary)]">
                         Progreso: {Math.round(enr.progress_percent)}%

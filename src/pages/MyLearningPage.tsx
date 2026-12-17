@@ -15,6 +15,8 @@ import {
 import { CourseCard } from '../components/catalog/CourseCard';
 import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
+import { RichTextContent } from '../components/ui/RichTextContent';
+import { stripHtmlToPlainText } from '../utils/richText';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -123,7 +125,7 @@ export const MyLearningPage: React.FC = () => {
   const handleUnenroll = async (courseId: string, courseTitle: string) => {
     if (!user) return;
     const confirmed = window.confirm(
-      `¿Estás seguro de que deseas desmatricularte del curso "${courseTitle}"?\n\nEsta acción removerá el curso de tu lista activa y borrará tu avance actual.`
+      `¿Estás seguro de que deseas desmatricularte del curso "${stripHtmlToPlainText(courseTitle)}"?\n\nEsta acción removerá el curso de tu lista activa y borrará tu avance actual.`
     );
     if (!confirmed) return;
 
@@ -187,7 +189,7 @@ export const MyLearningPage: React.FC = () => {
         'Última Actividad',
       ],
       rows: rp01Rows.map((r) => [
-        r.course_title,
+        stripHtmlToPlainText(r.course_title),
         r.area_name || 'General',
         `${Math.round(r.progress_percent)}%`,
         String(r.completed_lessons ?? 0),
@@ -213,7 +215,7 @@ export const MyLearningPage: React.FC = () => {
         'Estado',
       ],
       rows: rp02Rows.map((r) => [
-        r.course_title,
+        stripHtmlToPlainText(r.course_title),
         r.instructor_name,
         r.area_name,
         `${Math.round(r.progress_percent)}%`,
@@ -444,7 +446,7 @@ export const MyLearningPage: React.FC = () => {
                         <HybridImage
                           archivoId={c?.thumbnail_archivo_id}
                           fallbackUrl={c?.thumbnail_url}
-                          placeholderText={c?.title || 'Curso'}
+                          placeholderText={stripHtmlToPlainText(c?.title) || 'Curso'}
                           className="w-full h-full object-cover"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
@@ -455,7 +457,7 @@ export const MyLearningPage: React.FC = () => {
 
                       <div className="p-5 space-y-3">
                         <h3 className="text-base font-bold leading-snug line-clamp-2 text-[var(--text-primary)]">
-                          {c?.title || 'Curso OpenLMS'}
+                          <RichTextContent html={c?.title || 'Curso OpenLMS'} inline />
                         </h3>
 
                         {/* Barra de progreso (progress_percent) */}
@@ -635,7 +637,7 @@ export const MyLearningPage: React.FC = () => {
                                 to={`/courses/${c?.slug || enr.course_id}`}
                                 className="text-sm font-bold text-[var(--text-primary)] hover:underline break-words block"
                               >
-                                {c?.title || 'Curso OpenLMS'}
+                                <RichTextContent html={c?.title || 'Curso OpenLMS'} inline />
                               </Link>
                               <p className="text-xs text-[var(--text-secondary)] truncate">
                                 {c?.instructor?.full_name || 'Docente Titular'} · Avance{' '}
@@ -755,7 +757,7 @@ export const MyLearningPage: React.FC = () => {
                   <option value="all">Todos mis cursos inscritos</option>
                   {enrollments.map((e) => (
                     <option key={e.course_id} value={e.course_id}>
-                      {e.course?.title || e.course_id}
+                      {stripHtmlToPlainText(e.course?.title) || e.course_id}
                     </option>
                   ))}
                 </select>
@@ -796,7 +798,7 @@ export const MyLearningPage: React.FC = () => {
                         'Última Actividad',
                       ],
                       rows: rp01Rows.map((r) => [
-                        r.course_title,
+                        stripHtmlToPlainText(r.course_title),
                         r.area_name || 'General',
                         r.progress_percent,
                         r.completed_lessons ?? 0,
@@ -836,7 +838,9 @@ export const MyLearningPage: React.FC = () => {
                   ) : (
                     rp01Rows.map((row, idx) => (
                       <tr key={idx} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
-                        <td className="py-3 px-4 font-semibold">{row.course_title}</td>
+                        <td className="py-3 px-4 font-semibold">
+                          <RichTextContent html={row.course_title} inline />
+                        </td>
                         <td className="py-3 px-4 text-[var(--text-secondary)]">
                           {row.area_name || 'General'}
                         </td>
@@ -948,7 +952,9 @@ export const MyLearningPage: React.FC = () => {
                   ) : (
                     rp02Rows.map((row, idx) => (
                       <tr key={idx} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
-                        <td className="py-3 px-4 font-semibold">{row.course_title}</td>
+                        <td className="py-3 px-4 font-semibold">
+                          <RichTextContent html={row.course_title} inline />
+                        </td>
                         <td className="py-3 px-4 text-[var(--text-secondary)]">
                           {row.instructor_name}
                         </td>
