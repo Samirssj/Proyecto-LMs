@@ -7,6 +7,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  GraduationCap,
   Heart,
   Play,
   UserMinus,
@@ -46,7 +47,7 @@ export const MyLearningPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<
-    'in_progress' | 'completed' | 'favorites' | 'reports'
+    'in_progress' | 'completed' | 'grades' | 'favorites' | 'reports'
   >('in_progress');
 
   const cachedLearning = useMemo(() => (user ? getCachedStudentLearning(user.id) : null), [user?.id]);
@@ -336,6 +337,27 @@ export const MyLearningPage: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => setActiveTab('grades')}
+              className={`segmented-pill whitespace-nowrap ${
+                activeTab === 'grades'
+                  ? 'segmented-pill-active'
+                  : 'segmented-pill-inactive'
+              }`}
+            >
+              <GraduationCap className="w-4 h-4 shrink-0" />
+              <span>
+                Calificaciones (
+                {
+                  enrollments.filter(
+                    (e) => e.final_score !== null && e.final_score !== undefined
+                  ).length
+                }
+                )
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab('favorites')}
               className={`segmented-pill whitespace-nowrap ${
                 activeTab === 'favorites'
@@ -471,6 +493,22 @@ export const MyLearningPage: React.FC = () => {
                             ).toLocaleDateString('es-ES')}
                           </span>
                         </div>
+
+                        {enr.final_score !== null && enr.final_score !== undefined && (
+                          <div className="pt-1 flex items-center justify-between gap-2 text-[11px]">
+                            <span className="text-[var(--text-secondary)]">Calificación</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-semibold tabular-nums ${
+                                Number(enr.final_score) >= 70
+                                  ? 'status-badge-success'
+                                  : 'status-badge-error'
+                              }`}
+                            >
+                              {enr.final_score}/100 ·{' '}
+                              {Number(enr.final_score) >= 70 ? 'Aprobado' : 'No aprobado'}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -497,6 +535,166 @@ export const MyLearningPage: React.FC = () => {
                 );
               })}
             </div>
+          );
+        })()
+      ) : activeTab === 'grades' ? (
+        (() => {
+          const gradedList = enrollments.filter(
+            (e) => e.final_score !== null && e.final_score !== undefined
+          );
+          const passedList = gradedList.filter((e) => Number(e.final_score) >= 70);
+          const avgScore =
+            gradedList.length > 0
+              ? Math.round(
+                  (gradedList.reduce((acc, e) => acc + Number(e.final_score || 0), 0) /
+                    gradedList.length) *
+                    10
+                ) / 10
+              : null;
+
+          return (
+            <section className="glass-card rounded-3xl p-4 sm:p-6 lg:p-8 space-y-6">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                    Registro Académico · Solo Lectura
+                  </span>
+                  <h2 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">
+                    Calificaciones y Retroalimentación Global
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                    Consulta las calificaciones oficiales asignadas por tus docentes en cada curso matriculado.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
+                  <div className="p-3 rounded-2xl glass-pill text-center min-w-0">
+                    <span className="text-base sm:text-xl font-extrabold text-[var(--text-primary)] block tabular-nums">
+                      {avgScore !== null ? `${avgScore}` : '—'}
+                    </span>
+                    <span className="text-[10px] sm:text-xs text-[var(--text-secondary)] block truncate">
+                      Promedio
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-2xl glass-pill text-center min-w-0">
+                    <span className="text-base sm:text-xl font-extrabold text-[var(--text-primary)] block tabular-nums">
+                      {gradedList.length}/{enrollments.length}
+                    </span>
+                    <span className="text-[10px] sm:text-xs text-[var(--text-secondary)] block truncate">
+                      Evaluados
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-2xl glass-pill text-center min-w-0">
+                    <span className="text-base sm:text-xl font-extrabold text-[var(--status-success)] block tabular-nums">
+                      {passedList.length}
+                    </span>
+                    <span className="text-[10px] sm:text-xs text-[var(--text-secondary)] block truncate">
+                      Aprobados
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {enrollments.length === 0 ? (
+                <div className="py-10 text-center space-y-3">
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
+                    Aún no estás matriculado en ningún curso.
+                  </p>
+                  <Link
+                    to="/catalog"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full apple-btn-primary text-xs font-semibold"
+                  >
+                    <span>Explorar Catálogo Público</span>
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  {enrollments.map((enr) => {
+                    const c = enr.course;
+                    const isGraded =
+                      enr.final_score !== null && enr.final_score !== undefined;
+                    const isPassed = isGraded && Number(enr.final_score) >= 70;
+
+                    return (
+                      <article
+                        key={enr.id}
+                        className="rounded-2xl openlms-surface-1 p-4 sm:p-5 space-y-3 min-w-0"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-14 h-10 sm:w-16 sm:h-12 rounded-xl overflow-hidden border border-[var(--border-subtle)] shrink-0">
+                              <HybridImage
+                                archivoId={c?.thumbnail_archivo_id}
+                                fallbackUrl={c?.thumbnail_url}
+                                placeholderText={c?.area?.name || 'Curso'}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <Link
+                                to={`/courses/${c?.slug || enr.course_id}`}
+                                className="text-sm font-bold text-[var(--text-primary)] hover:underline break-words block"
+                              >
+                                {c?.title || 'Curso OpenLMS'}
+                              </Link>
+                              <p className="text-xs text-[var(--text-secondary)] truncate">
+                                {c?.instructor?.full_name || 'Docente Titular'} · Avance{' '}
+                                {Math.round(enr.progress_percent)}%
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center sm:flex-col sm:items-end justify-between gap-1.5 shrink-0">
+                            <span className="text-lg sm:text-xl font-extrabold text-[var(--text-primary)] tabular-nums">
+                              {isGraded ? `${enr.final_score} / 100` : 'Pendiente'}
+                            </span>
+                            <span
+                              className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${
+                                !isGraded
+                                  ? 'status-badge-warning'
+                                  : isPassed
+                                  ? 'status-badge-success'
+                                  : 'status-badge-error'
+                              }`}
+                            >
+                              {!isGraded
+                                ? 'Sin evaluar'
+                                : isPassed
+                                ? 'Aprobado'
+                                : 'No aprobado'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl openlms-surface-2 px-3.5 py-2.5 space-y-1 text-xs">
+                          <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-[var(--text-secondary)]">
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              Retroalimentación del docente
+                            </span>
+                            {enr.graded_at && (
+                              <span>
+                                Evaluado el{' '}
+                                {new Date(enr.graded_at).toLocaleDateString('es-ES', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[var(--text-secondary)] leading-relaxed break-words">
+                            {enr.grade_feedback ||
+                              (isGraded
+                                ? 'El docente registró tu calificación sin comentarios adicionales.'
+                                : 'Tu docente aún no ha registrado una calificación para este curso.')}
+                          </p>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
           );
         })()
       ) : activeTab === 'favorites' ? (

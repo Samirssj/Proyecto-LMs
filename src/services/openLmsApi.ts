@@ -25,6 +25,7 @@ import type {
   AdminUserItem,
   AreaRecord,
   CourseRecord,
+  CourseStudentGradeItem,
   DirectMessageRecord,
   EnrollmentRecord,
   LessonAttachment,
@@ -1198,6 +1199,13 @@ export async function fetchStudentLearningState(studentId: string): Promise<{
       (e) => ({
         ...e,
         progress_percent: Number(e.progress_percent ?? 0),
+        final_score:
+          e.final_score !== null && e.final_score !== undefined
+            ? Number(e.final_score)
+            : null,
+        grade_feedback: e.grade_feedback ? String(e.grade_feedback) : null,
+        graded_by: e.graded_by ? String(e.graded_by) : null,
+        graded_at: e.graded_at ? String(e.graded_at) : null,
         course: courseMap.get(e.course_id),
       })
     );
@@ -2786,5 +2794,151 @@ export async function adminDeleteUser(targetUserId: string): Promise<{
     deletedEmail: String(payload.deleted_email || ''),
     deletedCoursesCount: Number(payload.deleted_courses_count ?? 0),
     removedStorageCount,
+  };
+}
+
+/* ============================================================================
+ * SISTEMA GLOBAL DE EVALUACIONES Y CALIFICACIONES (DOCENTE Y ESTUDIANTE)
+ * ============================================================================ */
+
+/**
+ * Consulta los estudiantes matriculados en un curso del docente junto con su
+ * progreso actual, calificación final (0–100) y retroalimentación registrada.
+ */
+export async function fetchInstructorCourseGrades(
+  courseId: string
+): Promise<CourseStudentGradeItem[]> {
+  await requireSupabaseAuthUid();
+  if (!courseId) return [];
+
+  const { data: enrolls, error: enrollsErr } = await supabase
+    .from('enrollments')
+    .select(
+      'id, course_id, student_id, progress_percent, enrolled_at, last_activity_at, completed_at, final_score, grade_feedback, graded_by, graded_at'
+    )
+    .eq('course_id', courseId)
+    .order('enrolled_at', { ascending: false });
+
+  if (enrollsErr) {
+    logAndThrowSupabaseError('public.enrollments (SELECT calificaciones docente)', enrollsErr);
+  }
+
+  const rows = (enrolls || []) as Array<Record<string, unknown>>;
+  if (rows.length === 0) return [];
+
+  const studentIds = Array.from(
+    new Set(rows.map((r) => String(r.student_id || '')).filter(Boolean))
+  );
+
+  const [usersRes, profilesRes] = await Promise.all([
+    studentIds.length > 0
+      ? supabase.from('users').select('id, full_name, email').in('id', studentIds)
+      : Promise.resolve({ data: [], error: null }),
+    studentIds.length > 0
+      ? supabase
+          .from('social_profiles')
+          .select('user_id, avatar_url, avatar_archivo_id')
+          .in('user_id', studentIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  const userMap = new Map<string, { full_name: string; email: string }>();
+  for (const u of (usersRes.data || []) as Array<Record<string, unknown>>) {
+    userMap.set(String(u.id), {
+      full_name: String(u.full_name || 'Estudiante OpenLMS'),
+      email: String(u.email || ''),
+    });
+  }
+
+  const profileMap = new Map<
+    string,
+    { avatar_url: string | null; avatar_archivo_id: string | null }
+  >();
+  for (const p of (profilesRes.data || []) as Array<Record<string, unknown>>) {
+    profileMap.set(String(p.user_id), {
+      avatar_url: p.avatar_url ? String(p.avatar_url) : null,
+      avatar_archivo_id: p.avatar_archivo_id ? String(p.avatar_archivo_id) : null,
+    });
+  }
+
+  return rows.map((r) => {
+    const sid = String(r.student_id || '');
+    const u = userMap.get(sid);
+    const p = profileMap.get(sid);
+    return {
+      enrollment_id: String(r.id || ''),
+      course_id: String(r.course_id || courseId),
+      student_id: sid,
+      student_name: u?.full_name || 'Estudiante OpenLMS',
+      student_email: u?.email || '',
+      student_avatar_url: p?.avatar_url || null,
+      student_avatar_archivo_id: p?.avatar_archivo_id || null,
+      progress_percent: Number(r.progress_percent ?? 0),
+      enrolled_at: String(r.enrolled_at || ''),
+      last_activity_at: String(r.last_activity_at || r.enrolled_at || ''),
+      completed_at: r.completed_at ? String(r.completed_at) : null,
+      final_score:
+        r.final_score !== null && r.final_score !== undefined
+          ? Number(r.final_score)
+          : null,
+      grade_feedback: r.grade_feedback ? String(r.grade_feedback) : null,
+      graded_by: r.graded_by ? String(r.graded_by) : null,
+      graded_at: r.graded_at ? String(r.graded_at) : null,
+    };
+  });
+}
+
+/**
+ * Asigna o actualiza la calificación (0–100) y retroalimentación de un estudiante
+ * invocando la RPC protegida `public.instructor_grade_student`.
+ */
+export async function gradeStudentEnrollment(
+  enrollmentId: string,
+  finalScore: number,
+  feedback: string
+): Promise<{
+  enrollment_id: string;
+  final_score: number;
+  grade_feedback: string | null;
+  graded_at: string;
+}> {
+  const authUid = await requireSupabaseAuthUid();
+
+  if (!enrollmentId) {
+    throw new Error('Identificador de matrícula inválido.');
+  }
+  if (!Number.isFinite(finalScore) || finalScore < 0 || finalScore > 100) {
+    throw new Error('La calificación debe ser un número entre 0 y 100.');
+  }
+
+  const normalizedScore = Math.round(finalScore * 100) / 100;
+  const cleanFeedback = feedback.trim();
+
+  const { data, error } = await supabase.rpc('instructor_grade_student', {
+    p_enrollment_id: enrollmentId,
+    p_final_score: normalizedScore,
+    p_feedback: cleanFeedback || null,
+  });
+
+  if (error) {
+    logAndThrowSupabaseError('RPC instructor_grade_student', error);
+  }
+
+  invalidateStudentLearningCache(authUid);
+
+  const row = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+  return {
+    enrollment_id: String(row.id || row.enrollment_id || enrollmentId),
+    final_score:
+      row.final_score !== null && row.final_score !== undefined
+        ? Number(row.final_score)
+        : normalizedScore,
+    grade_feedback:
+      row.grade_feedback !== undefined
+        ? row.grade_feedback
+          ? String(row.grade_feedback)
+          : null
+        : cleanFeedback || null,
+    graded_at: row.graded_at ? String(row.graded_at) : new Date().toISOString(),
   };
 }

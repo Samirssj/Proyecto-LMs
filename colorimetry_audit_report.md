@@ -1,27 +1,12 @@
 # Reporte de Auditoría Colorimétrica Objetiva — OpenLMS
 
-- **Fecha de medición:** 2026-12-03T16:40:40.639Z
+- **Fecha de medición:** 2026-12-17T18:32:45.144Z
 - **Archivos escaneados:** 31 (`src/**/*.{css,tsx,ts}`)
 - **Rutas auditadas en Chrome Headless (Dark + Light):** 7 (`/catalog`, `/courses/aprende-a-detectar-y-defenderte-del-phishing-hacking-etico`, `/auth`, `/my-learning`, `/messages`, `/profile`, `/studio`)
 
-## Tabla Comparativa Final (Antes vs. Después)
-
-| Métrica Colorimétrica | Antes (Línea Base) | Después (Saneado) | Variación |
-| --- | ---: | ---: | ---: |
-| Colores hex únicos hardcodeados fuera de tokens | 43 | **0** | -43 |
-| Ocurrencias de colores hardcodeados en UI | 431 | **0** | -431 |
-| Referencias a tokens CSS (`var(--*)`) | 449 | **856** | +407 |
-| Índice de Adherencia a Tokens (%) | 51% | **100%** | +49.0 pp |
-| Marcadores de IA detectados (`cyan/sky/purple/neón`) | 4 | **0** | -4 |
-| Sombras con tintes artificiales (*glows*) | 0 | **0** | 0 |
-| Fallos WCAG 2.1 AA en **Modo Oscuro** | 31 | **0** | -31 |
-| Fallos WCAG 2.1 AA en **Modo Claro** | 88 | **0** | -88 |
-| Total Fallos WCAG 2.1 AA (Dark + Light) | 119 | **0** | -119 |
-| Máx. tonos saturados ($S > 70\%$) por pantalla (Dark / Light) | 1 / 1 | **1 / 1** | — |
-
 ## 1. Auditoría Estática de Código (`src/**/*.{css,tsx,ts}`)
 
-- **Índice de Adherencia a Tokens:** **100%** (856 referencias `var(--*)` vs. 0 colores hardcodeados en componentes/páginas).
+- **Índice de Adherencia a Tokens:** **100%** (912 referencias `var(--*)` vs. 0 colores hardcodeados en componentes/páginas).
 - **Colores hex únicos fuera de `src/index.css`:** **0**
 - **Clases utilitarias de color Tailwind distintas:** 114
 - **Sombras con tinte (*glows*):** 0
@@ -33,8 +18,8 @@
 
 | Ruta | Elementos medidos | Fallos WCAG AA | Distribución 60-30-10 (Base / Superficie / Acento) | Tonos saturados ($S > 70\%$) |
 | --- | ---: | ---: | --- | ---: |
-| `/catalog` | 73 | 0 | 96.8% / 3.2% / 0% | 0 |
-| `/courses/aprende-a-detectar-y-defenderte-del-phishing-hacking-etico` | 44 | 0 | 94.8% / 5.2% / 0% | 0 |
+| `/catalog` | 85 | 0 | 92.3% / 7.7% / 0% | 0 |
+| `/courses/aprende-a-detectar-y-defenderte-del-phishing-hacking-etico` | 61 | 0 | 94.8% / 5.2% / 0% | 0 |
 | `/auth` | 20 | 0 | 91.3% / 8.7% / 0% | 0 |
 | `/my-learning` | 10 | 0 | 97.1% / 2.9% / 0% | 0 |
 | `/messages` | 10 | 0 | 97.7% / 2.3% / 0% | 0 |
@@ -47,8 +32,8 @@ _0 fallos de contraste WCAG 2.1 AA en Modo Oscuro._
 
 | Ruta | Elementos medidos | Fallos WCAG AA | Distribución 60-30-10 (Base / Superficie / Acento) | Tonos saturados ($S > 70\%$) |
 | --- | ---: | ---: | --- | ---: |
-| `/catalog` | 91 | 0 | 35% / 65% / 0% | 0 |
-| `/courses/aprende-a-detectar-y-defenderte-del-phishing-hacking-etico` | 44 | 0 | 35% / 65% / 0% | 0 |
+| `/catalog` | 85 | 0 | 35% / 65% / 0% | 0 |
+| `/courses/aprende-a-detectar-y-defenderte-del-phishing-hacking-etico` | 60 | 0 | 35% / 65% / 0% | 0 |
 | `/auth` | 20 | 0 | 35% / 65% / 0% | 0 |
 | `/my-learning` | 10 | 0 | 38.1% / 61.9% / 0% | 0 |
 | `/messages` | 10 | 0 | 38.6% / 61.4% / 0% | 0 |

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  Award,
   Camera,
   Check,
   CheckCircle2,
@@ -18,10 +19,13 @@ import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { getCachedAreas } from '../services/apiCache';
-import { uploadHybridBinaryFile } from '../services/hybridFileService';
-import { fetchAreas } from '../services/openLmsApi';
-import type { AreaRecord } from '../types/database';
+import { getCachedAreas, getCachedStudentLearning } from '../services/apiCache';
+import {
+  isSupportedImageFile,
+  uploadHybridBinaryFile,
+} from '../services/hybridFileService';
+import { fetchAreas, fetchStudentLearningState } from '../services/openLmsApi';
+import type { AreaRecord, EnrollmentRecord } from '../types/database';
 
 function isValidHttpUrl(value: string): boolean {
   if (!value.trim()) return true;
@@ -78,10 +82,43 @@ export const ProfilePage: React.FC = () => {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
+  // Registro global de calificaciones del estudiante (solo lectura)
+  const [studentEnrollments, setStudentEnrollments] = useState<EnrollmentRecord[]>(
+    () => (user ? getCachedStudentLearning(user.id)?.enrollments ?? [] : [])
+  );
+  const [loadingStudentGrades, setLoadingStudentGrades] = useState<boolean>(false);
+
   useEffect(() => {
     if (areas.length > 0) return;
     fetchAreas().then(setAreas);
   }, [areas.length]);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setStudentEnrollments([]);
+      return;
+    }
+    let active = true;
+    const cached = getCachedStudentLearning(user.id);
+    if (cached) {
+      setStudentEnrollments(cached.enrollments);
+    } else {
+      setLoadingStudentGrades(true);
+    }
+    fetchStudentLearningState(user.id)
+      .then((res) => {
+        if (active) setStudentEnrollments(res.enrollments);
+      })
+      .catch(() => {
+        // Silencioso en perfil si no hay conectividad
+      })
+      .finally(() => {
+        if (active) setLoadingStudentGrades(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (user) {
@@ -114,6 +151,13 @@ export const ProfilePage: React.FC = () => {
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !user) return;
+    if (!file.type.startsWith('image/') && !isSupportedImageFile(file)) {
+      setProfileError(
+        'Selecciona un archivo de imagen válido (PNG, JPG, JPEG, WEBP, GIF, AVIF o BMP).'
+      );
+      e.target.value = '';
+      return;
+    }
 
     setUploadingAvatar(true);
     setProfileError(null);
@@ -144,6 +188,7 @@ export const ProfilePage: React.FC = () => {
       );
     } finally {
       setUploadingAvatar(false);
+      e.target.value = '';
     }
   };
 
@@ -708,6 +753,106 @@ export const ProfilePage: React.FC = () => {
                 una contraseña local en OpenLMS.
               </p>
             </div>
+          </div>
+        )}
+      </section>
+
+      {/* TARJETA 4: REGISTRO GLOBAL DE CALIFICACIONES (SOLO LECTURA) */}
+      <section className="glass-card rounded-3xl p-6 sm:p-8 space-y-5 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl glass-pill flex items-center justify-center text-[var(--text-primary)] shrink-0">
+              <Award className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-[var(--text-primary)]">
+                4. Registro Global de Calificaciones
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Historial académico en modo solo lectura con notas y retroalimentación de tus docentes.
+              </p>
+            </div>
+          </div>
+
+          <Link
+            to="/my-learning"
+            className="touch-target px-4 py-2 rounded-full apple-btn-secondary text-xs font-semibold inline-flex items-center justify-center shrink-0"
+          >
+            Ir a Mi Aprendizaje
+          </Link>
+        </div>
+
+        {loadingStudentGrades && studentEnrollments.length === 0 ? (
+          <div className="space-y-2.5 animate-pulse">
+            <div className="h-16 rounded-2xl openlms-surface-2" />
+            <div className="h-16 rounded-2xl openlms-surface-2" />
+          </div>
+        ) : studentEnrollments.length === 0 ? (
+          <div className="rounded-2xl openlms-surface-2 p-5 text-center space-y-2">
+            <p className="text-xs sm:text-sm font-medium text-[var(--text-secondary)]">
+              Aún no tienes cursos inscritos con calificaciones registradas.
+            </p>
+            <Link
+              to="/catalog"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full apple-btn-primary text-xs font-semibold"
+            >
+              Explorar Catálogo
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {studentEnrollments.map((enr) => {
+              const isGraded =
+                enr.final_score !== null && enr.final_score !== undefined;
+              const isPassed = isGraded && Number(enr.final_score) >= 70;
+              return (
+                <article
+                  key={enr.id}
+                  className="rounded-2xl openlms-surface-2 p-4 space-y-2 min-w-0"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link
+                        to={`/courses/${enr.course?.slug || enr.course_id}`}
+                        className="text-sm font-bold text-[var(--text-primary)] hover:underline break-words block"
+                      >
+                        {enr.course?.title || 'Curso OpenLMS'}
+                      </Link>
+                      <p className="text-[11px] text-[var(--text-secondary)]">
+                        Progreso: {Math.round(enr.progress_percent)}%
+                        {enr.graded_at
+                          ? ` · Evaluado el ${new Date(enr.graded_at).toLocaleDateString('es-ES')}`
+                          : ''}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-sm font-extrabold text-[var(--text-primary)] tabular-nums">
+                        {isGraded ? `${enr.final_score}/100` : 'Pendiente'}
+                      </span>
+                      <span
+                        className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${
+                          !isGraded
+                            ? 'status-badge-warning'
+                            : isPassed
+                            ? 'status-badge-success'
+                            : 'status-badge-error'
+                        }`}
+                      >
+                        {!isGraded ? 'Sin evaluar' : isPassed ? 'Aprobado' : 'No aprobado'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {enr.grade_feedback && (
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed pt-1 border-t border-[var(--border-subtle)] break-words">
+                      <strong className="text-[var(--text-primary)]">Retroalimentación:</strong>{' '}
+                      {enr.grade_feedback}
+                    </p>
+                  )}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>

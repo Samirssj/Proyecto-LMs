@@ -191,7 +191,29 @@ export interface EnrollmentRecord {
   enrolled_at: string;
   last_activity_at: string;
   completed_at: string | null;
+  final_score?: number | null;
+  grade_feedback?: string | null;
+  graded_by?: string | null;
+  graded_at?: string | null;
   course?: CourseRecord;
+}
+
+export interface CourseStudentGradeItem {
+  enrollment_id: string;
+  course_id: string;
+  student_id: string;
+  student_name: string;
+  student_email: string;
+  student_avatar_url: string | null;
+  student_avatar_archivo_id: string | null;
+  progress_percent: number;
+  enrolled_at: string;
+  last_activity_at: string;
+  completed_at: string | null;
+  final_score: number | null;
+  grade_feedback: string | null;
+  graded_by: string | null;
+  graded_at: string | null;
 }
 
 export interface CourseFavoriteRecord {

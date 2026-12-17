@@ -22,6 +22,38 @@ export function getCachedBinaryBlobUrl(key?: string | null): string | null {
   return blobUrlCache.get(key) || null;
 }
 
+const IMAGE_FILE_EXTENSIONS = new Set([
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+  'gif',
+  'avif',
+  'bmp',
+  'svg',
+  'ico',
+  'tif',
+  'tiff',
+  'heic',
+  'heif',
+]);
+
+/**
+ * Valida de forma universal si un File es una imagen (PNG, JPG, JPEG, WEBP, GIF, AVIF, BMP, etc.)
+ * comprobando `file.type.startsWith('image/')` y con respaldo por extensión cuando el navegador
+ * omite el MIME type.
+ */
+export function isSupportedImageFile(file: File): boolean {
+  if (!file) return false;
+  if (typeof file.type === 'string' && file.type.toLowerCase().startsWith('image/')) {
+    return true;
+  }
+  const ext = file.name.includes('.')
+    ? file.name.substring(file.name.lastIndexOf('.') + 1).toLowerCase()
+    : '';
+  return IMAGE_FILE_EXTENSIONS.has(ext);
+}
+
 /**
  * Compresión automática de imágenes en cliente usando <canvas> antes de persistir en BYTEA:
  * - Ancho máximo: 1280px (512px para avatares)
@@ -35,7 +67,7 @@ export async function compressImageForBytea(
   if (
     typeof window === 'undefined' ||
     typeof document === 'undefined' ||
-    !file.type.startsWith('image/') ||
+    !isSupportedImageFile(file) ||
     file.type === 'image/svg+xml' ||
     file.type === 'image/gif'
   ) {
@@ -211,7 +243,7 @@ export async function uploadHybridBinaryFile(
     usuarioId,
     titulo,
     descripcion = '',
-    tipo = originalFile.type.startsWith('image/')
+    tipo = isSupportedImageFile(originalFile)
       ? 'imagen'
       : originalFile.type.startsWith('video/')
       ? 'video'
@@ -220,11 +252,17 @@ export async function uploadHybridBinaryFile(
     onProgress,
   } = params;
 
+  if (tipo === 'imagen' && !isSupportedImageFile(originalFile)) {
+    throw new Error(
+      'El archivo seleccionado no es una imagen válida. Formatos admitidos: PNG, JPG, JPEG, WEBP, GIF, AVIF y BMP.'
+    );
+  }
+
   onProgress?.(10);
 
   // Compresión automática de imágenes en cliente (<canvas> WebP/JPEG, <= 1280px, < 250 KB)
   const file =
-    tipo === 'imagen' || originalFile.type.startsWith('image/')
+    tipo === 'imagen' || isSupportedImageFile(originalFile)
       ? await compressImageForBytea(originalFile, {
           maxWidth: tipoEntidad === 'avatar' ? 512 : 1280,
           quality: 0.82,
@@ -240,7 +278,7 @@ export async function uploadHybridBinaryFile(
   const uuid = crypto.randomUUID();
   const nombreUnico = `${uuid}${ext}`;
   const urlRelativa = `uploads/${nombreUnico}`;
-  const mimeType = file.type || 'application/octet-stream';
+  const mimeType = inferAttachmentMimeType(file.name, file.type);
 
   // Intentamos primero mediante el Backend Java (/subir-archivo) solo si el circuit breaker está cerrado (máx 800 ms)
   if (isJavaBackendAvailable()) {
@@ -510,7 +548,7 @@ export function detectAttachmentCategory(
   ) {
     return 'archive';
   }
-  if (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) {
+  if (mime.startsWith('image/') || IMAGE_FILE_EXTENSIONS.has(ext)) {
     return 'image';
   }
   return 'other';
@@ -544,6 +582,12 @@ function inferAttachmentMimeType(fileName: string, rawMime = ''): string {
     jpeg: 'image/jpeg',
     webp: 'image/webp',
     gif: 'image/gif',
+    avif: 'image/avif',
+    bmp: 'image/bmp',
+    svg: 'image/svg+xml',
+    ico: 'image/x-icon',
+    tif: 'image/tiff',
+    tiff: 'image/tiff',
   };
   return map[ext] || 'application/octet-stream';
 }
@@ -592,6 +636,46 @@ export async function uploadLessonAttachmentToStorage(
       file_category: fileCategory,
       file_size_bytes: file.size,
     };
+  }
+
+  // Fallback universal para imágenes modernas o poco comunes (ej. AVIF, BMP) si el bucket restringe su MIME
+  if (
+    directErr &&
+    isSupportedImageFile(file) &&
+    /mime|not supported/i.test(directErr.message || '')
+  ) {
+    const converted = await compressImageForBytea(file, {
+      maxWidth: 1920,
+      quality: 0.88,
+      targetMaxBytes: 1024 * 1024,
+    });
+    const convertedMime = inferAttachmentMimeType(converted.name, converted.type);
+    const convertedPath = `attachments/${safeCourseId}/${safeLessonId}/${crypto.randomUUID()}_${sanitizeStorageFileName(
+      converted.name
+    )}`;
+    const { data: convUp, error: convErr } = await supabase.storage
+      .from('course-media')
+      .upload(convertedPath, converted, {
+        cacheControl: '31536000',
+        upsert: true,
+        contentType: convertedMime,
+      });
+
+    if (!convErr && convUp) {
+      onProgress?.(90);
+      const { data: publicData } = supabase.storage
+        .from('course-media')
+        .getPublicUrl(convertedPath);
+      onProgress?.(100);
+      return {
+        file_name: file.name,
+        file_url: publicData.publicUrl,
+        storage_path: convertedPath,
+        mime_type: convertedMime,
+        file_category: 'image',
+        file_size_bytes: converted.size,
+      };
+    }
   }
 
   // Segundo intento mediante URL prefirmada

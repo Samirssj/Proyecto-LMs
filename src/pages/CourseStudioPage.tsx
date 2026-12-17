@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  Award,
   Check,
   CheckCircle2,
+  ClipboardCheck,
   Download,
   Edit3,
   Eye,
@@ -14,11 +16,13 @@ import {
   GraduationCap,
   Image as ImageIcon,
   Layers,
+  Loader2,
   MonitorPlay,
   Paperclip,
   Plus,
   Presentation,
   RefreshCw,
+  Search,
   ShieldAlert,
   Trash2,
   UploadCloud,
@@ -37,6 +41,7 @@ import {
   detectAttachmentCategory,
   formatFileSizeBytes,
   getStreamingEmbedUrl,
+  isSupportedImageFile,
   uploadCourseMediaWithSignedUrl,
   uploadHybridBinaryFile,
   uploadLessonAttachmentToStorage,
@@ -49,8 +54,10 @@ import {
   deleteSectionInStudio,
   fetchAreas,
   fetchCourseOutline,
+  fetchInstructorCourseGrades,
   fetchLessonContent,
   fetchStudioCoursesSummary,
+  gradeStudentEnrollment,
   publishCourseInStudio,
   saveCourseInStudio,
   saveLessonAttachments,
@@ -70,6 +77,7 @@ import {
 import type {
   AreaRecord,
   CourseRecord,
+  CourseStudentGradeItem,
   LessonAttachmentCategory,
   LessonAttachmentInput,
   LessonRecord,
@@ -110,7 +118,7 @@ export const CourseStudioPage: React.FC = () => {
   const auditLoggedRef = useRef(false);
 
   const [activeStudioTab, setActiveStudioTab] = useState<
-    'my_courses' | 'builder' | 'reports'
+    'my_courses' | 'builder' | 'grading' | 'reports'
   >('my_courses');
 
   const cachedAreas = useMemo(() => getCachedAreas(), []);
@@ -198,6 +206,16 @@ export const CourseStudioPage: React.FC = () => {
   const [rp05FromDate, setRp05FromDate] = useState('');
   const [rp05ToDate, setRp05ToDate] = useState('');
   const [rp05Rows, setRp05Rows] = useState<VwRp05AccessAuditLogs[]>([]);
+
+  // Estado de Evaluación y Calificaciones por Curso (Docente)
+  const [gradingCourseId, setGradingCourseId] = useState<string>('');
+  const [gradingStudents, setGradingStudents] = useState<CourseStudentGradeItem[]>([]);
+  const [loadingGrades, setLoadingGrades] = useState<boolean>(false);
+  const [gradingSearch, setGradingSearch] = useState<string>('');
+  const [gradeDrafts, setGradeDrafts] = useState<
+    Record<string, { score: string; feedback: string }>
+  >({});
+  const [savingGradeId, setSavingGradeId] = useState<string | null>(null);
 
   /**
    * GUARDIA RBAC ESTRICTO (< 30 ms — EAC-02, RF08 CA1):
@@ -307,6 +325,142 @@ export const CourseStudioPage: React.FC = () => {
     }).then(setRp05Rows).catch((err) => console.warn('RP05 error:', err));
   }, [user?.id, rp05HttpStatus, rp05EndpointQuery, rp05FromDate, rp05ToDate, activeStudioTab]);
 
+  // Seleccionar automáticamente un curso al abrir la pestaña Evaluación y Calificaciones
+  useEffect(() => {
+    if (!gradingCourseId && studioCourses.length > 0) {
+      setGradingCourseId(editingCourseId || studioCourses[0].id);
+    }
+  }, [gradingCourseId, studioCourses, editingCourseId]);
+
+  const loadCourseGradesList = async (courseId: string) => {
+    if (!courseId) {
+      setGradingStudents([]);
+      return;
+    }
+    setLoadingGrades(true);
+    try {
+      const list = await fetchInstructorCourseGrades(courseId);
+      setGradingStudents(list);
+      setGradeDrafts((prev) => {
+        const next: Record<string, { score: string; feedback: string }> = { ...prev };
+        for (const item of list) {
+          next[item.enrollment_id] = {
+            score:
+              item.final_score !== null && item.final_score !== undefined
+                ? String(item.final_score)
+                : '',
+            feedback: item.grade_feedback || '',
+          };
+        }
+        return next;
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo cargar la lista de estudiantes matriculados para evaluar.',
+      });
+    } finally {
+      setLoadingGrades(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!user || !user.is_instructor || activeStudioTab !== 'grading' || !gradingCourseId) {
+      return;
+    }
+    void loadCourseGradesList(gradingCourseId);
+  }, [user?.id, activeStudioTab, gradingCourseId]);
+
+  const filteredGradingStudents = useMemo(() => {
+    const q = gradingSearch.trim().toLowerCase();
+    if (!q) return gradingStudents;
+    return gradingStudents.filter(
+      (s) =>
+        s.student_name.toLowerCase().includes(q) ||
+        s.student_email.toLowerCase().includes(q)
+    );
+  }, [gradingStudents, gradingSearch]);
+
+  const gradingSummary = useMemo(() => {
+    const graded = gradingStudents.filter(
+      (s) => s.final_score !== null && s.final_score !== undefined
+    );
+    const passed = graded.filter((s) => Number(s.final_score) >= 70);
+    const avg =
+      graded.length > 0
+        ? Math.round(
+            (graded.reduce((sum, s) => sum + Number(s.final_score || 0), 0) / graded.length) *
+              10
+          ) / 10
+        : null;
+    return {
+      total: gradingStudents.length,
+      gradedCount: graded.length,
+      passedCount: passed.length,
+      average: avg,
+    };
+  }, [gradingStudents]);
+
+  const handleSaveStudentGrade = async (student: CourseStudentGradeItem) => {
+    const draft = gradeDrafts[student.enrollment_id] || { score: '', feedback: '' };
+    const rawScore = draft.score.trim();
+    if (!rawScore) {
+      setFeedback({
+        type: 'error',
+        text: `Ingresa una calificación numérica (0–100) para ${student.student_name}.`,
+      });
+      return;
+    }
+    const parsed = Number(rawScore.replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+      setFeedback({
+        type: 'error',
+        text: 'La calificación debe estar comprendida entre 0 y 100.',
+      });
+      return;
+    }
+
+    setSavingGradeId(student.enrollment_id);
+    setFeedback(null);
+    try {
+      const saved = await gradeStudentEnrollment(
+        student.enrollment_id,
+        parsed,
+        draft.feedback
+      );
+      setGradingStudents((prev) =>
+        prev.map((row) =>
+          row.enrollment_id === student.enrollment_id
+            ? {
+                ...row,
+                final_score: saved.final_score,
+                grade_feedback: saved.grade_feedback,
+                graded_at: saved.graded_at,
+                graded_by: user?.id || row.graded_by,
+              }
+            : row
+        )
+      );
+      setFeedback({
+        type: 'success',
+        text: `Calificación guardada para ${student.student_name}: ${saved.final_score}/100.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo guardar la calificación del estudiante.',
+      });
+    } finally {
+      setSavingGradeId(null);
+    }
+  };
+
   // Estado de carga inicial de autenticación
   if (authLoading && !user) {
     return (
@@ -412,6 +566,14 @@ export const CourseStudioPage: React.FC = () => {
   const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith('image/') && !isSupportedImageFile(file)) {
+      setFeedback({
+        type: 'error',
+        text: 'Selecciona un archivo de imagen válido (PNG, JPG, JPEG, WEBP, GIF, AVIF o BMP).',
+      });
+      e.target.value = '';
+      return;
+    }
     setUploadingThumb(true);
     setThumbProgress(10);
     setFeedback(null);
@@ -438,6 +600,7 @@ export const CourseStudioPage: React.FC = () => {
       });
     } finally {
       setUploadingThumb(false);
+      e.target.value = '';
     }
   };
 
@@ -634,6 +797,14 @@ export const CourseStudioPage: React.FC = () => {
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith('image/') && !isSupportedImageFile(file)) {
+      setFeedback({
+        type: 'error',
+        text: 'Selecciona un archivo de imagen válido (PNG, JPG, JPEG, WEBP, GIF, AVIF o BMP).',
+      });
+      e.target.value = '';
+      return;
+    }
     try {
       const uploaded = await uploadHybridBinaryFile({
         file,
@@ -660,6 +831,8 @@ export const CourseStudioPage: React.FC = () => {
         type: 'error',
         text: err instanceof Error ? err.message : 'Error al subir imagen',
       });
+    } finally {
+      e.target.value = '';
     }
   };
 
@@ -1095,6 +1268,19 @@ export const CourseStudioPage: React.FC = () => {
 
           <button
             type="button"
+            onClick={() => setActiveStudioTab('grading')}
+            className={`segmented-pill whitespace-nowrap ${
+              activeStudioTab === 'grading'
+                ? 'segmented-pill-active'
+                : 'segmented-pill-inactive'
+            }`}
+          >
+            <ClipboardCheck className="w-4 h-4 shrink-0" />
+            <span>3. Evaluación y Calificaciones</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveStudioTab('reports')}
             className={`segmented-pill whitespace-nowrap ${
               activeStudioTab === 'reports'
@@ -1103,7 +1289,7 @@ export const CourseStudioPage: React.FC = () => {
             }`}
           >
             <FileText className="w-4 h-4 shrink-0" />
-            <span>3. Reportes Docentes y Auditoría</span>
+            <span>4. Reportes Docentes y Auditoría</span>
           </button>
         </div>
       </div>
@@ -2001,7 +2187,7 @@ export const CourseStudioPage: React.FC = () => {
                           <input
                             type="file"
                             multiple
-                            accept=".mp4,.webm,.mov,.pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.csv,.zip,.rar,.7z,.txt,.md,.json,.png,.jpg,.jpeg,.webp,.gif"
+                            accept="image/*,.mp4,.webm,.mov,.pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.csv,.zip,.rar,.7z,.txt,.md,.json"
                             onChange={(e) => {
                               if (e.target.files?.length) {
                                 handleAddAttachmentFiles(e.target.files);
@@ -2185,7 +2371,294 @@ export const CourseStudioPage: React.FC = () => {
         </div>
       )}
 
-      {/* PESTAÑA 3: REPORTES DOCENTES Y AUDITORÍA (RP03, RP04 y RP05 — TABLA 19 ERS) */}
+      {/* PESTAÑA 3: EVALUACIÓN Y CALIFICACIONES POR CURSO (DOCENTE) */}
+      {activeStudioTab === 'grading' && (
+        <section className="glass-card rounded-3xl p-4 sm:p-6 lg:p-8 space-y-6 min-w-0">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+            <div className="space-y-1 min-w-0">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                Panel Docente · Evaluación Académica
+              </span>
+              <h2 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">
+                Evaluación y Calificaciones
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                Selecciona uno de tus cursos para revisar el avance de cada estudiante, asignar su calificación (0–100) y escribir retroalimentación.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+              <select
+                aria-label="Seleccionar curso para calificar"
+                value={gradingCourseId}
+                onChange={(e) => setGradingCourseId(e.target.value)}
+                disabled={studioCourses.length === 0}
+                className="touch-target px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-medium openlms-input min-w-0 sm:max-w-xs"
+              >
+                {studioCourses.length === 0 ? (
+                  <option value="">Sin cursos creados</option>
+                ) : (
+                  studioCourses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))
+                )}
+              </select>
+
+              <button
+                type="button"
+                disabled={!gradingCourseId || loadingGrades}
+                onClick={() => void loadCourseGradesList(gradingCourseId)}
+                className="touch-target px-4 py-2.5 rounded-full apple-btn-secondary text-xs font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingGrades ? 'animate-spin' : ''}`} />
+                <span>Actualizar</span>
+              </button>
+            </div>
+          </div>
+
+          {studioCourses.length === 0 ? (
+            <div className="py-10 text-center space-y-3">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                Crea y publica un curso para evaluar estudiantes matriculados.
+              </p>
+              <button
+                type="button"
+                onClick={handleStartCreateNewCourse}
+                className="touch-target px-5 py-2.5 rounded-full apple-btn-primary text-xs font-semibold"
+              >
+                Crear mi primer curso
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Resumen numérico del curso seleccionado */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="rounded-2xl openlms-surface-2 p-3.5 sm:p-4 space-y-1 min-w-0">
+                  <span className="text-[11px] font-semibold text-[var(--text-secondary)] block truncate">
+                    Inscritos
+                  </span>
+                  <span className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tabular-nums">
+                    {gradingSummary.total}
+                  </span>
+                </div>
+                <div className="rounded-2xl openlms-surface-2 p-3.5 sm:p-4 space-y-1 min-w-0">
+                  <span className="text-[11px] font-semibold text-[var(--text-secondary)] block truncate">
+                    Evaluados
+                  </span>
+                  <span className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tabular-nums">
+                    {gradingSummary.gradedCount} / {gradingSummary.total}
+                  </span>
+                </div>
+                <div className="rounded-2xl openlms-surface-2 p-3.5 sm:p-4 space-y-1 min-w-0">
+                  <span className="text-[11px] font-semibold text-[var(--text-secondary)] block truncate">
+                    Aprobados (≥ 70)
+                  </span>
+                  <span className="text-xl sm:text-2xl font-extrabold text-[var(--status-success)] tabular-nums">
+                    {gradingSummary.passedCount}
+                  </span>
+                </div>
+                <div className="rounded-2xl openlms-surface-2 p-3.5 sm:p-4 space-y-1 min-w-0">
+                  <span className="text-[11px] font-semibold text-[var(--text-secondary)] block truncate">
+                    Promedio del curso
+                  </span>
+                  <span className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tabular-nums">
+                    {gradingSummary.average !== null ? `${gradingSummary.average}/100` : '—'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Buscador de estudiantes */}
+              <div className="relative max-w-md">
+                <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={gradingSearch}
+                  onChange={(e) => setGradingSearch(e.target.value)}
+                  placeholder="Buscar estudiante por nombre o correo..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-full text-xs sm:text-sm openlms-input"
+                />
+              </div>
+
+              {/* Listado de estudiantes matriculados con formulario de nota */}
+              {loadingGrades ? (
+                <div className="space-y-3 animate-pulse">
+                  {[1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className="h-32 rounded-2xl openlms-surface-2"
+                    />
+                  ))}
+                </div>
+              ) : filteredGradingStudents.length === 0 ? (
+                <div className="py-10 text-center space-y-2 rounded-2xl openlms-surface-2 px-4">
+                  <Users className="w-8 h-8 mx-auto text-[var(--text-secondary)]" />
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
+                    {gradingStudents.length === 0
+                      ? 'Todavía no hay estudiantes matriculados en este curso.'
+                      : 'Ningún estudiante coincide con tu búsqueda.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {filteredGradingStudents.map((st) => {
+                    const draft = gradeDrafts[st.enrollment_id] || {
+                      score:
+                        st.final_score !== null && st.final_score !== undefined
+                          ? String(st.final_score)
+                          : '',
+                      feedback: st.grade_feedback || '',
+                    };
+                    const isGraded =
+                      st.final_score !== null && st.final_score !== undefined;
+                    const isPassed = isGraded && Number(st.final_score) >= 70;
+                    const isSaving = savingGradeId === st.enrollment_id;
+
+                    return (
+                      <article
+                        key={st.enrollment_id}
+                        className="rounded-2xl openlms-surface-1 p-4 sm:p-5 space-y-4 min-w-0"
+                      >
+                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <HybridImage
+                              archivoId={st.student_avatar_archivo_id}
+                              fallbackUrl={st.student_avatar_url}
+                              placeholderText={st.student_name.slice(0, 2)}
+                              className="w-10 h-10 rounded-full object-cover border border-[var(--border-subtle)] shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h3 className="text-sm font-bold text-[var(--text-primary)] truncate">
+                                  {st.student_name}
+                                </h3>
+                                <span
+                                  className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${
+                                    !isGraded
+                                      ? 'status-badge-warning'
+                                      : isPassed
+                                      ? 'status-badge-success'
+                                      : 'status-badge-error'
+                                  }`}
+                                >
+                                  {!isGraded
+                                    ? 'Pendiente de evaluación'
+                                    : isPassed
+                                    ? `Aprobado (${st.final_score}/100)`
+                                    : `No aprobado (${st.final_score}/100)`}
+                                </span>
+                              </div>
+                              <p className="text-xs text-[var(--text-secondary)] truncate">
+                                {st.student_email}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 flex-wrap text-xs text-[var(--text-secondary)] shrink-0">
+                            <div className="flex items-center gap-2">
+                              <span>Avance:</span>
+                              <div className="w-24 h-2 rounded-full bg-[var(--bg-surface-2)] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-[var(--text-primary)] transition-all"
+                                  style={{
+                                    width: `${Math.min(100, Math.max(0, Math.round(st.progress_percent)))}%`,
+                                  }}
+                                />
+                              </div>
+                              <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                                {Math.round(st.progress_percent)}%
+                              </span>
+                            </div>
+                            {st.graded_at && (
+                              <span className="text-[11px]">
+                                Evaluado: {new Date(st.graded_at).toLocaleDateString('es-ES')}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start pt-2 border-t border-[var(--border-subtle)]">
+                          <div className="lg:col-span-3 space-y-1">
+                            <label
+                              htmlFor={`grade-score-${st.enrollment_id}`}
+                              className="block text-xs font-semibold text-[var(--text-secondary)]"
+                            >
+                              Calificación (0–100)
+                            </label>
+                            <input
+                              id={`grade-score-${st.enrollment_id}`}
+                              type="number"
+                              min={0}
+                              max={100}
+                              step="0.5"
+                              value={draft.score}
+                              onChange={(e) =>
+                                setGradeDrafts((prev) => ({
+                                  ...prev,
+                                  [st.enrollment_id]: {
+                                    score: e.target.value,
+                                    feedback: draft.feedback,
+                                  },
+                                }))
+                              }
+                              placeholder="0 - 100"
+                              className="w-full px-3.5 py-2 rounded-xl text-xs sm:text-sm openlms-input tabular-nums"
+                            />
+                          </div>
+
+                          <div className="lg:col-span-6 space-y-1">
+                            <label
+                              htmlFor={`grade-feedback-${st.enrollment_id}`}
+                              className="block text-xs font-semibold text-[var(--text-secondary)]"
+                            >
+                              Retroalimentación del docente
+                            </label>
+                            <textarea
+                              id={`grade-feedback-${st.enrollment_id}`}
+                              rows={2}
+                              value={draft.feedback}
+                              onChange={(e) =>
+                                setGradeDrafts((prev) => ({
+                                  ...prev,
+                                  [st.enrollment_id]: {
+                                    score: draft.score,
+                                    feedback: e.target.value,
+                                  },
+                                }))
+                              }
+                              placeholder="Observaciones sobre desempeño, proyecto o áreas de mejora..."
+                              className="w-full px-3.5 py-2 rounded-xl text-xs sm:text-sm openlms-input resize-none"
+                            />
+                          </div>
+
+                          <div className="lg:col-span-3 flex lg:flex-col justify-end lg:pt-5">
+                            <button
+                              type="button"
+                              disabled={isSaving}
+                              onClick={() => void handleSaveStudentGrade(st)}
+                              className="touch-target w-full px-4 py-2.5 rounded-full apple-btn-primary text-xs font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50"
+                            >
+                              {isSaving ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Award className="w-3.5 h-3.5" />
+                              )}
+                              <span>{isGraded ? 'Actualizar nota' : 'Guardar nota'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {/* PESTAÑA 4: REPORTES DOCENTES Y AUDITORÍA (RP03, RP04 y RP05 — TABLA 19 ERS) */}
       {activeStudioTab === 'reports' && (
         <div className="space-y-8">
           {/* REPORTE RP03 — INSCRITOS POR CURSO (vw_rp03_enrolled_by_course) */}
