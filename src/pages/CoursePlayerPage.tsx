@@ -19,6 +19,8 @@ import {
 import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
 import { LessonAttachmentsPanel } from '../components/lessons/LessonAttachmentsPanel';
+import { RichTextContent } from '../components/ui/RichTextContent';
+import { isLikelyHtml } from '../utils/richText';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -438,6 +440,14 @@ export const CoursePlayerPage: React.FC = () => {
   // Renderizador de Markdown técnico con soporte de bloques de código
   const renderMarkdownContent = (md: string | null) => {
     if (!md) return null;
+    if (isLikelyHtml(md)) {
+      return (
+        <RichTextContent
+          html={md}
+          className="text-sm leading-relaxed text-[var(--text-primary)]"
+        />
+      );
+    }
     const parts = md.split(/(```[\s\S]*?```)/g);
     return parts.map((part, idx) => {
       if (part.startsWith('```') && part.endsWith('```')) {

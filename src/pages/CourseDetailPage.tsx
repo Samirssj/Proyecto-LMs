@@ -25,6 +25,7 @@ import {
 import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
 import { LessonAttachmentsPanel } from '../components/lessons/LessonAttachmentsPanel';
+import { RichTextContent } from '../components/ui/RichTextContent';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -320,9 +321,10 @@ export const CourseDetailPage: React.FC = () => {
               {course.title}
             </h1>
 
-            <p className="text-sm sm:text-base leading-relaxed text-[var(--text-secondary)]">
-              {course.description}
-            </p>
+            <RichTextContent
+              html={course.description}
+              className="text-sm sm:text-base leading-relaxed text-[var(--text-secondary)]"
+            />
 
             {/* Tarjeta del Docente Autor */}
             <div className={`pt-4 border-t ${isLight ? 'border-black/[0.06]' : 'border-white/[0.08]'} flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
@@ -795,16 +797,19 @@ export const CourseDetailPage: React.FC = () => {
                       ))}
                     </div>
                   ) : null}
-                  <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 text-sm text-white/90 whitespace-pre-wrap">
-                    {previewModalLesson.content_markdown ||
-                      'Presentación interactiva en modo de previsualización libre.'}
+                  <div className="p-5 rounded-2xl openlms-surface-2 text-sm text-[var(--text-primary)]">
+                    <RichTextContent
+                      html={previewModalLesson.content_markdown}
+                      fallback="Presentación interactiva en modo de previsualización libre."
+                    />
                   </div>
                 </div>
               ) : (
-                <div className="p-6 rounded-2xl bg-white/[0.04] border border-white/10 space-y-4">
-                  <div className="prose prose-invert max-w-none text-sm leading-relaxed whitespace-pre-wrap font-sans">
-                    {previewModalLesson.content_markdown}
-                  </div>
+                <div className="p-6 rounded-2xl openlms-surface-2 space-y-4">
+                  <RichTextContent
+                    html={previewModalLesson.content_markdown}
+                    className="text-sm leading-relaxed text-[var(--text-primary)]"
+                  />
                   {previewModalLesson.image_urls &&
                     previewModalLesson.image_urls.map((url, idx) => (
                       <HybridImage

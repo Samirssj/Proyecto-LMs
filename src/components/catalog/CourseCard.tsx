@@ -8,6 +8,7 @@ import {
   toggleCourseFavorite,
 } from '../../services/openLmsApi';
 import type { CourseRecord } from '../../types/database';
+import { stripHtmlToPlainText } from '../../utils/richText';
 import { HybridImage } from '../common/HybridImage';
 
 interface CourseCardProps {
@@ -214,9 +215,10 @@ export const CourseCard: React.FC<CourseCardProps> = ({
             </p>
           </div>
 
-          {/* Descripción en 2 líneas */}
+          {/* Descripción en 2 líneas (texto plano limpio sin etiquetas HTML) */}
           <p className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
-            {course.description || 'Domina las habilidades y conceptos fundamentales con lecciones prácticas y recursos multimedia.'}
+            {stripHtmlToPlainText(course.description) ||
+              'Domina las habilidades y conceptos fundamentales con lecciones prácticas y recursos multimedia.'}
           </p>
         </div>
       </div>

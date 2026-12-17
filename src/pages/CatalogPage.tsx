@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { CourseCard } from '../components/catalog/CourseCard';
 import { HybridImage } from '../components/common/HybridImage';
+import { stripHtmlToPlainText } from '../utils/richText';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -279,7 +280,7 @@ export const CatalogPage: React.FC = () => {
       list = list.filter(
         (c) =>
           (c.title && c.title.toLowerCase().includes(q)) ||
-          (c.description && c.description.toLowerCase().includes(q)) ||
+          (c.description && stripHtmlToPlainText(c.description).toLowerCase().includes(q)) ||
           (c.instructor?.full_name &&
             c.instructor.full_name.toLowerCase().includes(q)) ||
           (c.area?.name && c.area.name.toLowerCase().includes(q))

@@ -1,12 +1,12 @@
 # Reporte de Auditoría Colorimétrica Objetiva — OpenLMS
 
-- **Fecha de medición:** 2026-12-17T18:32:45.144Z
-- **Archivos escaneados:** 31 (`src/**/*.{css,tsx,ts}`)
-- **Rutas auditadas en Chrome Headless (Dark + Light):** 7 (`/catalog`, `/courses/aprende-a-detectar-y-defenderte-del-phishing-hacking-etico`, `/auth`, `/my-learning`, `/messages`, `/profile`, `/studio`)
+- **Fecha de medición:** 2026-12-17T21:51:28.623Z
+- **Archivos escaneados:** 35 (`src/**/*.{css,tsx,ts}`)
+- **Rutas auditadas en Chrome Headless (Dark + Light):** 7 (`/catalog`, `/courses/wifi-hacking`, `/auth`, `/my-learning`, `/messages`, `/profile`, `/studio`)
 
 ## 1. Auditoría Estática de Código (`src/**/*.{css,tsx,ts}`)
 
-- **Índice de Adherencia a Tokens:** **100%** (912 referencias `var(--*)` vs. 0 colores hardcodeados en componentes/páginas).
+- **Índice de Adherencia a Tokens:** **100%** (949 referencias `var(--*)` vs. 0 colores hardcodeados en componentes/páginas).
 - **Colores hex únicos fuera de `src/index.css`:** **0**
 - **Clases utilitarias de color Tailwind distintas:** 114
 - **Sombras con tinte (*glows*):** 0
@@ -18,8 +18,8 @@
 
 | Ruta | Elementos medidos | Fallos WCAG AA | Distribución 60-30-10 (Base / Superficie / Acento) | Tonos saturados ($S > 70\%$) |
 | --- | ---: | ---: | --- | ---: |
-| `/catalog` | 85 | 0 | 92.3% / 7.7% / 0% | 0 |
-| `/courses/aprende-a-detectar-y-defenderte-del-phishing-hacking-etico` | 61 | 0 | 94.8% / 5.2% / 0% | 0 |
+| `/catalog` | 91 | 0 | 92.3% / 7.7% / 0% | 0 |
+| `/courses/wifi-hacking` | 37 | 0 | 95.4% / 4.6% / 0% | 0 |
 | `/auth` | 20 | 0 | 91.3% / 8.7% / 0% | 0 |
 | `/my-learning` | 10 | 0 | 97.1% / 2.9% / 0% | 0 |
 | `/messages` | 10 | 0 | 97.7% / 2.3% / 0% | 0 |
@@ -32,8 +32,8 @@ _0 fallos de contraste WCAG 2.1 AA en Modo Oscuro._
 
 | Ruta | Elementos medidos | Fallos WCAG AA | Distribución 60-30-10 (Base / Superficie / Acento) | Tonos saturados ($S > 70\%$) |
 | --- | ---: | ---: | --- | ---: |
-| `/catalog` | 85 | 0 | 35% / 65% / 0% | 0 |
-| `/courses/aprende-a-detectar-y-defenderte-del-phishing-hacking-etico` | 60 | 0 | 35% / 65% / 0% | 0 |
+| `/catalog` | 91 | 0 | 35% / 65% / 0% | 0 |
+| `/courses/wifi-hacking` | 37 | 0 | 35% / 65% / 0% | 0 |
 | `/auth` | 20 | 0 | 35% / 65% / 0% | 0 |
 | `/my-learning` | 10 | 0 | 38.1% / 61.9% / 0% | 0 |
 | `/messages` | 10 | 0 | 38.6% / 61.4% / 0% | 0 |

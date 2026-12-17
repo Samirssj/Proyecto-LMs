@@ -32,6 +32,8 @@ import {
 import { HybridImage } from '../components/common/HybridImage';
 import { AnimatedIcon } from '../components/common/AnimatedIcon';
 import { getAttachmentCategoryMeta } from '../components/lessons/LessonAttachmentsPanel';
+import { RichTextEditor } from '../components/ui/RichTextEditor';
+import { sanitizeRichHtml, stripHtmlToPlainText } from '../utils/richText';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { logAccessAudit } from '../lib/supabase';
@@ -607,6 +609,13 @@ export const CourseStudioPage: React.FC = () => {
   const handleSaveCourseMetadata = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!courseTitle.trim() || !courseAreaId) return;
+    if (!stripHtmlToPlainText(courseDescription)) {
+      setFeedback({
+        type: 'error',
+        text: 'Ingresa una descripción del curso antes de guardar.',
+      });
+      return;
+    }
 
     setSavingCourse(true);
     setFeedback(null);
@@ -621,7 +630,7 @@ export const CourseStudioPage: React.FC = () => {
         areaId: courseAreaId,
         title: courseTitle.trim(),
         slug: finalSlug,
-        description: courseDescription.trim(),
+        description: sanitizeRichHtml(courseDescription),
         thumbnailUrl,
         thumbnailArchivoId,
       });
@@ -1073,7 +1082,7 @@ export const CourseStudioPage: React.FC = () => {
         lessonType,
         contentUrl: lessonContentUrl || null,
         recursoArchivoId: lessonRecursoArchivoId,
-        contentMarkdown: lessonMarkdown || null,
+        contentMarkdown: sanitizeRichHtml(lessonMarkdown) || null,
         imageUrls: lessonBinaryImages.map((img) => img.blobUrl),
         durationSeconds: Number(lessonDurationSec) || 600,
         isFreePreview: lessonIsFreePreview,
@@ -1535,16 +1544,19 @@ export const CourseStudioPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase mb-1.5 text-[var(--text-secondary)]">
+                <label
+                  htmlFor="studio-course-description"
+                  className="block text-xs font-semibold uppercase mb-1.5 text-[var(--text-secondary)]"
+                >
                   Descripción del Curso
                 </label>
-                <textarea
-                  rows={3}
-                  required
+                <RichTextEditor
+                  id="studio-course-description"
+                  ariaLabel="Descripción del Curso"
                   value={courseDescription}
-                  onChange={(e) => setCourseDescription(e.target.value)}
+                  onChange={setCourseDescription}
                   placeholder="Objetivos de aprendizaje, temario y tecnologías..."
-                  className="w-full p-3.5 rounded-xl openlms-input text-sm transition"
+                  minHeightClassName="min-h-[120px]"
                 />
               </div>
 
@@ -2124,12 +2136,13 @@ export const CourseStudioPage: React.FC = () => {
                         </label>
                       </div>
 
-                      <textarea
-                        rows={5}
+                      <RichTextEditor
+                        id="studio-lesson-content"
+                        ariaLabel="Contenido y notas de la lección"
                         value={lessonMarkdown}
-                        onChange={(e) => setLessonMarkdown(e.target.value)}
-                        placeholder="Escribe explicaciones detalladas, resumen de la clase, pasos prácticos o bloques de código..."
-                        className="w-full p-3.5 rounded-2xl openlms-input text-xs sm:text-sm transition"
+                        onChange={setLessonMarkdown}
+                        placeholder="Escribe explicaciones detalladas, resumen de la clase, pasos prácticos o listas..."
+                        minHeightClassName="min-h-[180px]"
                       />
 
                       {lessonBinaryImages.length > 0 && (
